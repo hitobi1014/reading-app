@@ -30,7 +30,37 @@ http://localhost:5173 에서 `ADMIN_EMAIL`에 적은 구글 계정으로 로그�
 | --- | --- |
 | `pnpm dev` | 서버(3000)와 화면(5173)을 함께 실행 |
 | `pnpm build` | 서버와 화면 빌드 |
-| `pnpm start` | 빌드한 앱을 한 주소(3000)로 실행 |
 | `pnpm test` | 서버 테스트. 데이터를 만들고 지우므로 `TEST_DATABASE_URL`에 테스트 전용 DB가 필요함. PR을 올리면 GitHub에서 자동으로 실행됨 |
 | `pnpm db:migrate` | 스키마를 바꾼 뒤 마이그레이션 만들기 |
 | `pnpm db:deploy` | 만들어 둔 마이그레이션 적용 |
+
+## 배포
+
+화면은 Vercel, 서버는 Cloud Run(서울)에 따로 배포합니다. 둘 다 `main`에 병합하면 자동으로 배포됩니다. 스키마가 바뀐 PR은 병합하기 전에 `pnpm db:deploy`를 먼저 실행합니다.
+
+### 서버: Cloud Run
+
+[Cloud Run](https://console.cloud.google.com/run)에서 **저장소 연결(Connect repository)**을 누르고 **Cloud Build**로 이 저장소를 연결합니다. 결제 계정이 연결된 프로젝트여야 합니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 브랜치 | `^main$` |
+| 빌드 유형 | Dockerfile, 소스 위치 `/Dockerfile` |
+| 서비스 이름, 리전 | `reading-app-api`, `asia-northeast3 (서울)` |
+| 인증 | 공개 액세스 허용 (로그인은 앱이 직접 확인) |
+| 결제 | 요청 기반 |
+| 인스턴스 수 | 최소 0, 최대 1 (틀린 초대 코드 횟수를 서버 메모리에 세므로 1개만 둠) |
+| 메모리, CPU | 512MiB, 1 |
+
+**변수 및 보안 비밀**에는 `apps/api/.env`의 값을 `PORT`만 빼고 넣습니다. `APP_URL`은 Vercel 주소입니다.
+
+화면만 바꿨을 때 서버가 다시 배포되지 않게, [Cloud Build 트리거](https://console.cloud.google.com/cloud-build/triggers)의 **포함된 파일 필터**에 아래 값을 넣습니다.
+
+```
+apps/api/**
+Dockerfile
+.dockerignore
+package.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+```

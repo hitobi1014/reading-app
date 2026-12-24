@@ -82,10 +82,10 @@ const processInvite = async (memo?: string) => {
   return invite;
 };
 
-const processVerify = (code: unknown) =>
+const processVerify = (code: unknown, ip = '192.0.2.1') =>
   realFetch(`${baseUrl}/api/invites/verify`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-real-ip': ip },
     body: JSON.stringify({ code }),
   });
 
@@ -171,6 +171,7 @@ test('다섯 번 틀리면 10분 동안 맞는 코드도 받지 않는다', asyn
   for (const wrong of ['', null, { contains: 'A' }, 'WRONG', 'WRONG']) statuses.push((await processVerify(wrong)).status);
   assert.deepEqual(statuses, [400, 400, 400, 400, 429]);
   assert.equal((await processVerify(code)).status, 429);
+  assert.equal((await processVerify(code, '192.0.2.2')).status, 204);
 
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10 * 60 * 1000 });
   assert.equal((await processVerify(code)).status, 204);

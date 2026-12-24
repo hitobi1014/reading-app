@@ -21,7 +21,8 @@ export class InvitesController {
       if (expiresAt <= now) this.wrongAttempts.delete(ip);
     }
 
-    const ip = req.ip ?? '';
+    // 배포하면 요청이 모두 Vercel을 거치므로, Vercel이 알려 주는 접속자 IP로 구분한다
+    const ip = req.get('x-real-ip') ?? req.ip ?? '';
     const previousCount = this.wrongAttempts.get(ip)?.count ?? 0;
     if (previousCount >= MAX_WRONG_COUNT) throw new HttpException('blocked', 429);
     // 동시에 여러 번 보내도 모두 세도록 DB를 조회하기 전에 먼저 센다
