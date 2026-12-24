@@ -1,46 +1,62 @@
-import { type FormEvent, useState } from 'react';
+import type { FormEvent } from 'react';
+import { REGEXP_ONLY_DIGITS_AND_CHARS } from 'input-otp';
+import { Button } from '@/components/ui/button';
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '@/components/ui/input-otp';
 
-const VERIFY_MESSAGE: Record<number, string> = {
-  400: '쓸 수 없는 코드예요. 코드를 다시 확인하거나 초대한 사람에게 새 코드를 받아 주세요.',
-  429: '코드를 여러 번 잘못 넣었어요. 10분 뒤에 다시 넣어 주세요.',
+const CODE_LENGTH = 8;
+
+// 코드만 붙여 넣어도, 초대 링크를 통째로 붙여 넣어도 코드만 남긴다
+const processPastedCode = (text: string) =>
+  (text.match(/[?&]invite=([^&\s]+)/)?.[1] ?? text).replace(/[^A-Za-z0-9]/g, '');
+
+type Props = {
+  code: string;
+  isSending: boolean;
+  isInvalid: boolean;
+  onChange: (code: string) => void;
+  onVerify: (code: string) => void;
 };
 
-type Props = { onVerified: () => void; onMessage: (message: string) => void };
-
-export const InviteCodeForm = ({ onVerified, onMessage }: Props) => {
-  const [code, setCode] = useState('');
-  const [isSending, setIsSending] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
+export const InviteCodeForm = ({ code, isSending, isInvalid, onChange, onVerify }: Props) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    setIsSending(true);
-    onMessage('');
-    const response = await fetch('/api/invites/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    }).catch(() => null);
-    setIsSending(false);
-    if (response?.ok) onVerified();
-    else onMessage(VERIFY_MESSAGE[response?.status ?? 0] ?? '코드를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    onVerify(code);
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label htmlFor="invite-code">초대 코드</label>
-      <input
+    <form onSubmit={handleSubmit} className="grid gap-4">
+      <label htmlFor="invite-code" className="text-muted-foreground">
+        받은 초대 코드 8자리를 입력하세요
+      </label>
+      <InputOTP
         id="invite-code"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        placeholder="ABCD-EFGH-JKMN"
+        maxLength={CODE_LENGTH}
+        pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
+        inputMode="text"
         autoComplete="off"
         autoCapitalize="characters"
-        spellCheck={false}
-        required
-      />
-      <button type="submit" disabled={isSending}>
+        value={code}
+        onChange={(value) => onChange(value.toUpperCase())}
+        onComplete={(value: string) => onVerify(value.toUpperCase())}
+        pasteTransformer={processPastedCode}
+        disabled={isSending}
+        aria-invalid={isInvalid}
+      >
+        <InputOTPGroup>
+          {[0, 1, 2, 3].map((index) => (
+            <InputOTPSlot key={index} index={index} />
+          ))}
+        </InputOTPGroup>
+        <InputOTPSeparator />
+        <InputOTPGroup>
+          {[4, 5, 6, 7].map((index) => (
+            <InputOTPSlot key={index} index={index} />
+          ))}
+        </InputOTPGroup>
+      </InputOTP>
+      <Button type="submit" variant="secondary" disabled={isSending || code.length < CODE_LENGTH}>
         코드 확인
-      </button>
+      </Button>
     </form>
   );
 };

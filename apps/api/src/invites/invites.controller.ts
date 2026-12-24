@@ -8,7 +8,7 @@ const BLOCK_TIME = 10 * 60 * 1000;
 
 @Controller('invites')
 export class InvitesController {
-  // 서버가 다시 켜지면 비워진다. 코드가 길어 무작위로 맞히기 어려우므로 DB에는 남기지 않는다
+  // 서버가 다시 켜지면 비워진다. 코드 조합이 8천억 개가 넘어 무작위로 맞히기 어려우므로 DB에는 남기지 않는다
   private readonly wrongAttempts = new Map<string, { count: number; expiresAt: number }>();
 
   constructor(private readonly prisma: PrismaService) {}

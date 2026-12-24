@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma.service.js';
 
 // 0과 O, 1과 I와 L처럼 헷갈리는 글자는 뺐다
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const CODE_LENGTH = 12;
+const CODE_LENGTH = 8;
 const VALID_TIME = 7 * 24 * 60 * 60 * 1000;
 
 const INVITE_FIELDS = {
