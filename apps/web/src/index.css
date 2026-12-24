@@ -1,48 +1,81 @@
-body {
-  margin: 0;
-  background: #211a38;
-  color: #fbf3e4;
-  font-family: system-ui, sans-serif;
-  word-break: keep-all;
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* 심야 책방 디자인 규칙. 앱은 어두운 화면 하나만 쓴다 */
+:root {
+  color-scheme: dark;
+  --background: #211a38;
+  --foreground: #fbf3e4;
+  --card: #2f2750;
+  --card-foreground: #fbf3e4;
+  --popover: #2f2750;
+  --popover-foreground: #fbf3e4;
+  --primary: #ffc36b;
+  --primary-foreground: #211a38;
+  --secondary: #3e3468;
+  --secondary-foreground: #fbf3e4;
+  --muted: #2f2750;
+  --muted-foreground: #b9afd8;
+  --accent: #3e3468;
+  --accent-foreground: #fbf3e4;
+  --destructive: #f39382;
+  --border: #463b73;
+  --input: #5d5190;
+  --ring: #ffc36b;
 }
 
-main {
-  min-height: 100dvh;
-  box-sizing: border-box;
-  padding: 24px;
-  display: grid;
-  place-content: center;
-  text-align: center;
+@theme inline {
+  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-title: 'Hahmlet', serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 모서리는 최대 4px. shadcn 컴포넌트를 추가해도 이 값을 따른다 */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
 }
 
-.google,
-button {
-  min-height: 48px;
-  box-sizing: border-box;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
+@layer base {
+  * {
+    @apply border-border;
+  }
 
-.google {
-  background: #fff;
-  color: #1f1f1f;
-}
+  body {
+    @apply bg-background font-sans text-foreground;
+    word-break: keep-all;
+  }
 
-button {
-  background: #3e3468;
-  color: #fbf3e4;
-}
+  h1,
+  h2 {
+    @apply font-title font-bold;
+  }
 
-:focus-visible {
-  outline: 3px solid #ffc36b;
-  outline-offset: 2px;
+  a:focus-visible {
+    @apply outline-3 outline-offset-2 outline-ring;
+  }
 }

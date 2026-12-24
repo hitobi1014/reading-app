@@ -4,10 +4,11 @@ import type { Request, Response } from 'express';
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
-// session: 로그인 상태, oauth: 구글에 다녀오는 동안만 쓰는 확인값
+// session: 로그인 상태, oauth: 구글에 다녀오는 동안만 쓰는 확인값, signup: 초대 코드를 확인받은 가입 자격
 const COOKIES = {
   session: { path: '/api', maxAge: 90 * DAY },
   oauth: { path: '/api/auth', maxAge: 10 * MINUTE },
+  signup: { path: '/api/auth', maxAge: DAY },
 };
 
 type CookieName = keyof typeof COOKIES;

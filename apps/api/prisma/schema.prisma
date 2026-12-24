@@ -32,6 +32,7 @@ model User {
 model InviteCode {
   id           String    @id @default(uuid()) @db.Uuid
   code         String    @unique
+  memo         String?
   expiresAt    DateTime  @db.Timestamptz(3)
   usedByUserId String?   @unique @db.Uuid
   usedByUser   User?     @relation(fields: [usedByUserId], references: [id], onDelete: SetNull)
