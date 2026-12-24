@@ -8,7 +8,6 @@
     "build": "pnpm --filter \"./apps/*\" build",
     "test": "pnpm --filter api test",
     "db:migrate": "pnpm --filter api db:migrate",
-    "db:deploy": "pnpm --filter api db:deploy",
-    "start": "pnpm --filter api start"
+    "db:deploy": "pnpm --filter api db:deploy"
   }
 }
