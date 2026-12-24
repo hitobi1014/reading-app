@@ -14,7 +14,7 @@ const LOGIN_MESSAGE: Record<string, string> = {
 
 const CONNECTION_MESSAGE = '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
-export function App() {
+export const App = () => {
   const [me, setMe] = useState<Me | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isVerified, setIsVerified] = useState(false);
@@ -85,4 +85,4 @@ export function App() {
       <p role="status">{message}</p>
     </main>
   );
-}
+};

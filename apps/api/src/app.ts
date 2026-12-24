@@ -7,7 +7,7 @@ import { AppModule } from './app.module.js';
 
 const webDist = join(import.meta.dirname, '../../web/dist');
 
-export async function createApp() {
+export const createApp = async () => {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
@@ -23,4 +23,4 @@ export async function createApp() {
   }
 
   return app;
-}
+};

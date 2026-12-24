@@ -14,30 +14,30 @@ const COOKIES = {
 type CookieName = keyof typeof COOKIES;
 
 // 이름까지 서명해서 한 쿠키의 값을 다른 쿠키로 바꿔 쓰지 못하게 한다
-function processSignature(name: CookieName, body: string) {
+const processSignature = (name: CookieName, body: string) => {
   return createHmac('sha256', process.env.COOKIE_SECRET!).update(`${name}.${body}`).digest('base64url');
-}
+};
 
-function processCookieOptions(name: CookieName) {
+const processCookieOptions = (name: CookieName) => {
   return {
     path: COOKIES[name].path,
     httpOnly: true,
     sameSite: 'lax' as const,
     secure: process.env.APP_URL!.startsWith('https://'),
   };
-}
+};
 
-export function processSetCookie(res: Response, name: CookieName, value: object) {
+export const processSetCookie = (res: Response, name: CookieName, value: object) => {
   const { maxAge } = COOKIES[name];
   const body = Buffer.from(JSON.stringify({ value, expiresAt: Date.now() + maxAge })).toString('base64url');
   res.cookie(name, `${body}.${processSignature(name, body)}`, { ...processCookieOptions(name), maxAge });
-}
+};
 
-export function processClearCookie(res: Response, name: CookieName) {
+export const processClearCookie = (res: Response, name: CookieName) => {
   res.clearCookie(name, processCookieOptions(name));
-}
+};
 
-export function processReadCookie<T>(req: Request, name: CookieName): T | null {
+export const processReadCookie = <T>(req: Request, name: CookieName): T | null => {
   const raw = req.headers.cookie
     ?.split('; ')
     .find((cookie) => cookie.startsWith(`${name}=`))
@@ -51,4 +51,4 @@ export function processReadCookie<T>(req: Request, name: CookieName): T | null {
 
   const { value, expiresAt } = JSON.parse(Buffer.from(body, 'base64url').toString());
   return expiresAt > Date.now() ? value : null;
-}
+};

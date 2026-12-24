@@ -4,7 +4,7 @@ export type OAuthAttempt = { state: string; nonce: string; codeVerifier: string 
 
 const processRedirectUri = () => `${process.env.APP_URL}/api/auth/google/callback`;
 
-export function processGoogleLoginUrl({ state, nonce, codeVerifier }: OAuthAttempt) {
+export const processGoogleLoginUrl = ({ state, nonce, codeVerifier }: OAuthAttempt) => {
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
     redirect_uri: processRedirectUri(),
@@ -16,9 +16,9 @@ export function processGoogleLoginUrl({ state, nonce, codeVerifier }: OAuthAttem
     code_challenge_method: 'S256',
     prompt: 'select_account',
   })}`;
-}
+};
 
-export async function processGoogleProfile(code: string, { nonce, codeVerifier }: OAuthAttempt) {
+export const processGoogleProfile = async (code: string, { nonce, codeVerifier }: OAuthAttempt) => {
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({
@@ -52,4 +52,4 @@ export async function processGoogleProfile(code: string, { nonce, codeVerifier }
     name: claims.name as string | undefined,
     verifiedEmail: claims.email_verified === true ? (claims.email as string) : null,
   };
-}
+};

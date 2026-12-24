@@ -27,14 +27,14 @@ after(async () => {
 const processCookies = (response: Response) =>
   response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ');
 
-async function processStart() {
+const processStart = async () => {
   const response = await realFetch(`${baseUrl}/api/auth/google`, { redirect: 'manual' });
   assert.equal(response.status, 302);
   return { url: new URL(response.headers.get('location')!), cookie: processCookies(response) };
-}
+};
 
 // 구글 토큰 응답만 가짜로 바꾸고 나머지는 실제 서버로 로그인한다
-async function processLogin(claims: object, query: Record<string, string> = {}) {
+const processLogin = async (claims: object, query: Record<string, string> = {}) => {
   const { url, cookie } = await processStart();
   globalThis.fetch = async (input) => {
     assert.equal(String(input), 'https://oauth2.googleapis.com/token');
@@ -54,13 +54,13 @@ async function processLogin(claims: object, query: Record<string, string> = {}) 
     headers: { cookie },
   });
   return { location: response.headers.get('location'), cookie: processCookies(response), raw: response.headers.getSetCookie() };
-}
+};
 
-function processSub() {
+const processSub = () => {
   const sub = `test-${randomUUID()}`;
   createdSubs.push(sub);
   return sub;
-}
+};
 
 const getMe = (cookie: string) => realFetch(`${baseUrl}/api/me`, { headers: { cookie } });
 
