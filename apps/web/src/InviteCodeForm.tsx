@@ -7,7 +7,7 @@ const VERIFY_MESSAGE: Record<number, string> = {
 
 type Props = { onVerified: () => void; onMessage: (message: string) => void };
 
-export function InviteCodeForm({ onVerified, onMessage }: Props) {
+export const InviteCodeForm = ({ onVerified, onMessage }: Props) => {
   const [code, setCode] = useState('');
   const [isSending, setIsSending] = useState(false);
 
@@ -43,4 +43,4 @@ export function InviteCodeForm({ onVerified, onMessage }: Props) {
       </button>
     </form>
   );
-}
+};

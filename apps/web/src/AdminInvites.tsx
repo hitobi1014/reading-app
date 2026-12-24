@@ -19,14 +19,14 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
 
 const processCodeText = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-');
 
-function processStatus({ usedAt, revokedAt, expiresAt, usedByUser }: Invite) {
+const processStatus = ({ usedAt, revokedAt, expiresAt, usedByUser }: Invite) => {
   if (usedAt) return usedByUser ? `${usedByUser.nickname} 님이 사용했어요` : '사용했어요';
   if (revokedAt) return '취소했어요';
   if (Date.parse(expiresAt) <= Date.now()) return '기간이 지났어요';
   return null;
-}
+};
 
-export function AdminInvites({ onMessage }: { onMessage: (message: string) => void }) {
+export const AdminInvites = ({ onMessage }: { onMessage: (message: string) => void }) => {
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [isSending, setIsSending] = useState(false);
 
@@ -94,4 +94,4 @@ export function AdminInvites({ onMessage }: { onMessage: (message: string) => vo
       </ul>
     </section>
   );
-}
+};

@@ -35,14 +35,14 @@ after(async () => {
 const processCookies = (response: Response) =>
   response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ');
 
-function processSub() {
+const processSub = () => {
   const sub = `test-${randomUUID()}`;
   createdSubs.push(sub);
   return sub;
-}
+};
 
 // 구글 토큰 응답만 가짜로 바꾸고 나머지는 실제 서버로 로그인한다
-async function processLogin(claims: object, signupCookie = '') {
+const processLogin = async (claims: object, signupCookie = '') => {
   const start = await realFetch(`${baseUrl}/api/auth/google`, { redirect: 'manual' });
   const { searchParams } = new URL(start.headers.get('location')!);
   // 동시에 로그인하는 테스트가 있어 nonce를 인증 코드로 돌려받아 구분한다
@@ -65,18 +65,18 @@ async function processLogin(claims: object, signupCookie = '') {
     headers: { cookie: [processCookies(start), signupCookie].filter(Boolean).join('; ') },
   });
   return { location: response.headers.get('location')!, cookie: processCookies(response) };
-}
+};
 
 const processAdmin = (method: string, path = '', cookie = adminCookie) =>
   realFetch(`${baseUrl}/api/admin/invites${path}`, { method, headers: { cookie } });
 
-async function processInvite() {
+const processInvite = async () => {
   const response = await processAdmin('POST');
   assert.equal(response.status, 201);
   const invite = (await response.json()) as Invite;
   createdInviteIds.push(invite.id);
   return invite;
-}
+};
 
 const processVerify = (code: unknown) =>
   realFetch(`${baseUrl}/api/invites/verify`, {
