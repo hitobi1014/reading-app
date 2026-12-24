@@ -14,3 +14,35 @@ main {
   place-content: center;
   text-align: center;
 }
+
+.google,
+button {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.google {
+  background: #fff;
+  color: #1f1f1f;
+}
+
+button {
+  background: #3e3468;
+  color: #fbf3e4;
+}
+
+:focus-visible {
+  outline: 3px solid #ffc36b;
+  outline-offset: 2px;
+}

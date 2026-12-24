@@ -1,10 +1,8 @@
 import 'reflect-metadata';
+import '../test-env.js';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp } from '../app.js';
-
-if (existsSync('.env')) process.loadEnvFile('.env');
 
 test('DB에 연결되면 정상으로 응답한다', async () => {
   const app = await createApp();
