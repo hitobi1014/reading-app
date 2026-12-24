@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 type Invite = {
   id: string;
   code: string;
+  memo: string | null;
+  createdAt: string;
   expiresAt: string;
   usedAt: string | null;
   revokedAt: string | null;
@@ -20,33 +23,55 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
 
 const processCodeText = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-');
 
-const processStatus = ({ usedAt, revokedAt, expiresAt, usedByUser }: Invite) => {
+const processTimeLeft = (expiresAt: string, now: number) => {
+  const minutes = Math.floor((Date.parse(expiresAt) - now) / 60_000);
+  if (minutes < 1) return '1분 미만 남음';
+  return minutes < 60 ? `${minutes}분 남음` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분 남음`;
+};
+
+const processStatus = ({ usedAt, revokedAt, expiresAt, usedByUser }: Invite, now: number) => {
   if (usedAt) return usedByUser ? `${usedByUser.nickname} 님이 사용했어요` : '사용했어요';
   if (revokedAt) return '취소했어요';
-  if (Date.parse(expiresAt) <= Date.now()) return '기간이 지났어요';
+  if (Date.parse(expiresAt) <= now) return '기간이 지났어요';
   return null;
 };
 
 export const AdminInvites = () => {
   const [invites, setInvites] = useState<Invite[] | null>(null);
+  const [memo, setMemo] = useState('');
+  const [now, setNow] = useState(Date.now);
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
 
   const processLoad = async () => {
     const response = await fetch('/api/admin/invites').catch(() => null);
-    if (response?.ok) setInvites(await response.json());
-    else setMessage('초대 목록을 불러오지 못했어요. 새로고침해 주세요.');
+    if (response?.ok) {
+      setInvites(await response.json());
+      setNow(Date.now());
+    } else {
+      setMessage('초대 목록을 불러오지 못했어요. 새로고침해 주세요.');
+    }
   };
 
   useEffect(() => {
     void processLoad();
+    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(timer);
   }, []);
 
-  const handleCreate = async () => {
+  const handleCreate = async (event: FormEvent) => {
+    event.preventDefault();
     setIsSending(true);
-    const response = await fetch('/api/admin/invites', { method: 'POST' }).catch(() => null);
+    const response = await fetch('/api/admin/invites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memo }),
+    }).catch(() => null);
     setMessage(response?.ok ? '초대를 만들었어요. 링크를 복사해 보내 주세요.' : '초대를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
-    if (response?.ok) await processLoad();
+    if (response?.ok) {
+      setMemo('');
+      await processLoad();
+    }
     setIsSending(false);
   };
 
@@ -70,26 +95,41 @@ export const AdminInvites = () => {
       <div className="grid gap-2">
         <h2 className="text-2xl">초대하기</h2>
         <p className="text-muted-foreground">
-          링크를 보내면 상대방은 코드를 입력하지 않고 바로 가입할 수 있어요. 한 사람만, 7일 동안 쓸 수 있어요.
+          링크를 보내면 상대방은 코드를 입력하지 않고 바로 가입할 수 있어요. 한 사람만, 하루 동안 쓸 수 있어요.
         </p>
       </div>
-      <Button type="button" onClick={handleCreate} disabled={isSending}>
-        초대 만들기
-      </Button>
+      <form onSubmit={handleCreate} className="grid gap-3">
+        <label htmlFor="invite-memo">메모 (선택)</label>
+        <Input
+          id="invite-memo"
+          value={memo}
+          onChange={(event) => setMemo(event.target.value)}
+          placeholder="초대할 사람 이름"
+          maxLength={50}
+          autoComplete="off"
+        />
+        <Button type="submit" disabled={isSending}>
+          초대 만들기
+        </Button>
+      </form>
       <p role="status" className="text-primary empty:hidden">
         {message}
       </p>
       {invites?.length === 0 && <p className="text-muted-foreground">아직 만든 초대가 없어요.</p>}
       <ul className="divide-y border-y empty:hidden">
         {invites?.map((invite) => {
-          const status = processStatus(invite);
+          const status = processStatus(invite, now);
           return (
             <li key={invite.id} className="grid gap-3 py-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <strong className={status ? 'text-muted-foreground' : 'text-lg'}>{processCodeText(invite.code)}</strong>
-                <span className="text-sm text-muted-foreground">
-                  {status ?? `${dateFormat.format(new Date(invite.expiresAt))}까지`}
-                </span>
+              <div className="grid gap-1">
+                {invite.memo && <span className="font-semibold">{invite.memo}</span>}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <strong className={status ? 'text-muted-foreground' : 'text-lg'}>{processCodeText(invite.code)}</strong>
+                  <span className={status ? 'text-sm text-muted-foreground' : 'text-sm text-primary'}>
+                    {status ?? processTimeLeft(invite.expiresAt, now)}
+                  </span>
+                </div>
+                <span className="text-sm text-muted-foreground">{dateFormat.format(new Date(invite.createdAt))}에 만듦</span>
               </div>
               {!status && (
                 <div className="flex gap-2">

@@ -77,7 +77,7 @@ export class AuthController {
     return this.prisma.$transaction(async (tx) => {
       // 같은 코드로 동시에 가입해도 먼저 바꾼 한 사람만 통과한다
       const { count } = await tx.inviteCode.updateMany({
-        where: { id: inviteId, usedAt: null, revokedAt: null },
+        where: { id: inviteId, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date() },
       });
       if (count === 0) return 'invite_unavailable' as const;

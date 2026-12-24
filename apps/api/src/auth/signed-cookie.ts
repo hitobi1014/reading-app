@@ -8,7 +8,7 @@ const DAY = 24 * 60 * MINUTE;
 const COOKIES = {
   session: { path: '/api', maxAge: 90 * DAY },
   oauth: { path: '/api/auth', maxAge: 10 * MINUTE },
-  signup: { path: '/api/auth', maxAge: 10 * MINUTE },
+  signup: { path: '/api/auth', maxAge: DAY },
 };
 
 type CookieName = keyof typeof COOKIES;

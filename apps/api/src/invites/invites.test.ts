@@ -7,7 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createApp } from '../app.js';
 import { PrismaService } from '../prisma.service.js';
 
-type Invite = { id: string; code: string; expiresAt: string; usedAt: string | null; usedByUser: { nickname: string } | null };
+type Invite = { id: string; code: string; memo: string | null; expiresAt: string; usedAt: string | null; usedByUser: { nickname: string } | null };
 
 const realFetch = globalThis.fetch;
 const createdSubs: string[] = [];
@@ -67,11 +67,15 @@ const processLogin = async (claims: object, signupCookie = '') => {
   return { location: response.headers.get('location')!, cookie: processCookies(response) };
 };
 
-const processAdmin = (method: string, path = '', cookie = adminCookie) =>
-  realFetch(`${baseUrl}/api/admin/invites${path}`, { method, headers: { cookie } });
+const processAdmin = (method: string, path = '', cookie = adminCookie, body?: object) =>
+  realFetch(`${baseUrl}/api/admin/invites${path}`, {
+    method,
+    headers: { cookie, 'content-type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
 
-const processInvite = async () => {
-  const response = await processAdmin('POST');
+const processInvite = async (memo?: string) => {
+  const response = await processAdmin('POST', '', adminCookie, { memo });
   assert.equal(response.status, 201);
   const invite = (await response.json()) as Invite;
   createdInviteIds.push(invite.id);
@@ -86,9 +90,10 @@ const processVerify = (code: unknown) =>
   });
 
 test('확인된 코드로 가입하고, 같은 코드는 다시 쓸 수 없다', async () => {
-  const invite = await processInvite();
-  const daysLeft = (Date.parse(invite.expiresAt) - Date.now()) / 86_400_000;
-  assert.ok(daysLeft > 6.99 && daysLeft <= 7);
+  const invite = await processInvite(' 이주빈 ');
+  assert.equal(invite.memo, '이주빈');
+  const hoursLeft = (Date.parse(invite.expiresAt) - Date.now()) / 3_600_000;
+  assert.ok(hoursLeft > 23.99 && hoursLeft <= 24);
 
   const verified = await processVerify(` ${invite.code.toLowerCase().replace(/(.{4})(?=.)/g, '$1-')} `);
   assert.equal(verified.status, 204);
@@ -134,8 +139,18 @@ test('취소하거나 기간이 지난 코드로는 가입할 수 없다', async
   assert.match((await processLogin({ sub: processSub() }, signupCookie)).location, /login=invite_unavailable$/);
 
   const expired = await processInvite();
+  const expiredCookie = processCookies(await processVerify(expired.code));
   await prisma.inviteCode.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
   assert.equal((await processVerify(expired.code)).status, 400);
+  // 코드를 확인받은 뒤에 기간이 지난 경우
+  assert.match((await processLogin({ sub: processSub() }, expiredCookie)).location, /login=invite_unavailable$/);
+});
+
+test('메모는 비워도 되고 50자를 넘을 수 없다', async () => {
+  assert.equal((await processInvite()).memo, null);
+  assert.equal((await processInvite('  ')).memo, null);
+  assert.equal((await processAdmin('POST', '', adminCookie, { memo: '가'.repeat(51) })).status, 400);
+  assert.equal((await processAdmin('POST', '', adminCookie, { memo: 1 })).status, 400);
 });
 
 test('초대 코드 관리는 관리자만 할 수 있다', async () => {

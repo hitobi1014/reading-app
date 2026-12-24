@@ -1,5 +1,17 @@
 import { randomInt } from 'node:crypto';
-import { ConflictException, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { LoginGuard } from '../auth/login.guard.js';
 import { PrismaService } from '../prisma.service.js';
@@ -7,11 +19,14 @@ import { PrismaService } from '../prisma.service.js';
 // 0과 O, 1과 I와 L처럼 헷갈리는 글자는 뺐다
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
-const VALID_TIME = 7 * 24 * 60 * 60 * 1000;
+const MAX_MEMO_LENGTH = 50;
+const VALID_TIME = 24 * 60 * 60 * 1000;
 
 const INVITE_FIELDS = {
   id: true,
   code: true,
+  memo: true,
+  createdAt: true,
   expiresAt: true,
   usedAt: true,
   revokedAt: true,
@@ -29,10 +44,14 @@ export class AdminInvitesController {
   }
 
   @Post()
-  createInvite() {
+  createInvite(@Body() body: unknown) {
+    const memo = (body as { memo?: unknown } | undefined)?.memo ?? '';
+    if (typeof memo !== 'string' || memo.length > MAX_MEMO_LENGTH) {
+      throw new BadRequestException(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있습니다`);
+    }
     const code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     return this.prisma.inviteCode.create({
-      data: { code, expiresAt: new Date(Date.now() + VALID_TIME) },
+      data: { code, memo: memo.trim() || null, expiresAt: new Date(Date.now() + VALID_TIME) },
       select: INVITE_FIELDS,
     });
   }

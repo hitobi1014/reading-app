@@ -7,7 +7,7 @@ type Me = { nickname: string; role: 'ADMIN' | 'MEMBER' };
 
 const LOGIN_MESSAGE: Record<string, string> = {
   invite_required: '아직 가입하지 않은 계정이에요. 초대 코드를 먼저 확인해 주세요.',
-  invite_unavailable: '이미 사용했거나 취소된 초대 코드예요. 초대한 사람에게 새 코드를 받아 주세요.',
+  invite_unavailable: '이미 사용했거나 기간이 지난 초대 코드예요. 초대한 사람에게 새 코드를 받아 주세요.',
   cancelled: '로그인을 취소했어요.',
   expired: '로그인 시간이 지났어요. 다시 로그인해 주세요.',
   failed: '구글 로그인에 실패했어요. 잠시 뒤 다시 로그인해 주세요.',
@@ -43,24 +43,24 @@ export const App = () => {
       body: JSON.stringify({ code: value }),
     }).catch(() => null);
     if (response?.ok) {
-      // 구글 로그인을 취소하고 돌아와도 코드를 다시 넣지 않게 한다
-      sessionStorage.setItem('invite', value);
+      // 나중에 다시 들어와도 코드를 다시 넣지 않게 한다
+      localStorage.setItem('invite', value);
       setIsVerified(true);
     } else {
-      sessionStorage.removeItem('invite');
+      if (response?.status === 400) localStorage.removeItem('invite');
       setMessage(VERIFY_MESSAGE[response?.status ?? 0] ?? CONNECTION_MESSAGE);
     }
     setIsSending(false);
   };
 
   const processStart = async () => {
-    const invite = new URLSearchParams(location.search).get('invite') ?? sessionStorage.getItem('invite');
+    const invite = new URLSearchParams(location.search).get('invite') ?? localStorage.getItem('invite');
     // 새로고침했을 때 같은 안내가 다시 나오지 않게 한다
     history.replaceState(null, '', location.pathname);
 
     const response = await fetch('/api/me').catch(() => null);
     if (response?.ok) {
-      sessionStorage.removeItem('invite');
+      localStorage.removeItem('invite');
       setMe(await response.json());
     } else if (response?.status !== 401) {
       setMessage(CONNECTION_MESSAGE);
@@ -131,7 +131,7 @@ export const App = () => {
       {!isLoading && !me && isVerified && (
         <div className="grid gap-2">
           <h2 className="text-2xl">초대를 확인했어요</h2>
-          <p className="text-muted-foreground">10분 안에 구글 계정으로 가입하면 책방 문이 열려요.</p>
+          <p className="text-muted-foreground">구글 계정으로 가입하면 책방 문이 열려요.</p>
         </div>
       )}
       <p role="status" className="empty:hidden">
