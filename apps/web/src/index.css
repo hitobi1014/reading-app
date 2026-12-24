@@ -42,6 +42,56 @@ button {
   color: #fbf3e4;
 }
 
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1px solid #8f83bd;
+  border-radius: 12px;
+  background: #2b2349;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+input::placeholder {
+  color: #b3a9d6;
+}
+
+ul {
+  margin: 24px 0;
+  padding: 0;
+  display: grid;
+  gap: 24px;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  gap: 8px;
+}
+
+li div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
 :focus-visible {
   outline: 3px solid #ffc36b;
   outline-offset: 2px;
