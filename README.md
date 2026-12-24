@@ -46,7 +46,7 @@ http://localhost:5173 에서 `ADMIN_EMAIL`에 적은 구글 계정으로 로그�
 | --- | --- |
 | 브랜치 | `^main$` |
 | 빌드 유형 | Dockerfile, 소스 위치 `/Dockerfile` |
-| 서비스 이름, 리전 | `reading-app-api`, `asia-northeast3 (서울)` |
+| 서비스 이름, 리전 | `reading-app`, `asia-northeast3 (서울)` |
 | 인증 | 공개 액세스 허용 (로그인은 앱이 직접 확인) |
 | 결제 | 요청 기반 |
 | 인스턴스 수 | 최소 0, 최대 1 (틀린 초대 코드 횟수를 서버 메모리에 세므로 1개만 둠) |
@@ -64,3 +64,14 @@ package.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
 ```
+
+### 화면: Vercel
+
+[Vercel](https://vercel.com/new)에서 이 저장소를 가져오고 **Root Directory**를 `apps/web`으로 정합니다. 나머지는 자동으로 채워진 값(Vite)을 그대로 씁니다. 환경변수는 필요 없습니다.
+
+`/api` 요청은 `apps/web/vercel.json`에 적힌 Cloud Run 주소로 전달됩니다. 서비스 이름이나 프로젝트를 바꾸면 이 주소도 고칩니다.
+
+배포한 뒤 두 곳에 Vercel 주소를 넣어야 로그인됩니다.
+
+1. Cloud Run의 `APP_URL`을 `https://<Vercel 주소>`로 바꿉니다. 끝에 `/`를 붙이지 않습니다.
+2. [구글 클라이언트](https://console.cloud.google.com/auth/clients)의 승인된 리디렉션 URI에 `https://<Vercel 주소>/api/auth/google/callback`을 추가합니다. 개발용 `localhost` 주소는 그대로 둡니다.
