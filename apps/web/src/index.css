@@ -1,0 +1,16 @@
+body {
+  margin: 0;
+  background: #211a38;
+  color: #fbf3e4;
+  font-family: system-ui, sans-serif;
+  word-break: keep-all;
+}
+
+main {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
