@@ -1,29 +1,105 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark {
+  &:where([data-theme-mode='DARK'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme-mode='SYSTEM'] *) {
+      @slot;
+    }
+  }
+}
 
-/* 심야 책방 디자인 규칙. 앱은 어두운 화면 하나만 쓴다 */
+/* 심야 책방 디자인 규칙. light-dark()의 앞은 라이트, 뒤는 다크 색이고 color-scheme에 따라 정해진다 */
 :root {
+  color-scheme: light dark;
+  --destructive: light-dark(#b3261e, #f39382);
+  --beam: light-dark(#ffffff6b, #ffc36b33);
+  --background: light-dark(#f2f6f5, #101a19);
+  --foreground: light-dark(#17201f, #edf3f2);
+  --card: light-dark(#ffffff, #192625);
+  --card-foreground: light-dark(#17201f, #edf3f2);
+  --popover: light-dark(#ffffff, #192625);
+  --popover-foreground: light-dark(#17201f, #edf3f2);
+  --primary: light-dark(#115e59, #5ec4b8);
+  --primary-foreground: light-dark(#ffffff, #0b1f1d);
+  --secondary: light-dark(#ddedea, #1d3b38);
+  --secondary-foreground: light-dark(#17201f, #edf3f2);
+  --muted: light-dark(#dce5e3, #2a3b39);
+  --muted-foreground: light-dark(#54615f, #a3b5b2);
+  --accent: light-dark(#ddedea, #1d3b38);
+  --accent-foreground: light-dark(#17201f, #edf3f2);
+  --border: light-dark(#d3dddb, #2f413f);
+  --input: light-dark(#54615f, #a3b5b2);
+  --ring: light-dark(#115e59, #5ec4b8);
+  --wall: light-dark(#c9e0dc, #1c3d3a);
+  --shelf: light-dark(#8fb5af, #33625d);
+  --lamp: light-dark(#1b7a72, #3fa99d);
+  --apron: light-dark(#115e59, #2a8a81);
+  --apron-pocket: light-dark(#0b433f, #1c635d);
+  --veil: light-dark(#c9e0dc80, #101a196b);
+}
+
+:root[data-theme-color='BLUE'] {
+  --background: light-dark(#f3f6fb, #10151f);
+  --foreground: light-dark(#171c26, #eef1f7);
+  --card: light-dark(#ffffff, #1a2130);
+  --card-foreground: light-dark(#171c26, #eef1f7);
+  --popover: light-dark(#ffffff, #1a2130);
+  --popover-foreground: light-dark(#171c26, #eef1f7);
+  --primary: light-dark(#1d4ed8, #8db0ff);
+  --primary-foreground: light-dark(#ffffff, #0d1a3a);
+  --secondary: light-dark(#e0e8fc, #23325a);
+  --secondary-foreground: light-dark(#171c26, #eef1f7);
+  --muted: light-dark(#dde4f0, #2c364b);
+  --muted-foreground: light-dark(#556072, #a7b1c5);
+  --accent: light-dark(#e0e8fc, #23325a);
+  --accent-foreground: light-dark(#171c26, #eef1f7);
+  --border: light-dark(#d5dce8, #303b52);
+  --input: light-dark(#556072, #a7b1c5);
+  --ring: light-dark(#1d4ed8, #8db0ff);
+  --wall: light-dark(#cfdcf7, #1f2d55);
+  --shelf: light-dark(#94abdc, #3a4f8a);
+  --lamp: light-dark(#2f5fe3, #5b86f5);
+  --apron: light-dark(#1d4ed8, #3d6bea);
+  --apron-pocket: light-dark(#153ba6, #2a4db4);
+  --veil: light-dark(#cfdcf780, #10151f6b);
+}
+
+:root[data-theme-color='VIOLET'] {
+  --background: light-dark(#f7f5fb, #17131f);
+  --foreground: light-dark(#1e1928, #f3f0f8);
+  --card: light-dark(#ffffff, #231d30);
+  --card-foreground: light-dark(#1e1928, #f3f0f8);
+  --popover: light-dark(#ffffff, #231d30);
+  --popover-foreground: light-dark(#1e1928, #f3f0f8);
+  --primary: light-dark(#7c3aed, #c0a1ff);
+  --primary-foreground: light-dark(#ffffff, #20103f);
+  --secondary: light-dark(#ece3fd, #382a5a);
+  --secondary-foreground: light-dark(#1e1928, #f3f0f8);
+  --muted: light-dark(#e5def1, #382f4b);
+  --muted-foreground: light-dark(#625a72, #b6acc8);
+  --accent: light-dark(#ece3fd, #382a5a);
+  --accent-foreground: light-dark(#1e1928, #f3f0f8);
+  --border: light-dark(#ddd7e8, #3d3450);
+  --input: light-dark(#625a72, #b6acc8);
+  --ring: light-dark(#7c3aed, #c0a1ff);
+  --wall: light-dark(#ddd1f6, #33285a);
+  --shelf: light-dark(#ae99da, #57468c);
+  --lamp: light-dark(#8b50f0, #9a6cf5);
+  --apron: light-dark(#7c3aed, #8850f0);
+  --apron-pocket: light-dark(#5b22bc, #6233b8);
+  --veil: light-dark(#ddd1f680, #17131f6b);
+}
+
+:root[data-theme-mode='LIGHT'] {
+  color-scheme: light;
+}
+
+:root[data-theme-mode='DARK'] {
   color-scheme: dark;
-  --background: #211a38;
-  --foreground: #fbf3e4;
-  --card: #2f2750;
-  --card-foreground: #fbf3e4;
-  --popover: #2f2750;
-  --popover-foreground: #fbf3e4;
-  --primary: #ffc36b;
-  --primary-foreground: #211a38;
-  --secondary: #3e3468;
-  --secondary-foreground: #fbf3e4;
-  --muted: #2f2750;
-  --muted-foreground: #b9afd8;
-  --accent: #3e3468;
-  --accent-foreground: #fbf3e4;
-  --destructive: #f39382;
-  --border: #463b73;
-  --input: #5d5190;
-  --ring: #ffc36b;
 }
 
 @theme inline {
@@ -48,6 +124,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-wall: var(--wall);
+  --color-shelf: var(--shelf);
+  --color-lamp: var(--lamp);
+  --color-apron: var(--apron);
+  --color-apron-pocket: var(--apron-pocket);
+  --color-veil: var(--veil);
+  --color-beam: var(--beam);
 
   /* 모서리는 최대 4px. shadcn 컴포넌트를 추가해도 이 값을 따른다 */
   --radius-xs: 2px;

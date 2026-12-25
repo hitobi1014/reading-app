@@ -1,9 +1,8 @@
 <!doctype html>
-<html lang="ko" class="dark">
+<html lang="ko" data-theme-color="GREEN" data-theme-mode="SYSTEM">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#211A38" />
     <meta name="robots" content="noindex" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,6 +10,13 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap"
     />
+    <script>
+      // 계정 정보를 받기 전에 다른 색이 잠깐 보이지 않게, 이 기기에 남은 색을 먼저 입힌다
+      for (const key of ['themeColor', 'themeMode']) {
+        const value = localStorage.getItem(key);
+        if (value) document.documentElement.dataset[key] = value;
+      }
+    </script>
     <title>심야 책방</title>
   </head>
   <body>
