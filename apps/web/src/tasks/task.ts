@@ -1,10 +1,20 @@
 export type Task = {
   id: string;
   title: string;
+  description: string | null;
+  priority: number | null;
+  tags: string[];
   date: string | null;
   repeatRule: string | null;
   doneAt: string | null;
 };
+
+export const PRIORITIES = [
+  { value: 1, label: 'P1', text: '중요하고 급함', color: 'text-p1' },
+  { value: 2, label: 'P2', text: '중요함', color: 'text-p2' },
+  { value: 3, label: 'P3', text: '급함', color: 'text-p3' },
+  { value: 4, label: 'P4', text: '둘 다 아님', color: 'text-p4' },
+];
 
 export const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -14,7 +24,19 @@ const dayFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'lo
 
 export const processToday = () => seoulFormat.format(new Date());
 
-export const processTomorrow = () => seoulFormat.format(new Date(Date.now() + 24 * 60 * 60 * 1000));
+export const processAddDays = (date: string, days: number) => {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+};
+
+export const processWeekday = (date: string) => new Date(date).getUTCDay() || 7;
+
+// 이름의 일부만 써도 찾고, 없는 이름이면 새로 만들 수 있게 한다
+export const processTagOptions = (allTags: string[], selected: string[], query: string) => ({
+  matches: allTags.filter((name) => !selected.includes(name) && name.toLowerCase().includes(query.toLowerCase())),
+  newName: query && !allTags.includes(query) && !selected.includes(query) ? query : null,
+});
 
 export const processDateText = (date: string) => dayFormat.format(new Date(date));
 

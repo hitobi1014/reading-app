@@ -15,17 +15,24 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { Task } from '../generated/prisma/client.js';
+import type { Tag, Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processNextDate, processToday } from './task-date.js';
 
 const MAX_TITLE_LENGTH = 200;
+const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_TAG_COUNT = 10;
+// 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
+const TAG_NAME = /^[^\s#]{1,30}$/;
 const REPEAT_RULE = /^(DAILY|WEEKLY:[1-7](,[1-7])*|MONTHLY:([1-9]|[12]\d|3[01]))$/;
 const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
-const processTask = ({ id, title, date, repeatRule, doneAt }: Task) => ({
+const processTask = ({ id, title, description, priority, tags, date, repeatRule, doneAt }: Task & { tags: Tag[] }) => ({
   id,
   title,
+  description,
+  priority,
+  tags: tags.map(({ name }) => name),
   date: date && date.toISOString().slice(0, 10),
   repeatRule,
   doneAt,
@@ -42,12 +49,31 @@ const processDate = (value: unknown) => {
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
-const processTaskInput = (body: unknown, current: Pick<Task, 'title' | 'date' | 'repeatRule'>) => {
-  const input = (body ?? {}) as { title?: unknown; date?: unknown; repeatRule?: unknown };
+const processTaskInput = (
+  body: unknown,
+  current: Pick<Task, 'title' | 'description' | 'priority' | 'date' | 'repeatRule'>,
+) => {
+  const input = (body ?? {}) as {
+    title?: unknown;
+    description?: unknown;
+    priority?: unknown;
+    date?: unknown;
+    repeatRule?: unknown;
+  };
 
   const title = input.title === undefined ? current.title : input.title;
   if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE_LENGTH) {
     throw new BadRequestException(`제목은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
+  }
+
+  const description = input.description === undefined ? current.description : input.description;
+  if (description !== null && (typeof description !== 'string' || description.length > MAX_DESCRIPTION_LENGTH)) {
+    throw new BadRequestException(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있습니다`);
+  }
+
+  const priority = input.priority === undefined ? current.priority : input.priority;
+  if (priority !== null && (typeof priority !== 'number' || ![1, 2, 3, 4].includes(priority))) {
+    throw new BadRequestException('중요도는 1부터 4까지입니다');
   }
 
   const date = input.date === undefined ? current.date : processDate(input.date);
@@ -58,7 +84,22 @@ const processTaskInput = (body: unknown, current: Pick<Task, 'title' | 'date' | 
   }
   if (repeatRule && !date) throw new BadRequestException('반복하려면 날짜가 필요합니다');
 
-  return { title: title.trim(), date, repeatRule };
+  return { title: title.trim(), description: description?.trim() || null, priority, date, repeatRule };
+};
+
+// 처음 쓰는 태그는 만들고, 있는 태그는 연결한다
+const processTagInput = (body: unknown, userId: string) => {
+  const { tags } = (body ?? {}) as { tags?: unknown };
+  if (tags === undefined) return undefined;
+  if (!Array.isArray(tags) || tags.length > MAX_TAG_COUNT) {
+    throw new BadRequestException(`태그는 ${MAX_TAG_COUNT}개까지 붙일 수 있습니다`);
+  }
+  return tags.map((name: unknown) => {
+    if (typeof name !== 'string' || !TAG_NAME.test(name)) {
+      throw new BadRequestException('태그는 빈칸과 # 없이 30자까지 쓸 수 있습니다');
+    }
+    return { where: { userId_name: { userId, name } }, create: { userId, name } };
+  });
 };
 
 @Controller('tasks')
@@ -72,15 +113,21 @@ export class TasksController {
     const startOfToday = new Date(processToday().getTime() - SEOUL_OFFSET);
     const tasks = await this.prisma.task.findMany({
       where: { userId: req.user.id, OR: [{ doneAt: null }, { doneAt: { gte: startOfToday } }] },
-      orderBy: { createdAt: 'asc' },
+      include: { tags: true },
+      orderBy: [{ priority: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
     });
     return tasks.map(processTask);
   }
 
   @Post()
   async createTask(@Req() req: LoginRequest, @Body() body: unknown) {
-    const input = processTaskInput(body, { title: '', date: null, repeatRule: null });
-    return processTask(await this.prisma.task.create({ data: { ...input, userId: req.user.id } }));
+    const userId = req.user.id;
+    const input = processTaskInput(body, { title: '', description: null, priority: null, date: null, repeatRule: null });
+    const task = await this.prisma.task.create({
+      data: { ...input, userId, tags: { connectOrCreate: processTagInput(body, userId) } },
+      include: { tags: true },
+    });
+    return processTask(task);
   }
 
   @Patch(':id')
@@ -89,7 +136,13 @@ export class TasksController {
     const task = await this.prisma.task.findUnique({ where });
     if (!task) throw new NotFoundException('할 일이 없습니다');
     const input = processTaskInput(body, task);
-    return processTask(await this.prisma.task.update({ where, data: { ...input, isEdited: true } }));
+    const tags = processTagInput(body, req.user.id);
+    const updated = await this.prisma.task.update({
+      where,
+      data: { ...input, isEdited: true, tags: tags && { set: [], connectOrCreate: tags } },
+      include: { tags: true },
+    });
+    return processTask(updated);
   }
 
   @Delete(':id')
@@ -110,7 +163,7 @@ export class TasksController {
     await this.prisma.$transaction(async (tx) => {
       // 두 번 눌러도 기록과 다음 할 일이 하나만 생기도록, 끝내지 않은 것만 바꾸고 바뀐 수를 본다
       const { count } = await tx.task.updateMany({ where: { id, userId, doneAt: null }, data: { doneAt: new Date() } });
-      const task = await tx.task.findUnique({ where: { id, userId }, include: { next: true } });
+      const task = await tx.task.findUnique({ where: { id, userId }, include: { next: true, tags: true } });
       if (!task) throw new NotFoundException('할 일이 없습니다');
       if (count === 0) return;
 
@@ -121,6 +174,9 @@ export class TasksController {
           data: {
             userId,
             title: task.title,
+            description: task.description,
+            priority: task.priority,
+            tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
             date: processNextDate(task.repeatRule, task.date > today ? task.date : today),
             repeatRule: task.repeatRule,

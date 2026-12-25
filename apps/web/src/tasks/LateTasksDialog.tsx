@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
-import { processDateText, processTaskRequest, processToday, processTomorrow, type Task } from './task';
+import { processAddDays, processDateText, processTaskRequest, processToday, type Task } from './task';
 
 type Props = { tasks: Task[]; onClose: () => void; onSaved: (text: string) => void };
 
 export const LateTasksDialog = ({ tasks, onClose, onSaved }: Props) => {
   const [ids, setIds] = useState(() => tasks.map(({ id }) => id));
-  const [date, setDate] = useState(processTomorrow);
+  const [date, setDate] = useState(() => processAddDays(processToday(), 1));
   const [isSending, setIsSending] = useState(false);
 
   const processAll = async (method: string, body: object | undefined, doneText: string) => {
@@ -50,18 +50,12 @@ export const LateTasksDialog = ({ tasks, onClose, onSaved }: Props) => {
           {ids.length}개 오늘로 옮기기
         </Button>
         <div className="flex gap-2">
-          <Input
-            type="date"
-            aria-label="옮길 날짜"
-            value={date}
-            min={processToday()}
-            max="9999-12-31"
-            onChange={(event) => setDate(event.target.value)}
-          />
+          <DatePicker date={date} onChange={(value) => value && setDate(value)} />
           <Button
             type="button"
             variant="outline"
-            disabled={isSending || !ids.length || !date}
+            className="flex-1"
+            disabled={isSending || !ids.length}
             onClick={() => processAll('PATCH', { date }, `${ids.length}개를 ${processDateText(date)}로 옮겼어요.`)}
           >
             이 날로 옮기기

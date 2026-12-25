@@ -30,16 +30,17 @@ enum ThemeMode {
 }
 
 model User {
-  id             String       @id @default(uuid()) @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
   provider       AuthProvider
   providerUserId String
   nickname       String
-  role           UserRole     @default(MEMBER)
-  themeColor     ThemeColor   @default(GREEN)
-  themeMode      ThemeMode    @default(SYSTEM)
-  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  role           UserRole        @default(MEMBER)
+  themeColor     ThemeColor      @default(GREEN)
+  themeMode      ThemeMode       @default(SYSTEM)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
   tasks          Task[]
+  tags           Tag[]
   activityEvents ActivityEvent[]
 
   @@unique([provider, providerUserId])
@@ -58,23 +59,37 @@ model InviteCode {
 }
 
 model Task {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @db.Uuid
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title      String
-  date       DateTime? @db.Date
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  /// 1 중요하고 급함, 2 중요함, 3 급함, 4 둘 다 아님
+  priority    Int?
+  tags        Tag[]
+  date        DateTime? @db.Date
   /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31 중 하나
-  repeatRule String?
-  doneAt     DateTime? @db.Timestamptz(3)
+  repeatRule  String?
+  doneAt      DateTime? @db.Timestamptz(3)
   /// 반복으로 생긴 할 일이면, 완료해서 이 할 일을 만든 앞의 할 일
-  previousId String?   @unique @db.Uuid
-  previous   Task?     @relation("Repeat", fields: [previousId], references: [id], onDelete: SetNull)
-  next       Task?     @relation("Repeat")
+  previousId  String?   @unique @db.Uuid
+  previous    Task?     @relation("Repeat", fields: [previousId], references: [id], onDelete: SetNull)
+  next        Task?     @relation("Repeat")
   /// 앞의 할 일의 완료를 취소할 때, 손댄 할 일은 지우지 않기 위해 남긴다
-  isEdited   Boolean   @default(false)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  isEdited    Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId, doneAt])
+}
+
+model Tag {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  tasks  Task[]
+
+  @@unique([userId, name])
 }
 
 enum ActivityType {
