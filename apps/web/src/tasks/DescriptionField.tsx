@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { type RefObject, useEffect } from 'react';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
@@ -22,12 +22,6 @@ export const DescriptionField = ({ description, editorRef, onChange }: Props) =>
     ],
     content: description,
     contentType: 'markdown',
-    onCreate: ({ editor }) => {
-      editorRef.current = editor;
-    },
-    onDestroy: () => {
-      editorRef.current = null;
-    },
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? '' : editor.getMarkdown()),
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '설명', class: 'markdown' },
@@ -35,6 +29,10 @@ export const DescriptionField = ({ description, editorRef, onChange }: Props) =>
       handleKeyDown: (_, event) => event.key === 'Enter' && (event.metaKey || event.ctrlKey),
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor, editorRef]);
 
   return <EditorContent editor={editor} />;
 };

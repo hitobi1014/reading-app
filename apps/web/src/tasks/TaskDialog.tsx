@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { Command } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,11 +93,6 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
     setIsSending(false);
   };
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void processSave();
-  };
-
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || !(isMac ? event.metaKey : event.ctrlKey) || event.repeat) return;
     event.preventDefault();
@@ -126,7 +121,8 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
         }}
       >
         <DialogTitle>{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
-        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+        {/* form으로 만들면 제목에서 Enter만 눌러도 저장될 수 있다 */}
+        <div className="grid min-w-0 gap-4">
           <div className="rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <TitleField
               title={title}
@@ -151,7 +147,12 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
           <p role="alert" className="text-destructive empty:hidden">
             {message}
           </p>
-          <Button type="submit" disabled={isSending || !title.trim()} aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}>
+          <Button
+            type="button"
+            disabled={isSending || !title.trim()}
+            onClick={processSave}
+            aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
+          >
             {task ? '바꾼 내용 저장' : '할 일 추가'}
             {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
             <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
@@ -165,7 +166,7 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
               onDelete={handleDelete}
             />
           )}
-        </form>
+        </div>
       </DialogContent>
     </Dialog>
   );
