@@ -39,6 +39,8 @@ model User {
   themeMode      ThemeMode    @default(SYSTEM)
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
+  tasks          Task[]
+  activityEvents ActivityEvent[]
 
   @@unique([provider, providerUserId])
 }
@@ -53,4 +55,41 @@ model InviteCode {
   usedAt       DateTime? @db.Timestamptz(3)
   revokedAt    DateTime? @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+model Task {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  date       DateTime? @db.Date
+  /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31 중 하나
+  repeatRule String?
+  doneAt     DateTime? @db.Timestamptz(3)
+  /// 반복으로 생긴 할 일이면, 완료해서 이 할 일을 만든 앞의 할 일
+  previousId String?   @unique @db.Uuid
+  previous   Task?     @relation("Repeat", fields: [previousId], references: [id], onDelete: SetNull)
+  next       Task?     @relation("Repeat")
+  /// 앞의 할 일의 완료를 취소할 때, 손댄 할 일은 지우지 않기 위해 남긴다
+  isEdited   Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, doneAt])
+}
+
+enum ActivityType {
+  TASK
+}
+
+/// 집계용 기록. 원본은 refId가 가리키는 할 일이다
+model ActivityEvent {
+  id     String       @id @default(uuid()) @db.Uuid
+  userId String       @db.Uuid
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   ActivityType
+  date   DateTime     @db.Date
+  refId  String       @db.Uuid
+
+  @@unique([type, refId])
+  @@index([userId, date])
 }

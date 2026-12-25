@@ -1,0 +1,43 @@
+import { useEffect, useRef, useState } from 'react';
+import type { NoticeContent } from './Notice';
+import { processTaskRequest, type Task } from './task';
+
+export const useTasks = () => {
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  const [notice, setNotice] = useState<NoticeContent | null>(null);
+  // 여러 개를 빠르게 체크할 때, 먼저 보낸 요청의 옛 목록이 화면을 되돌리지 않게 마지막 요청만 반영한다
+  const lastRequest = useRef(0);
+
+  const processLoad = async () => {
+    const request = ++lastRequest.current;
+    const response = await processTaskRequest('GET');
+    const loaded: Task[] | null = response?.ok ? await response.json() : null;
+    if (request !== lastRequest.current) return;
+    setIsFailed(!loaded);
+    if (loaded) setTasks(loaded);
+  };
+
+  useEffect(() => {
+    void processLoad();
+    // 앱을 다시 열었을 때 날짜가 바뀌었거나 다른 기기에서 고쳤을 수 있다
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') void processLoad();
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => document.removeEventListener('visibilitychange', handleVisible);
+  }, []);
+
+  const handleCheck = async (task: Task, isDone: boolean) => {
+    const request = ++lastRequest.current;
+    const doneAt = isDone ? new Date().toISOString() : null;
+    setTasks((current) => current && current.map((item) => (item.id === task.id ? { ...item, doneAt } : item)));
+    setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
+
+    const response = await processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`);
+    if (!response?.ok) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
+    if (request === lastRequest.current) await processLoad();
+  };
+
+  return { tasks, isFailed, notice, setNotice, processLoad, handleCheck };
+};
