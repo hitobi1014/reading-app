@@ -147,25 +147,29 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
           <p role="alert" className="text-destructive empty:hidden">
             {message}
           </p>
-          <Button
-            type="button"
-            disabled={isSending || !title.trim()}
-            onClick={processSave}
-            aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
-          >
-            {task ? '바꾼 내용 저장' : '할 일 추가'}
-            {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
-            <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
-              {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
-            </kbd>
-          </Button>
-          {task && (
-            <DeleteButton
-              question={task.repeatRule ? '이 할 일을 삭제할까요? 반복도 함께 끝나요.' : '이 할 일을 삭제할까요?'}
-              isDisabled={isSending}
-              onDelete={handleDelete}
-            />
-          )}
+          {/* 폰에서는 저장 아래에 삭제, 넓은 화면에서는 저장 왼쪽에 삭제를 둔다 */}
+          <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
+            <Button
+              type="button"
+              className="sm:flex-1"
+              disabled={isSending || !title.trim()}
+              onClick={processSave}
+              aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
+            >
+              {task ? '바꾼 내용 저장' : '할 일 추가'}
+              {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
+              <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
+                {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
+              </kbd>
+            </Button>
+            {task && (
+              <DeleteButton
+                question={task.repeatRule ? '이 할 일을 삭제할까요? 반복도 함께 끝나요.' : '이 할 일을 삭제할까요?'}
+                isDisabled={isSending}
+                onDelete={handleDelete}
+              />
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
