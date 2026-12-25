@@ -17,6 +17,10 @@
   color-scheme: light dark;
   --destructive: light-dark(#b3261e, #f39382);
   --beam: light-dark(#ffffff6b, #ffc36b33);
+  --p1: light-dark(#b3261e, #f39382);
+  --p2: light-dark(#9a4b00, #f0a868);
+  --p3: light-dark(#1d4ed8, #8db0ff);
+  --p4: light-dark(#5b6470, #aab3bf);
   --background: light-dark(#f2f6f5, #101a19);
   --foreground: light-dark(#17201f, #edf3f2);
   --card: light-dark(#ffffff, #192625);
@@ -131,6 +135,10 @@
   --color-apron-pocket: var(--apron-pocket);
   --color-veil: var(--veil);
   --color-beam: var(--beam);
+  --color-p1: var(--p1);
+  --color-p2: var(--p2);
+  --color-p3: var(--p3);
+  --color-p4: var(--p4);
 
   /* 모서리는 최대 4px. shadcn 컴포넌트를 추가해도 이 값을 따른다 */
   --radius-xs: 2px;

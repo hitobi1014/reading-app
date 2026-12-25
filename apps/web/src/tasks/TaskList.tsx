@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { processDateText, processRepeatText, type Task } from './task';
+import { Flag } from 'lucide-react';
+import { PRIORITIES, processDateText, processRepeatText, type Task } from './task';
 import { TaskDialog } from './TaskDialog';
 
 type Props = {
@@ -38,10 +39,23 @@ export const TaskList = ({ tasks, hasDate, onCheck, onSaved }: Props) => {
               className="min-h-14 min-w-0 flex-1 cursor-pointer py-2 pr-4 text-left outline-ring focus-visible:outline-3"
             >
               <span className={`block wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
-              <span className="block text-sm text-muted-foreground empty:hidden">
-                {[hasDate && task.date && processDateText(task.date), task.repeatRule && processRepeatText(task.repeatRule)]
-                  .filter(Boolean)
-                  .join(', ')}
+              {task.description && (
+                <span className="block truncate text-sm text-muted-foreground">{task.description.split('\n')[0]}</span>
+              )}
+              <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground empty:hidden">
+                {PRIORITIES.filter(({ value }) => value === task.priority).map(({ label, color }) => (
+                  <span key={label} className={`flex items-center gap-1 font-semibold ${color}`}>
+                    <Flag aria-hidden="true" className="size-3.5 fill-current" />
+                    {label}
+                  </span>
+                ))}
+                {hasDate && task.date && <span>{processDateText(task.date)}</span>}
+                {task.repeatRule && <span>{processRepeatText(task.repeatRule)}</span>}
+                {task.tags.map((name) => (
+                  <span key={name} className="wrap-anywhere">
+                    #{name}
+                  </span>
+                ))}
               </span>
             </button>
           </li>

@@ -10,7 +10,7 @@ import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { processNextDate, processToday } from './task-date.js';
 
-type Task = { id: string; title: string; date: string | null; repeatRule: string | null; doneAt: string | null };
+type Task = { id: string; title: string; description: string | null; priority: number | null; tags: string[]; date: string | null; repeatRule: string | null; doneAt: string | null };
 
 const createdUserIds: string[] = [];
 let app: NestExpressApplication;
@@ -54,6 +54,9 @@ const processCreate = async (cookie: string, body: object) => {
 };
 
 const processList = async (cookie: string) => (await (await processRequest(cookie, 'GET')).json()) as Task[];
+
+const processTags = async (cookie: string) =>
+  (await (await fetch(`${baseUrl}/api/tags`, { headers: { cookie } })).json()) as string[];
 
 const processText = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -145,6 +148,12 @@ test('잘못된 값은 저장하지 않는다', async () => {
     { title: '일', date: '2026-12-25', repeatRule: 'WEEKLY:8' },
     { title: '일', date: '2026-12-25', repeatRule: 'MONTHLY:32' },
     { title: '일', repeatRule: 'DAILY' },
+    { title: '일', description: '가'.repeat(2001) },
+    { title: '일', priority: 5 },
+    { title: '일', priority: '1' },
+    { title: '일', tags: '집' },
+    { title: '일', tags: ['집 안'] },
+    { title: '일', tags: Array.from({ length: 11 }, (_, index) => `태그${index}`) },
   ]) {
     assert.equal((await processRequest(cookie, 'POST', '', body)).status, 400, JSON.stringify(body));
   }
@@ -168,4 +177,45 @@ test('다른 사람의 할 일은 보거나 바꿀 수 없고, 삭제하면 활�
   assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
   assert.equal((await processRequest(cookie, 'DELETE', `/${task.id}`)).status, 204);
   assert.equal(await prisma.activityEvent.count({ where: { userId } }), 0);
+});
+
+test('설명, 중요도, 태그를 저장하고 고치며, 다음 반복에도 이어진다', async () => {
+  const { cookie } = await processUser();
+  const task = await processCreate(cookie, {
+    title: '스트레칭',
+    description: ' 목과 어깨\n10분 ',
+    priority: 2,
+    tags: ['운동', '아침'],
+    date: processDays(0),
+    repeatRule: 'DAILY',
+  });
+  assert.equal(task.description, '목과 어깨\n10분');
+  assert.deepEqual(task.tags.toSorted(), ['아침', '운동']);
+
+  // 태그를 보내지 않으면 그대로 두고, 보내면 바꾼다
+  await processRequest(cookie, 'PATCH', `/${task.id}`, { title: '아침 스트레칭' });
+  assert.equal((await processList(cookie))[0].tags.length, 2);
+  await processRequest(cookie, 'PATCH', `/${task.id}`, { tags: ['운동'], description: '' });
+
+  await processRequest(cookie, 'PUT', `/${task.id}/done`);
+  const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
+  assert.deepEqual([next.title, next.description, next.priority, next.tags], ['아침 스트레칭', null, 2, ['운동']]);
+});
+
+test('중요도 순서로 묶고, 정하지 않은 것은 맨 뒤에 둔다', async () => {
+  const { cookie } = await processUser();
+  for (const priority of [null, 4, 1, 3, 1]) await processCreate(cookie, { title: '일', priority });
+  assert.deepEqual((await processList(cookie)).map(({ priority }) => priority), [1, 1, 3, 4, null]);
+});
+
+test('태그 목록에는 내 태그만 하나씩 나온다', async () => {
+  const mine = await processUser();
+  const other = await processUser();
+  await processCreate(mine.cookie, { title: '일', tags: ['집'] });
+  await processCreate(mine.cookie, { title: '일', tags: ['집', '공부'] });
+  await processCreate(other.cookie, { title: '일', tags: ['집', '비밀'] });
+
+  assert.deepEqual(await processTags(mine.cookie), ['공부', '집']);
+  assert.deepEqual(await processTags(other.cookie), ['비밀', '집']);
+  assert.equal((await fetch(`${baseUrl}/api/tags`)).status, 401);
 });

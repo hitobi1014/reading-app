@@ -1,0 +1,159 @@
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Flag, Hash, Plus } from 'lucide-react';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { PRIORITIES, processTagOptions } from './task';
+
+type Props = {
+  title: string;
+  allTags: string[];
+  tags: string[];
+  onChange: (title: string) => void;
+  onPriority: (priority: number) => void;
+  onTag: (name: string) => void;
+};
+
+type Option = { key: string; content: ReactNode; onPick: () => void };
+
+export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag }: Props) => {
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [caret, setCaret] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isClosed, setIsClosed] = useState(true);
+
+  // "축하해!"처럼 글자에 붙은 기호는 그냥 글자로 둔다
+  const [, , symbol, query] = title.slice(0, caret).match(/(^|\s)([!#])([^\s!#]*)$/) ?? [];
+
+  const processOptions = (): Option[] => {
+    if (symbol === '!') {
+      // !1, !p1, !급함처럼 이어서 쓰면 목록을 좁힌다
+      const matches = PRIORITIES.filter(({ label, text }) => `${label} ${text}`.toLowerCase().includes(query.toLowerCase()));
+      return matches.map(({ value, label, text, color }) => ({
+        key: label,
+        content: (
+          <>
+            <Flag aria-hidden="true" className={`size-4 shrink-0 fill-current ${color}`} />
+            {label} {text}
+          </>
+        ),
+        onPick: () => onPriority(value),
+      }));
+    }
+    if (symbol !== '#') return [];
+    const { matches, newName } = processTagOptions(allTags, tags, query.slice(0, 30));
+    const options = matches.map((name) => ({
+      key: name,
+      content: (
+        <>
+          <Hash aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">{name}</span>
+        </>
+      ),
+      onPick: () => onTag(name),
+    }));
+    if (!newName) return options;
+    const newOption = {
+      key: `새 태그 ${newName}`,
+      content: (
+        <>
+          <Plus aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">새 태그 ‘{newName}’ 만들기</span>
+        </>
+      ),
+      onPick: () => onTag(newName),
+    };
+    return [...options, newOption];
+  };
+
+  const options = processOptions();
+  const isOpen = !isClosed && !!symbol && (options.length > 0 || (symbol === '#' && !query));
+
+  useEffect(() => {
+    list.current?.children[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
+  const handlePick = ({ onPick }: Option) => {
+    const start = caret - query.length - 1;
+    onPick();
+    onChange(title.slice(0, start) + title.slice(caret).trimStart());
+    setIsClosed(true);
+    setCaret(start);
+    // 값을 바꾸면 커서가 끝으로 가므로, 화면에 반영된 뒤 고르던 자리로 되돌린다
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(start, start);
+    });
+  };
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    // 한글을 조합하는 중의 Enter는 글자를 확정하는 키다
+    if (!isOpen || !options.length || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'ArrowDown') setActiveIndex((activeIndex + 1) % options.length);
+    else if (event.key === 'ArrowUp') setActiveIndex((activeIndex - 1 + options.length) % options.length);
+    else if (event.key === 'Enter' || event.key === 'Tab') handlePick(options[activeIndex]);
+    else return;
+    event.preventDefault();
+  };
+
+  return (
+    <Popover open={isOpen} onOpenChange={() => setIsClosed(true)}>
+      <PopoverAnchor asChild>
+        <input
+          ref={input}
+          aria-label="할 일"
+          placeholder="할 일"
+          value={title}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setCaret(event.target.selectionStart ?? 0);
+            setActiveIndex(0);
+            setIsClosed(false);
+          }}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
+          onBlur={() => setIsClosed(true)}
+          onKeyDown={handleKeyDown}
+          maxLength={200}
+          autoComplete="off"
+          enterKeyHint="done"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls="title-options"
+          aria-activedescendant={isOpen && options.length ? `title-option-${activeIndex}` : undefined}
+          className="h-12 w-full bg-transparent px-3 text-lg font-semibold outline-none placeholder:text-muted-foreground"
+        />
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className="max-h-64 p-1"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        // 글을 쓰는 칸은 목록 밖에 있으므로, 그 칸을 눌러도 목록을 닫지 않는다
+        onInteractOutside={(event) => event.target === input.current && event.preventDefault()}
+      >
+        {options.length > 0 ? (
+          <ul ref={list} id="title-options" role="listbox" aria-label={symbol === '!' ? '중요도' : '태그'}>
+            {options.map((option, index) => (
+              <li
+                key={option.key}
+                id={`title-option-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                // 누르는 동안 제목 칸의 초점이 풀려 목록이 닫히는 것을 막는다
+                onPointerDown={(event) => event.preventDefault()}
+                onMouseDown={(event) => event.preventDefault()}
+                onPointerMove={() => setActiveIndex(index)}
+                onClick={() => handlePick(option)}
+                className="flex min-h-12 cursor-pointer items-center gap-2 rounded-md px-3 aria-selected:bg-accent"
+              >
+                {option.content}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="p-3 text-sm text-muted-foreground"># 뒤에 이름을 이어서 쓰면 새 태그를 만들 수 있어요.</p>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+};

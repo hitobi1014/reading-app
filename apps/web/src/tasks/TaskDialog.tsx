@@ -1,9 +1,14 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
+import { Command } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
-import { processDateText, processSavedText, processTaskRequest, processToday, processTomorrow, type Task, WEEKDAYS } from './task';
+import { PriorityPicker } from './PriorityPicker';
+import { RepeatPicker } from './RepeatPicker';
+import { TagPicker } from './TagPicker';
+import { processSavedText, processTaskRequest, processToday, type Task } from './task';
+import { TitleField } from './TitleField';
 
 type Props = {
   /** 없으면 새 할 일을 추가한다 */
@@ -13,43 +18,58 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
-const FIELD = 'h-12 w-full rounded-md border border-input bg-card px-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+const MAX_TAG_COUNT = 10;
+const isMac = /Mac/.test(navigator.platform);
 
 export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
   const [title, setTitle] = useState(task?.title ?? '');
+  const [description, setDescription] = useState(task?.description ?? '');
   const [date, setDate] = useState(task ? task.date : defaultDate);
+  const [priority, setPriority] = useState(task?.priority ?? null);
+  const [tags, setTags] = useState(task?.tags ?? []);
   const [repeatRule, setRepeatRule] = useState(task?.repeatRule ?? null);
+  const [allTags, setAllTags] = useState<string[]>([]);
+  const [isTagFailed, setIsTagFailed] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
-  const [repeatType, repeatValue] = repeatRule?.split(':') ?? ['NONE'];
+  const processLoadTags = async () => {
+    const response = await fetch('/api/tags').catch(() => null);
+    if (response?.ok) setAllTags(await response.json());
+    else setIsTagFailed(true);
+  };
+
+  useEffect(() => {
+    void processLoadTags();
+  }, []);
 
   const handleDate = (value: string | null) => {
     setDate(value);
     if (!value) setRepeatRule(null);
   };
 
-  const handleRepeatType = (type: string) => {
+  const handleRepeat = (value: string | null) => {
+    setRepeatRule(value);
     // 반복은 시작하는 날짜가 있어야 한다
-    const start = date ?? processToday();
-    if (type === 'NONE') return setRepeatRule(null);
-    setDate(start);
-    if (type === 'DAILY') setRepeatRule('DAILY');
-    if (type === 'WEEKLY') setRepeatRule(`WEEKLY:${new Date(start).getUTCDay() || 7}`);
-    if (type === 'MONTHLY') setRepeatRule(`MONTHLY:${new Date(start).getUTCDate()}`);
+    if (value && !date) setDate(processToday());
   };
 
-  const handleWeekday = (weekday: string) => {
-    const weekdays = repeatValue.split(',');
-    const next = weekdays.includes(weekday) ? weekdays.filter((item) => item !== weekday) : [...weekdays, weekday].sort();
-    // 요일은 하나 이상 골라야 한다
-    if (next.length) setRepeatRule(`WEEKLY:${next.join(',')}`);
+  const handleAddTag = (name: string) => {
+    if (tags.length >= MAX_TAG_COUNT) return setMessage(`태그는 ${MAX_TAG_COUNT}개까지 붙일 수 있어요.`);
+    setTags([...tags, name]);
   };
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleRemoveTag = (name: string) => {
+    setTags(tags.filter((item) => item !== name));
+    // 방금 새로 만든 태그를 뺐다가 다시 고를 수 있게 한다
+    if (!allTags.includes(name)) setAllTags([...allTags, name]);
+  };
+
+  const processSave = async () => {
+    if (isSending || !title.trim()) return;
     setIsSending(true);
-    const response = await processTaskRequest(task ? 'PATCH' : 'POST', task ? `/${task.id}` : '', { title, date, repeatRule });
+    const body = { title, description, date, priority, tags, repeatRule };
+    const response = await processTaskRequest(task ? 'PATCH' : 'POST', task && `/${task.id}`, body);
     if (response?.ok) return onSaved(processSavedText(await response.json()));
     setMessage(
       response?.status === 404
@@ -57,6 +77,17 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
         : '저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.',
     );
     setIsSending(false);
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void processSave();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !(isMac ? event.metaKey : event.ctrlKey) || event.repeat) return;
+    event.preventDefault();
+    void processSave();
   };
 
   const handleDelete = async () => {
@@ -70,103 +101,51 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent
+        aria-describedby={undefined}
+        onKeyDown={handleKeyDown}
+        onOpenAutoFocus={(event) => {
+          if (!task) return;
+          // 고칠 때는 제목이 모두 선택되거나 폰의 키보드가 바로 올라오지 않게 한다
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <DialogTitle>{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
-        <form onSubmit={handleSubmit} className="grid gap-5">
-          <div className="grid gap-2">
-            <label htmlFor="task-title">할 일</label>
-            <Input
-              id="task-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={200}
-              autoFocus={!task}
-              autoComplete="off"
-              enterKeyHint="done"
+        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+          <div className="rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+            <TitleField
+              title={title}
+              allTags={allTags}
+              tags={tags}
+              onChange={setTitle}
+              onPriority={setPriority}
+              onTag={handleAddTag}
+            />
+            <textarea
+              aria-label="설명"
+              placeholder="설명"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={2000}
+              className="field-sizing-content block max-h-48 min-h-18 w-full resize-none bg-transparent px-3 pb-3 outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <div className="grid gap-2">
-            <label htmlFor="task-date">날짜</label>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: '오늘', value: processToday() },
-                { label: '내일', value: processTomorrow() },
-                { label: '날짜 없음', value: null },
-              ].map(({ label, value }) => (
-                <Button
-                  key={label}
-                  type="button"
-                  variant={date === value ? 'default' : 'outline'}
-                  aria-pressed={date === value}
-                  className="px-2"
-                  onClick={() => handleDate(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-            <input
-              id="task-date"
-              type="date"
-              value={date ?? ''}
-              max="9999-12-31"
-              onChange={(event) => handleDate(event.target.value || null)}
-              className={FIELD}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label htmlFor="task-repeat">반복</label>
-            <select id="task-repeat" value={repeatType} onChange={(event) => handleRepeatType(event.target.value)} className={FIELD}>
-              <option value="NONE">반복 안 함</option>
-              <option value="DAILY">매일</option>
-              <option value="WEEKLY">매주</option>
-              <option value="MONTHLY">매월</option>
-            </select>
-            {repeatType === 'WEEKLY' && (
-              <fieldset className="grid grid-cols-7 gap-1">
-                <legend className="sr-only">반복할 요일</legend>
-                {WEEKDAYS.map((label, index) => (
-                  <label
-                    key={label}
-                    className="grid h-12 cursor-pointer place-items-center rounded-md border bg-card font-semibold outline-offset-2 outline-ring has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3"
-                  >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={repeatValue.split(',').includes(String(index + 1))}
-                      onChange={() => handleWeekday(String(index + 1))}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            {repeatType === 'MONTHLY' && (
-              <select
-                aria-label="반복할 날"
-                value={repeatValue}
-                onChange={(event) => setRepeatRule(`MONTHLY:${event.target.value}`)}
-                className={FIELD}
-              >
-                {Array.from({ length: 31 }, (_, index) => (
-                  <option key={index} value={index + 1}>
-                    {index + 1}일
-                  </option>
-                ))}
-              </select>
-            )}
-            {repeatRule && date && (
-              <p className="text-sm text-muted-foreground">
-                첫 할 일은 {processDateText(date)}이고, 끝내면 다음 할 일이 생겨요.
-                {repeatType === 'MONTHLY' && Number(repeatValue) > 28 && ' 그 달에 없는 날이면 마지막 날에 생겨요.'}
-              </p>
-            )}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <DatePicker date={date} canClear onChange={handleDate} />
+            <PriorityPicker priority={priority} onChange={setPriority} />
+            <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
+            <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />
           </div>
           <p role="alert" className="text-destructive empty:hidden">
             {message}
           </p>
-          <Button type="submit" disabled={isSending || !title.trim()}>
+          <Button type="submit" disabled={isSending || !title.trim()} aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}>
             {task ? '바꾼 내용 저장' : '할 일 추가'}
+            {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
+            <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
+              {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
+            </kbd>
           </Button>
           {task && (
             <DeleteButton
