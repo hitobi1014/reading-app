@@ -66,6 +66,8 @@ model Task {
   description String?
   /// 1 중요하고 급함, 2 중요함, 3 급함, 4 둘 다 아님
   priority    Int?
+  /// 같은 중요도 안에서 끌어서 정한 순서. 아직 정하지 않았으면 비어 있고 맨 뒤에 온다
+  sortOrder   Int?
   tags        Tag[]
   date        DateTime? @db.Date
   /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31 중 하나

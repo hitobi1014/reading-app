@@ -219,3 +219,43 @@ test('태그 목록에는 내 태그만 하나씩 나온다', async () => {
   assert.deepEqual(await processTags(other.cookie), ['비밀', '집']);
   assert.equal((await fetch(`${baseUrl}/api/tags`)).status, 401);
 });
+
+test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로 옮기면 맨 뒤로 간다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const [a, b, c] = [
+    await processCreate(cookie, { title: 'a', priority: 2 }),
+    await processCreate(cookie, { title: 'b', priority: 2, date: processDays(0), repeatRule: 'DAILY' }),
+    await processCreate(cookie, { title: 'c', priority: 2 }),
+  ];
+  const first = await processCreate(cookie, { title: 'first', priority: 1 });
+  const theirs = await processCreate(other.cookie, { title: 'theirs' });
+  const processTitles = async () => (await processList(cookie)).map(({ title }) => title);
+
+  // 다른 사람의 할 일이 섞여 있어도 내 것만 바뀐다
+  const ids = [c.id, theirs.id, b.id, a.id];
+  assert.equal((await processRequest(cookie, 'PUT', '/order', { ids })).status, 204);
+  assert.deepEqual(await processTitles(), ['first', 'c', 'b', 'a']);
+  assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: theirs.id } })).sortOrder, null);
+
+  // 새 할 일은 맨 뒤에 온다. 제목만 고치면 자리를 지킨다
+  await processCreate(cookie, { title: 'new', priority: 2 });
+  await processRequest(cookie, 'PATCH', `/${c.id}`, { title: 'c2' });
+  assert.deepEqual(await processTitles(), ['first', 'c2', 'b', 'a', 'new']);
+
+  // 반복으로 생긴 다음 할 일은 자리를 이어받는다
+  await processRequest(cookie, 'PUT', `/${b.id}/done`);
+  assert.deepEqual(await processTitles(), ['first', 'c2', 'b', 'b', 'a', 'new']);
+
+  await processRequest(cookie, 'PUT', '/order', { ids: [first.id] });
+  await processRequest(cookie, 'PATCH', `/${c.id}`, { priority: 1 });
+  assert.deepEqual((await processTitles()).slice(0, 2), ['first', 'c2']);
+  await processRequest(cookie, 'PUT', '/order', { ids: [c.id, first.id] });
+  await processRequest(cookie, 'PATCH', `/${c.id}`, { date: processDays(1) });
+  assert.deepEqual((await processTitles()).slice(0, 2), ['first', 'c2']);
+
+  for (const body of [{}, { ids: 'a' }, { ids: ['a'] }, { ids: [1] }]) {
+    assert.equal((await processRequest(cookie, 'PUT', '/order', body)).status, 400);
+  }
+  assert.equal((await processRequest('', 'PUT', '/order', { ids: [] })).status, 401);
+});

@@ -8,7 +8,7 @@ import { TaskList } from './TaskList';
 import { useTasks } from './useTasks';
 
 export const TasksPage = () => {
-  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck } = useTasks();
+  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
   const today = processToday();
   const stored = tasks?.filter(({ date, doneAt }) => !date && !doneAt) ?? [];
   const upcoming =
@@ -39,7 +39,7 @@ export const TasksPage = () => {
           <section className="grid gap-3">
             <h2 className="text-xl">보관함</h2>
             {stored.length ? (
-              <TaskList tasks={stored} onCheck={handleCheck} onSaved={handleSaved} />
+              <TaskList tasks={stored} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
             ) : (
               <p className="text-muted-foreground">날짜를 정하지 않은 할 일이 여기에 모여요.</p>
             )}
@@ -47,7 +47,7 @@ export const TasksPage = () => {
           <section className="grid gap-3">
             <h2 className="text-xl">다가오는 할 일</h2>
             {upcoming.length ? (
-              <TaskList tasks={upcoming} hasDate onCheck={handleCheck} onSaved={handleSaved} />
+              <TaskList tasks={upcoming} hasDate onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
             ) : (
               <p className="text-muted-foreground">내일부터 할 일이 아직 없어요.</p>
             )}

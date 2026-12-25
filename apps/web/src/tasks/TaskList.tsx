@@ -1,17 +1,61 @@
 import { useState } from 'react';
-import { Flag } from 'lucide-react';
-import { PRIORITIES, processDateText, processFirstLine, processRepeatText, type Task } from './task';
+import {
+  closestCenter,
+  type CollisionDetection,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  type Modifier,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import type { Task } from './task';
 import { TaskDialog } from './TaskDialog';
+import { TaskRow } from './TaskRow';
 
 type Props = {
   tasks: Task[];
   hasDate?: boolean;
   onCheck: (task: Task, isDone: boolean) => void;
+  /** 없으면 순서를 바꿀 수 없다 */
+  onReorder?: (ids: string[]) => void;
   onSaved: (text: string) => void;
 };
 
-export const TaskList = ({ tasks, hasDate, onCheck, onSaved }: Props) => {
+const processVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+// 같은 묶음 안에서만 자리를 바꾼다
+const processCollision: CollisionDetection = (args) => {
+  const group = args.active.data.current?.sortable.containerId;
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(({ data }) => data.current?.sortable.containerId === group),
+  });
+};
+
+export const TaskList = ({ tasks, hasDate, onCheck, onReorder, onSaved }: Props) => {
   const [editing, setEditing] = useState<Task | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  // 날짜별로 늘어놓은 목록에서는 날짜와 중요도가 모두 같아야 한 묶음이다
+  const groups = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const key = `${hasDate ? task.date : ''}/${task.priority}`;
+    groups.set(key, [...(groups.get(key) ?? []), task]);
+  }
+
+  const processName = (id: string | number) => tasks.find((task) => task.id === id)?.title;
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const { containerId, items } = active.data.current!.sortable;
+    const ids = groups.get(containerId)?.map(({ id }) => id) ?? [];
+    onReorder?.(arrayMove(ids, items.indexOf(active.id), items.indexOf(over.id)));
+  };
 
   const handleSaved = (text: string) => {
     setEditing(null);
@@ -20,48 +64,40 @@ export const TaskList = ({ tasks, hasDate, onCheck, onSaved }: Props) => {
 
   return (
     <>
-      <ul className="divide-y rounded-md border bg-card">
-        {tasks.map((task) => (
-          <li key={task.id} className="flex">
-            <label className="grid w-13 shrink-0 cursor-pointer place-items-center">
-              <input
-                type="checkbox"
-                aria-label={`${task.title} 끝내기`}
-                checked={!!task.doneAt}
-                onChange={(event) => onCheck(task, event.target.checked)}
-                className="size-6 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
-              />
-            </label>
-            <button
-              type="button"
-              aria-label={`${task.title} 고치기`}
-              onClick={() => setEditing(task)}
-              className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left outline-ring focus-visible:outline-3"
-            >
-              <span className={`block wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
-              {task.description && (
-                <span className="block truncate text-sm text-muted-foreground">{processFirstLine(task.description)}</span>
-              )}
-              <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground empty:hidden">
-                {PRIORITIES.filter(({ value }) => value === task.priority).map(({ label, color }) => (
-                  <span key={label} className={`flex items-center gap-1 font-semibold ${color}`}>
-                    <Flag aria-hidden="true" className="size-3.5 fill-current" />
-                    {label}
-                  </span>
-                ))}
-                {hasDate && task.date && <span>{processDateText(task.date)}</span>}
-                {task.repeatRule && <span>{processRepeatText(task.repeatRule)}</span>}
-                {task.tags.slice(0, 3).map((name) => (
-                  <span key={name} className="wrap-anywhere">
-                    #{name}
-                  </span>
-                ))}
-                {task.tags.length > 3 && <span>+{task.tags.length - 3}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={processCollision}
+        modifiers={[processVertical]}
+        onDragEnd={handleDragEnd}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable: '스페이스 키로 집고, 위아래 방향키로 옮긴 뒤, 스페이스 키로 놓으세요. 취소하려면 Esc 키를 누르세요.',
+          },
+          announcements: {
+            onDragStart: ({ active }) => `‘${processName(active.id)}’ 집었어요.`,
+            onDragOver: ({ over }) => (over ? `‘${processName(over.id)}’ 자리예요.` : undefined),
+            onDragEnd: ({ active }) => `‘${processName(active.id)}’ 놓았어요.`,
+            onDragCancel: () => '옮기지 않았어요.',
+          },
+        }}
+      >
+        <ul className="divide-y rounded-md border bg-card">
+          {[...groups].map(([key, group]) => (
+            <SortableContext key={key} id={key} items={group} strategy={verticalListSortingStrategy}>
+              {group.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  hasDate={hasDate}
+                  canMove={!!onReorder && group.length > 1}
+                  onCheck={onCheck}
+                  onEdit={() => setEditing(task)}
+                />
+              ))}
+            </SortableContext>
+          ))}
+        </ul>
+      </DndContext>
       {editing && (
         <TaskDialog task={editing} defaultDate={null} onClose={() => setEditing(null)} onSaved={handleSaved} />
       )}
