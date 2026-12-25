@@ -26,7 +26,13 @@ const MAX_ORDER_COUNT = 500;
 // 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
 const TAG_NAME = /^[^\s#]{1,30}$/;
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
-const REPEAT_RULE = /^(DAILY|WEEKLY:[1-7](,[1-7])*|MONTHLY:([1-9]|[12]\d|3[01]))$/;
+// WEEKLY:1,3은 매주 월요일과 수요일, WEEKLY/2:1,3은 2주마다 월요일과 수요일이다
+const REPEAT_RULES = [
+  /^DAILY(\/([2-9]|[1-9]\d))?$/,
+  /^WEEKLY(\/([2-9]|[1-9]\d))?:[1-7](,[1-7])*$/,
+  /^MONTHLY(\/([2-9]|[1-9]\d))?:([1-9]|[12]\d|3[01])$/,
+  /^YEARLY(\/([2-9]|[1-9]\d))?:([1-9]|1[0-2])-([1-9]|[12]\d|3[01])$/,
+];
 const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
 const processTask = ({ id, title, description, priority, tags, date, repeatRule, doneAt }: Task & { tags: Tag[] }) => ({
@@ -81,7 +87,7 @@ const processTaskInput = (
   const date = input.date === undefined ? current.date : processDate(input.date);
 
   const repeatRule = input.repeatRule === undefined ? current.repeatRule : input.repeatRule;
-  if (repeatRule !== null && (typeof repeatRule !== 'string' || !REPEAT_RULE.test(repeatRule))) {
+  if (repeatRule !== null && (typeof repeatRule !== 'string' || !REPEAT_RULES.some((rule) => rule.test(repeatRule)))) {
     throw new BadRequestException('반복 규칙이 올바르지 않습니다');
   }
   if (repeatRule && !date) throw new BadRequestException('반복하려면 날짜가 필요합니다');
@@ -206,7 +212,7 @@ export class TasksController {
             sortOrder: task.sortOrder,
             tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
-            date: processNextDate(task.repeatRule, task.date > today ? task.date : today),
+            date: processNextDate(task.repeatRule, task.date, today),
             repeatRule: task.repeatRule,
             previousId: id,
           },

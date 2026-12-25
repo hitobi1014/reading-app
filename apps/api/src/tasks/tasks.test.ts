@@ -129,9 +129,22 @@ test('반복 날짜를 계산한다', () => {
     ['MONTHLY:31', '2028-01-31', '2028-02-29'],
     ['MONTHLY:25', '2026-12-25', '2027-01-25'],
     ['MONTHLY:25', '2027-01-03', '2027-01-25'],
+    ['YEARLY:12-26', '2026-12-26', '2027-12-26'],
+    ['YEARLY:2-29', '2028-02-29', '2029-02-28'],
+    ['YEARLY:2-29', '2027-02-28', '2028-02-29'],
+    ['DAILY/3', '2026-12-30', '2027-01-02'],
+    // 한 주는 월요일에 시작하고, 그다음 한 주를 건너뛴다
+    ['WEEKLY/2:1,5', '2026-12-21', '2026-12-25'],
+    ['WEEKLY/2:1,5', '2026-12-25', '2027-01-04'],
+    ['WEEKLY/2:7', '2026-12-27', '2027-01-10'],
+    ['MONTHLY/3:31', '2026-11-30', '2027-02-28'],
+    ['YEARLY/2:1-1', '2026-01-01', '2028-01-01'],
+    // 늦게 끝내도 처음 정한 간격을 지킨다
+    ['DAILY/3', '2026-12-20', '2026-12-29', '2026-12-26'],
+    ['WEEKLY/2:6', '2026-12-05', '2027-01-02', '2026-12-26'],
   ];
-  for (const [rule, after, expected] of cases) {
-    assert.equal(processText(processNextDate(rule, new Date(after))), expected, `${rule} ${after}`);
+  for (const [rule, date, expected, today = date] of cases) {
+    assert.equal(processText(processNextDate(rule, new Date(date), new Date(today))), expected, `${rule} ${date}`);
   }
   // 서울은 UTC보다 9시간 빠르다
   assert.equal(processText(processToday(new Date('2026-12-25T15:00:00Z'))), '2026-12-26');
@@ -147,6 +160,11 @@ test('잘못된 값은 저장하지 않는다', async () => {
     { title: '일', date: 20261225 },
     { title: '일', date: '2026-12-25', repeatRule: 'WEEKLY:8' },
     { title: '일', date: '2026-12-25', repeatRule: 'MONTHLY:32' },
+    ...['DAILY:1', 'DAILY/1', 'DAILY/100', 'WEEKLY', 'YEARLY:13-1', 'YEARLY:12'].map((repeatRule) => ({
+      title: '일',
+      date: '2026-12-25',
+      repeatRule,
+    })),
     { title: '일', repeatRule: 'DAILY' },
     { title: '일', description: '가'.repeat(2001) },
     { title: '일', priority: 5 },

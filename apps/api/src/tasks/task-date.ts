@@ -5,22 +5,36 @@ const seoulFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 // DB의 날짜 열은 UTC 0시인 Date로 오간다. 서울의 오늘도 같은 모양으로 만든다
 export const processToday = (now = new Date()) => new Date(seoulFormat.format(now));
 
-// 반복 규칙에 맞는, after보다 뒤의 첫 날짜
-export const processNextDate = (repeatRule: string, after: Date) => {
-  const [type, value] = repeatRule.split(':');
-  if (type === 'DAILY') return new Date(after.getTime() + DAY);
+// 2주마다, 3개월마다처럼 건너뛸 때 몇 번째 주, 달, 해인지 비교할 번호
+const processPeriod = (type: string, date: Date) => {
+  const days = date.getTime() / DAY;
+  if (type === 'DAILY') return days;
+  // 1970년 1월 1일은 목요일이라 3을 더하면 한 주가 월요일에 시작한다
+  if (type === 'WEEKLY') return Math.floor((days + 3) / 7);
+  if (type === 'MONTHLY') return date.getUTCFullYear() * 12 + date.getUTCMonth();
+  return date.getUTCFullYear();
+};
 
-  if (type === 'WEEKLY') {
-    const weekdays = value.split(',').map((weekday) => Number(weekday) % 7);
-    let next = new Date(after.getTime() + DAY);
-    while (!weekdays.includes(next.getUTCDay())) next = new Date(next.getTime() + DAY);
-    return next;
-  }
+const processIsRepeatDay = (type: string, value: string, date: Date) => {
+  if (type === 'DAILY') return true;
+  if (type === 'WEEKLY') return value.split(',').includes(String(date.getUTCDay() || 7));
+  const [day, month] = value.split('-').map(Number).reverse();
+  if (month && month !== date.getUTCMonth() + 1) return false;
+  // 다음 달의 0일은 이번 달의 마지막 날이다. 31일처럼 그 달에 없는 날이면 마지막 날로 한다
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  return date.getUTCDate() === Math.min(day, lastDay);
+};
 
-  for (let month = after.getUTCMonth(); ; month++) {
-    // 다음 달의 0일은 이번 달의 마지막 날이다
-    const lastDay = new Date(Date.UTC(after.getUTCFullYear(), month + 1, 0)).getUTCDate();
-    const next = new Date(Date.UTC(after.getUTCFullYear(), month, Math.min(Number(value), lastDay)));
-    if (next > after) return next;
-  }
+// date의 할 일을 끝냈을 때 반복 규칙에 맞는, date와 today보다 뒤의 첫 날짜
+export const processNextDate = (repeatRule: string, date: Date, today: Date) => {
+  const [head, value] = repeatRule.split(':');
+  const [type, interval = '1'] = head.split('/');
+  let next = date > today ? date : today;
+  do {
+    next = new Date(next.getTime() + DAY);
+  } while (
+    (processPeriod(type, next) - processPeriod(type, date)) % Number(interval) !== 0 ||
+    !processIsRepeatDay(type, value, next)
+  );
+  return next;
 };
