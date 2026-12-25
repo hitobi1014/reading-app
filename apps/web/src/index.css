@@ -166,6 +166,11 @@
     @apply font-title font-bold;
   }
 
+  /* Tailwind 4부터 버튼의 커서가 화살표라서, 누를 수 있는 것은 손 모양으로 되돌린다 */
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
   a:focus-visible {
     @apply outline-3 outline-offset-2 outline-ring;
   }
