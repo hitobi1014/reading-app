@@ -1,0 +1,50 @@
+import { Raccoon } from './Raccoon';
+
+const BOOKS = [
+  { x: 0, width: 9, height: 28, color: '#6FA287' },
+  { x: 24, width: 8, height: 27, color: '#F3E3CF' },
+  { x: 47, width: 8, height: 23, color: '#E9B44C' },
+  { x: 56, width: 9, height: 23, color: '#F3E3CF' },
+  { x: 66, width: 8, height: 25, color: '#6FA287' },
+  { x: 75, width: 8, height: 31, color: '#F3E3CF' },
+  { x: 84, width: 9, height: 22, color: '#F3E3CF' },
+  { x: 94, width: 11, height: 28, color: '#C2703F' },
+  { x: 106, width: 11, height: 30, color: '#8E6BB8' },
+  { x: 118, width: 8, height: 31, color: '#F3E3CF' },
+  { x: 127, width: 11, height: 23, color: '#F3E3CF' },
+  { x: 139, width: 8, height: 31, color: '#C2703F' },
+  { x: 148, width: 13, height: 34, color: '#5C86C9' },
+  { x: 162, width: 13, height: 27, color: '#5C86C9' },
+  { x: 176, width: 9, height: 33, color: '#8E6BB8' },
+  { x: 186, width: 11, height: 30, color: '#E9B44C' },
+  { x: 198, width: 13, height: 26, color: '#F3E3CF' },
+  { x: 212, width: 8, height: 30, color: '#E9B44C' },
+  { x: 221, width: 11, height: 24, color: '#E9B44C' },
+];
+
+export const BookshopScene = () => (
+  <div className="relative h-44 overflow-hidden bg-wall">
+    <svg width="100%" height="176" aria-hidden="true" className="absolute inset-0">
+      <defs>
+        {/* 화면이 넓어져도 책이 커지지 않고 옆으로 이어지게 한다 */}
+        <pattern id="books" width="233" height="58" patternUnits="userSpaceOnUse">
+          {BOOKS.map((book) => (
+            <rect key={book.x} x={book.x} y={46 - book.height} width={book.width} height={book.height} rx="1" fill={book.color} />
+          ))}
+          <rect y="46" width="100%" height="6" className="fill-shelf" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="116" fill="url(#books)" />
+      <rect width="100%" height="176" className="fill-veil" />
+      <svg x="30%" className="overflow-visible">
+        <path d="M-22 52L-92 146H92L22 52Z" className="fill-beam" />
+        <path d="M0 0V26" strokeWidth="3" className="stroke-foreground" />
+        <path d="M-28 53Q-26 24 0 24Q26 24 28 53Z" className="fill-lamp" />
+        <ellipse cy="53" rx="28" ry="4" fill="#FFF0C9" />
+      </svg>
+      <rect y="146" width="100%" height="30" fill="#8A5A3C" />
+      <rect y="146" width="100%" height="6" fill="#B57B50" />
+    </svg>
+    <Raccoon className="absolute right-5 bottom-3 h-29" />
+  </div>
+);

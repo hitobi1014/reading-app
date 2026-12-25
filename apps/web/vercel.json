@@ -4,7 +4,8 @@
     {
       "source": "/api/:path*",
       "destination": "https://reading-app-273017689041.asia-northeast3.run.app/api/:path*"
-    }
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {

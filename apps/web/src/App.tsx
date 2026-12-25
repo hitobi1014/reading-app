@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { AdminInvites } from './AdminInvites';
 import { InviteCodeForm } from './InviteCodeForm';
+import { MePage } from './MePage';
+import { Shell } from './Shell';
+import type { Theme } from './ThemeSettings';
+import { TodayPage } from './TodayPage';
+import { UpcomingPage } from './UpcomingPage';
 
-type Me = { nickname: string; role: 'ADMIN' | 'MEMBER' };
+export type Me = Theme & { nickname: string; role: 'ADMIN' | 'MEMBER' };
 
 const LOGIN_MESSAGE: Record<string, string> = {
   invite_required: '아직 가입하지 않은 계정이에요. 초대 코드를 먼저 확인해 주세요.',
@@ -76,16 +81,20 @@ export const App = () => {
     else void processStart();
   }, []);
 
-  const handleLogout = async () => {
-    const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
-    if (response?.ok) {
-      setMe(null);
-      setIsVerified(false);
-      setCode('');
-      setMessage('로그아웃했어요.');
-    } else {
-      setMessage(CONNECTION_MESSAGE);
+  useEffect(() => {
+    if (!me) return;
+    // 다음에 열 때 index.html이 이 값을 먼저 읽는다
+    for (const key of ['themeColor', 'themeMode'] as const) {
+      document.documentElement.dataset[key] = me[key];
+      localStorage.setItem(key, me[key]);
     }
+  }, [me]);
+
+  const handleLogout = () => {
+    setMe(null);
+    setIsVerified(false);
+    setCode('');
+    setMessage('로그아웃했어요.');
   };
 
   if (isKakaoBrowser) {
@@ -103,23 +112,44 @@ export const App = () => {
     );
   }
 
+  if (me) {
+    return (
+      <Shell>
+        <Routes>
+          <Route path="/" element={<TodayPage />} />
+          <Route
+            path="/plan"
+            element={<UpcomingPage title="플랜" text="주간, 월간, 연간 플랜을 이곳에서 세울 수 있게 준비하고 있어요." />}
+          />
+          <Route
+            path="/goals"
+            element={<UpcomingPage title="목표" text="프로젝트와 꾸준히 할 일을 이곳에서 볼 수 있게 준비하고 있어요." />}
+          />
+          <Route
+            path="/library"
+            element={<UpcomingPage title="서재" text="책을 찾아 담고 읽은 쪽을 남길 수 있게 준비하고 있어요." />}
+          />
+          <Route
+            path="/me"
+            element={
+              <MePage
+                me={me}
+                onThemeChange={(change) => setMe((current) => current && { ...current, ...change })}
+                onLogout={handleLogout}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Shell>
+    );
+  }
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6 py-10">
       <h1 className="text-4xl">심야 책방</h1>
       {isLoading && <p className="text-muted-foreground">불러오는 중이에요</p>}
-      {!isLoading && me && (
-        <>
-          <p>
-            {me.nickname} 님, 어서 오세요.
-            {me.role === 'ADMIN' && ' 관리자로 로그인했어요.'}
-          </p>
-          {me.role === 'ADMIN' && <AdminInvites />}
-          <Button type="button" variant="outline" onClick={handleLogout}>
-            로그아웃
-          </Button>
-        </>
-      )}
-      {!isLoading && !me && !isVerified && (
+      {!isLoading && !isVerified && (
         <InviteCodeForm
           code={code}
           isSending={isSending}
@@ -128,7 +158,7 @@ export const App = () => {
           onVerify={handleVerify}
         />
       )}
-      {!isLoading && !me && isVerified && (
+      {!isLoading && isVerified && (
         <div className="grid gap-2">
           <h2 className="text-2xl">초대를 확인했어요</h2>
           <p className="text-muted-foreground">구글 계정으로 가입하면 책방 문이 열려요.</p>
@@ -137,10 +167,10 @@ export const App = () => {
       <p role="status" className="empty:hidden">
         {message}
       </p>
-      {!isLoading && !me && (
+      {!isLoading && (
         <div className="grid gap-3">
           {!isVerified && <p className="text-sm text-muted-foreground">이미 가입했다면 코드 없이 로그인하세요.</p>}
-          <Button asChild className="bg-white text-[#1f1f1f] hover:bg-white/90">
+          <Button asChild className="border border-input bg-white text-[#1f1f1f] hover:bg-white/90">
             <a href="/api/auth/google">
               <svg viewBox="0 0 48 48" aria-hidden="true" className="size-5">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

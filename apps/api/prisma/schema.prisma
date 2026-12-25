@@ -17,12 +17,26 @@ enum UserRole {
   MEMBER
 }
 
+enum ThemeColor {
+  GREEN
+  BLUE
+  VIOLET
+}
+
+enum ThemeMode {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
 model User {
   id             String       @id @default(uuid()) @db.Uuid
   provider       AuthProvider
   providerUserId String
   nickname       String
   role           UserRole     @default(MEMBER)
+  themeColor     ThemeColor   @default(GREEN)
+  themeMode      ThemeMode    @default(SYSTEM)
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
 

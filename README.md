@@ -1,6 +1,6 @@
 # 심야 책방
 
-초대받은 사람만 쓰는 독서 기록 PWA입니다.
+초대받은 사람만 쓰는, 목표와 할 일과 독서를 함께 관리하는 PWA입니다.
 
 - `apps/web`: 화면 (React, TypeScript, Vite)
 - `apps/api`: 서버 (NestJS, Prisma, PostgreSQL)

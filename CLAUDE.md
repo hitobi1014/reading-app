@@ -1,9 +1,10 @@
-# 심야 책방 (독서 기록 PWA)
+# 심야 책방 (목표, 할 일, 독서를 함께 관리하는 PWA)
 
 코드를 쓰거나 고치기 전에 이 지침을 먼저 읽고 따른다. 지침과 요청이 다르면 요청을 따르되, 무엇이 다른지 한 줄로 알린다.
 
-- 기획서와 디자인 규칙: https://claude.ai/artifact/PWZCUzfhTwdzE4phYLKHuw
-- 화면 시안: https://claude.ai/artifact/HvEJbcNAZCtt7ntZ625hhD
+- 기획서와 디자인 규칙: https://claude.ai/artifact/NXf7WtWDaCxoLETxYy2oSA
+- 독서 기능의 세부 규칙: https://claude.ai/artifact/PWZCUzfhTwdzE4phYLKHuw (단계 번호와 색은 위 기획서를 따른다)
+- 화면 시안: https://claude.ai/artifact/Af1AykTFG6qu63cLyBFFA6
 - 실행 방법과 명령어: README.md
 
 ## 일하는 순서
@@ -44,7 +45,7 @@
 
 - 컴포넌트도 이름 있는 `const` 화살표 함수로 만들고 named export로 내보낸다. `export default`는 쓰지 않는다. 설정 파일처럼 도구가 요구할 때만 예외다.
   - `export default function App() {}` (X), `export const App = () => {}` (O)
-- 색, 글꼴, 간격은 기획서의 디자인 규칙을 따르고 `src/index.css`의 테마 값으로 쓴다. 휴대폰 화면을 먼저 만들고 PC로 넓힌다.
+- 색, 글꼴, 간격은 기획서의 디자인 규칙을 따르고 `src/index.css`의 테마 값으로 쓴다. 메인 색 3개와 라이트, 다크에서 모두 읽히는지 확인한다. 휴대폰 화면을 먼저 만들고 PC로 넓힌다.
 - 모서리는 최대 4px이다. 알약 모양 버튼, 크게 둥근 카드, 글로우처럼 흔한 AI 디자인으로 보이는 표현은 쓰지 않는다.
 - 버튼, 입력 칸, 대화상자는 직접 만들기 전에 shadcn/ui에 있는지 확인하고, `apps/web`에서 `pnpm dlx shadcn@latest add <이름>`으로 추가한다.
 - `src/components/ui`는 shadcn에서 가져온 코드라 `function` 선언을 그대로 둔다. 모양은 여기서 앱의 디자인 규칙에 맞게 고친다.
