@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
 import { Shell } from './Shell';
+import { TasksPage } from './tasks/TasksPage';
 import type { Theme } from './ThemeSettings';
 import { TodayPage } from './TodayPage';
 import { UpcomingPage } from './UpcomingPage';
@@ -117,13 +118,14 @@ export const App = () => {
       <Shell>
         <Routes>
           <Route path="/" element={<TodayPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
           <Route
             path="/plan"
-            element={<UpcomingPage title="플랜" text="주간, 월간, 연간 플랜을 이곳에서 세울 수 있게 준비하고 있어요." />}
+            element={<UpcomingPage title="플랜" text="주간, 월간, 연간 플랜을 이곳에서 세울 수 있게 준비하고 있어요." canAddTask />}
           />
           <Route
             path="/goals"
-            element={<UpcomingPage title="목표" text="프로젝트와 꾸준히 할 일을 이곳에서 볼 수 있게 준비하고 있어요." />}
+            element={<UpcomingPage title="목표" text="프로젝트와 꾸준히 할 일을 이곳에서 볼 수 있게 준비하고 있어요." canAddTask />}
           />
           <Route
             path="/library"

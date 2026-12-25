@@ -22,7 +22,20 @@ const BOOKS = [
   { x: 221, width: 11, height: 24, color: '#E9B44C' },
 ];
 
-export const BookshopScene = () => (
+const STACK = [
+  { color: '#C2703F', width: 118, left: 7 },
+  { color: '#5C86C9', width: 102, left: 23 },
+  { color: '#E9B44C', width: 124, left: 1 },
+  { color: '#6FA287', width: 96, left: 20 },
+  { color: '#D86F7E', width: 112, left: 5 },
+  { color: '#8E6BB8', width: 90, left: 24 },
+  { color: '#F3E3CF', width: 106, left: 11 },
+  { color: '#3F7F8C', width: 84, left: 25 },
+];
+
+type Props = { bookCount?: number };
+
+export const BookshopScene = ({ bookCount = 0 }: Props) => (
   <div className="relative h-44 overflow-hidden bg-wall">
     <svg width="100%" height="176" aria-hidden="true" className="absolute inset-0">
       <defs>
@@ -44,6 +57,15 @@ export const BookshopScene = () => (
       </svg>
       <rect y="146" width="100%" height="30" fill="#8A5A3C" />
       <rect y="146" width="100%" height="6" fill="#B57B50" />
+      <svg x="30%" className="overflow-visible">
+        {STACK.slice(0, bookCount).map(({ color, width, left }, index) => (
+          <g key={color} transform={`translate(${left - 63} ${131 - index * 15})`}>
+            <rect width={width} height="15" rx="2" fill={color} />
+            <rect width="7" height="15" rx="2" fill="#fff" opacity=".25" />
+            <rect y="12" width={width} height="3" rx="1" opacity=".15" />
+          </g>
+        ))}
+      </svg>
     </svg>
     <Raccoon className="absolute right-5 bottom-3 h-29" />
   </div>
