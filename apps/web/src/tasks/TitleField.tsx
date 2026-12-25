@@ -10,11 +10,13 @@ type Props = {
   onChange: (title: string) => void;
   onPriority: (priority: number) => void;
   onTag: (name: string) => void;
+  /** 제목을 다 쓰고 Enter를 누르면 부른다 */
+  onEnter: () => void;
 };
 
 type Option = { key: string; content: ReactNode; onPick: () => void };
 
-export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag }: Props) => {
+export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, onEnter }: Props) => {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [caret, setCaret] = useState(0);
@@ -87,7 +89,12 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag }
 
   const handleKeyDown = (event: KeyboardEvent) => {
     // 한글을 조합하는 중의 Enter는 글자를 확정하는 키다
-    if (!isOpen || !options.length || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
+    if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
+    if (!isOpen || !options.length) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      return onEnter();
+    }
     if (event.key === 'ArrowDown') setActiveIndex((activeIndex + 1) % options.length);
     else if (event.key === 'ArrowUp') setActiveIndex((activeIndex - 1 + options.length) % options.length);
     else if (event.key === 'Enter' || event.key === 'Tab') handlePick(options[activeIndex]);
@@ -114,7 +121,7 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag }
           onKeyDown={handleKeyDown}
           maxLength={200}
           autoComplete="off"
-          enterKeyHint="done"
+          enterKeyHint="next"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={isOpen}

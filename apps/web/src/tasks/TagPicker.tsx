@@ -36,7 +36,8 @@ export const TagPicker = ({ allTags, tags, isFailed, onAdd, onRemove }: Props) =
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" className="max-w-full px-3" aria-label={['태그', ...tags].join(', ')}>
           <Hash aria-hidden="true" className={tags.length ? 'text-primary' : ''} />
-          <span className="truncate">{tags.length ? tags.join(', ') : '태그'}</span>
+          <span className="truncate">{tags.length ? tags.slice(0, 2).join(', ') : '태그'}</span>
+          {tags.length > 2 && <span>+{tags.length - 2}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="grid w-72 gap-1">

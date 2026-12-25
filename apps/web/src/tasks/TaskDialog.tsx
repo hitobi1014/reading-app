@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Command } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -22,6 +22,7 @@ const MAX_TAG_COUNT = 10;
 const isMac = /Mac/.test(navigator.platform);
 
 export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
+  const descriptionField = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
   const [date, setDate] = useState(task ? task.date : defaultDate);
@@ -121,8 +122,10 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
               onChange={setTitle}
               onPriority={setPriority}
               onTag={handleAddTag}
+              onEnter={() => descriptionField.current?.focus()}
             />
             <textarea
+              ref={descriptionField}
               aria-label="설명"
               placeholder="설명"
               value={description}

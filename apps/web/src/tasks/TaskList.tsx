@@ -51,11 +51,12 @@ export const TaskList = ({ tasks, hasDate, onCheck, onSaved }: Props) => {
                 ))}
                 {hasDate && task.date && <span>{processDateText(task.date)}</span>}
                 {task.repeatRule && <span>{processRepeatText(task.repeatRule)}</span>}
-                {task.tags.map((name) => (
+                {task.tags.slice(0, 3).map((name) => (
                   <span key={name} className="wrap-anywhere">
                     #{name}
                   </span>
                 ))}
+                {task.tags.length > 3 && <span>+{task.tags.length - 3}</span>}
               </span>
             </button>
           </li>
