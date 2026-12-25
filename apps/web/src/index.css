@@ -177,6 +177,18 @@
 }
 
 @layer components {
+  /* 다섯 줄이 보이고 가운데 줄이 고른 값이다. 한 줄 높이는 Wheel.tsx의 ROW와 같다 */
+  .wheel {
+    @apply relative h-45 flex-1 cursor-grab snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-md py-18 outline-ring select-none focus-visible:outline-3 active:cursor-grabbing motion-safe:scroll-smooth;
+    scrollbar-width: none;
+  }
+
+  .wheel-option {
+    @apply grid h-9 snap-center place-items-center text-lg whitespace-nowrap text-muted-foreground tabular-nums aria-selected:font-semibold aria-selected:text-foreground;
+    animation: wheel linear both;
+    animation-timeline: view();
+  }
+
   .markdown {
     @apply max-h-48 min-h-18 overflow-y-auto px-3 pb-3 wrap-anywhere outline-none;
     scrollbar-width: none;
@@ -232,5 +244,23 @@
       @apply pointer-events-none float-left h-0 text-muted-foreground;
       content: attr(data-placeholder);
     }
+  }
+}
+
+/* 가운데에서 멀어질수록 뒤로 말려 들어간다. 지원하지 않는 브라우저에서는 평평하게 보인다 */
+@keyframes wheel {
+  from {
+    transform: perspective(300px) rotateX(-70deg);
+    opacity: 0;
+  }
+
+  50% {
+    transform: none;
+    opacity: 1;
+  }
+
+  to {
+    transform: perspective(300px) rotateX(70deg);
+    opacity: 0;
   }
 }

@@ -8,7 +8,7 @@ import { DeleteButton } from './DeleteButton';
 import { PriorityPicker } from './PriorityPicker';
 import { RepeatPicker } from './RepeatPicker';
 import { TagPicker } from './TagPicker';
-import { processSavedText, processTaskRequest, processToday, type Task } from './task';
+import { processRepeatPresets, processRepeatStart, processSavedText, processTaskRequest, processToday, type Task } from './task';
 import { TitleField } from './TitleField';
 
 type Props = {
@@ -56,13 +56,16 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
 
   const handleDate = (value: string | null) => {
     setDate(value);
-    if (!value) setRepeatRule(null);
+    if (!value) return setRepeatRule(null);
+    // 매주 (토)처럼 날짜에 맞춰 고른 반복은 새 날짜를 따라간다
+    const index = date ? processRepeatPresets(date).findIndex(({ rule }) => rule === repeatRule) : -1;
+    if (index >= 0) setRepeatRule(processRepeatPresets(value)[index].rule);
   };
 
   const handleRepeat = (value: string | null) => {
     setRepeatRule(value);
-    // 반복은 시작하는 날짜가 있어야 한다
-    if (value && !date) setDate(processToday());
+    // 반복은 시작하는 날짜가 있어야 하고, 그 날짜도 반복하는 날이어야 한다
+    if (value) setDate(processRepeatStart(value, date ?? processToday()));
   };
 
   const handleAddTag = (name: string) => {

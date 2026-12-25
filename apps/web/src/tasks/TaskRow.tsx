@@ -51,7 +51,7 @@ export const TaskRow = ({ task, hasDate, canMove, onCheck, onEdit }: Props) => {
             </span>
           ))}
           {hasDate && task.date && <span>{processDateText(task.date)}</span>}
-          {task.repeatRule && <span>{processRepeatText(task.repeatRule)}</span>}
+          {task.repeatRule && <span>{processRepeatText(task.repeatRule)} 반복</span>}
           {task.tags.slice(0, 3).map((name) => (
             <span key={name} className="wrap-anywhere">
               #{name}

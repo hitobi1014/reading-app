@@ -54,11 +54,54 @@ export const processFirstLine = (description: string) =>
 
 export const processDateText = (date: string) => dayFormat.format(new Date(date));
 
+/** 규칙은 DAILY, WEEKLY:1,3, MONTHLY:26, YEARLY:12-26이고, 2주마다처럼 건너뛰면 WEEKLY/2:1,3으로 쓴다 */
+export const processRepeatRule = (repeatRule: string) => {
+  const [head, value = ''] = repeatRule.split(':');
+  const [type, interval = '1'] = head.split('/');
+  return { type, interval: Number(interval), value };
+};
+
+export const REPEAT_UNITS: Record<string, string> = { DAILY: '일', WEEKLY: '주', MONTHLY: '개월', YEARLY: '년' };
+const REPEAT_EVERY: Record<string, string> = { DAILY: '매일', WEEKLY: '매주', MONTHLY: '매월', YEARLY: '매년' };
+
 export const processRepeatText = (repeatRule: string) => {
-  const [type, value] = repeatRule.split(':');
-  if (type === 'DAILY') return '매일 반복';
-  if (type === 'MONTHLY') return `매월 ${value}일 반복`;
-  return `매주 ${value.split(',').map((weekday) => WEEKDAYS[Number(weekday) - 1]).join(', ')} 반복`;
+  const { type, interval, value } = processRepeatRule(repeatRule);
+  const every = interval === 1 ? REPEAT_EVERY[type] : `${interval}${REPEAT_UNITS[type]}마다`;
+  if (type === 'DAILY') return every;
+  if (value === '1,2,3,4,5') return `${every} 평일`;
+  if (type === 'WEEKLY') return `${every} ${value.split(',').map((weekday) => WEEKDAYS[Number(weekday) - 1]).join(', ')}`;
+  return `${every} ${value.replace('-', '월 ')}일`;
+};
+
+/** 시작하는 날짜에 맞춘, 바로 고를 수 있는 반복 */
+export const processRepeatPresets = (date: string) => {
+  const weekday = processWeekday(date);
+  const [, month, day] = date.split('-').map(Number);
+  return [
+    { rule: 'DAILY', label: '매일' },
+    { rule: `WEEKLY:${weekday}`, label: `매주 (${WEEKDAYS[weekday - 1]})` },
+    { rule: `MONTHLY:${day}`, label: `매월 (${day}일)` },
+    { rule: `YEARLY:${month}-${day}`, label: `매년 (${month}월 ${day}일)` },
+    { rule: 'WEEKLY:1,2,3,4,5', label: '매주 평일 (월~금요일)' },
+  ];
+};
+
+/** date부터 세어 반복 규칙에 맞는 첫 날짜 */
+export const processRepeatStart = (repeatRule: string, date: string) => {
+  const { type, value } = processRepeatRule(repeatRule);
+  if (type === 'DAILY') return date;
+  const [day, month] = value.split('-').map(Number).reverse();
+  let start = date;
+  for (;;) {
+    const next = processAddDays(start, 1);
+    const [, startMonth, startDay] = start.split('-').map(Number);
+    const isLastDay = next.endsWith('-01');
+    if (type === 'WEEKLY' && value.split(',').includes(String(processWeekday(start)))) return start;
+    // 31일처럼 그 달에 없는 날이면 마지막 날로 한다
+    const isDay = startDay === day || (isLastDay && startDay < day);
+    if (type !== 'WEEKLY' && isDay && (!month || month === startMonth)) return start;
+    start = next;
+  }
 };
 
 export const processSavedText = ({ date }: Task) => {

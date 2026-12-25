@@ -70,7 +70,7 @@ model Task {
   sortOrder   Int?
   tags        Tag[]
   date        DateTime? @db.Date
-  /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31 중 하나
+  /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31, YEARLY:12-26 중 하나. WEEKLY/2:1처럼 쓰면 2주마다
   repeatRule  String?
   doneAt      DateTime? @db.Timestamptz(3)
   /// 반복으로 생긴 할 일이면, 완료해서 이 할 일을 만든 앞의 할 일
