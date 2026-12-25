@@ -19,7 +19,7 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
 });
 
 export const TodayPage = () => {
-  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck } = useTasks();
+  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
@@ -63,7 +63,9 @@ export const TodayPage = () => {
             <h2 className="text-xl">할 일</h2>
             <AddTaskButton defaultDate={today} onSaved={handleSaved} />
           </div>
-          {todayTasks.length > 0 && <TaskList tasks={todayTasks} onCheck={handleCheck} onSaved={handleSaved} />}
+          {todayTasks.length > 0 && (
+            <TaskList tasks={todayTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+          )}
           {tasks && !todayTasks.length && <p className="text-muted-foreground">오늘 할 일이 아직 없어요.</p>}
           <Link to="/tasks" className="flex min-h-12 items-center justify-between text-muted-foreground">
             나중에 할 일{!!laterCount && ` ${laterCount}개`}

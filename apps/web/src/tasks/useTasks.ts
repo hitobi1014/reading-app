@@ -39,5 +39,19 @@ export const useTasks = () => {
     if (request === lastRequest.current) await processLoad();
   };
 
-  return { tasks, isFailed, notice, setNotice, processLoad, handleCheck };
+  // ids는 한 묶음의 할 일을 새 순서로 늘어놓은 것이다
+  const handleReorder = async (ids: string[]) => {
+    const request = ++lastRequest.current;
+    setTasks((current) => {
+      if (!current) return current;
+      const moved = ids.flatMap((id) => current.find((task) => task.id === id) ?? []);
+      return current.map((task) => (ids.includes(task.id) ? moved.shift()! : task));
+    });
+    const response = await processTaskRequest('PUT', '/order', { ids });
+    if (response?.ok) return;
+    setNotice({ text: '순서를 저장하지 못했어요. 연결을 확인하고 다시 옮겨 주세요.' });
+    if (request === lastRequest.current) await processLoad();
+  };
+
+  return { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder };
 };
