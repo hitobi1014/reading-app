@@ -166,7 +166,71 @@
     @apply font-title font-bold;
   }
 
+  /* Tailwind 4부터 버튼의 커서가 화살표라서, 누를 수 있는 것은 손 모양으로 되돌린다 */
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
   a:focus-visible {
     @apply outline-3 outline-offset-2 outline-ring;
+  }
+}
+
+@layer components {
+  .markdown {
+    @apply max-h-48 min-h-18 overflow-y-auto px-3 pb-3 wrap-anywhere outline-none;
+    scrollbar-width: none;
+
+    > * + * {
+      @apply mt-2;
+    }
+
+    h1 {
+      @apply text-xl;
+    }
+
+    h2 {
+      @apply text-lg;
+    }
+
+    h3,
+    h4,
+    h5,
+    h6 {
+      @apply font-bold;
+    }
+
+    ul {
+      @apply list-disc pl-5;
+    }
+
+    ol {
+      @apply list-decimal pl-5;
+    }
+
+    blockquote {
+      @apply border-l-2 border-primary pl-3 text-muted-foreground;
+    }
+
+    a {
+      @apply text-primary underline;
+    }
+
+    code {
+      @apply rounded-sm bg-muted px-1 font-mono text-sm;
+    }
+
+    pre {
+      @apply overflow-x-auto rounded-md bg-muted p-3;
+    }
+
+    pre code {
+      @apply p-0;
+    }
+
+    .is-editor-empty:first-child::before {
+      @apply pointer-events-none float-left h-0 text-muted-foreground;
+      content: attr(data-placeholder);
+    }
   }
 }

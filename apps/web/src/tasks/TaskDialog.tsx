@@ -1,4 +1,5 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/react';
 import { Command } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -18,11 +19,20 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
+// 편집기가 앱의 나머지만큼 커서, 할 일 창을 열 때만 불러온다
+const DescriptionField = lazy(() =>
+  import('./DescriptionField').then(
+    (module) => ({ default: module.DescriptionField }),
+    () => ({ default: () => <p className="px-3 pb-3 text-destructive">설명 칸을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.</p> }),
+  ),
+);
+
 const MAX_TAG_COUNT = 10;
+const MAX_DESCRIPTION_LENGTH = 2000;
 const isMac = /Mac/.test(navigator.platform);
 
 export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
-  const descriptionField = useRef<HTMLTextAreaElement>(null);
+  const descriptionEditor = useRef<Editor>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
   const [date, setDate] = useState(task ? task.date : defaultDate);
@@ -68,6 +78,9 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
 
   const processSave = async () => {
     if (isSending || !title.trim()) return;
+    if (description.length > MAX_DESCRIPTION_LENGTH) {
+      return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
+    }
     setIsSending(true);
     const body = { title, description, date, priority, tags, repeatRule };
     const response = await processTaskRequest(task ? 'PATCH' : 'POST', task && `/${task.id}`, body);
@@ -78,11 +91,6 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
         : '저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.',
     );
     setIsSending(false);
-  };
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void processSave();
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -113,7 +121,8 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
         }}
       >
         <DialogTitle>{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
-        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+        {/* form으로 만들면 제목에서 Enter만 눌러도 저장될 수 있다 */}
+        <div className="grid min-w-0 gap-4">
           <div className="rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <TitleField
               title={title}
@@ -122,17 +131,12 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
               onChange={setTitle}
               onPriority={setPriority}
               onTag={handleAddTag}
-              onEnter={() => descriptionField.current?.focus()}
+              // commands.focus()는 한 박자 늦어서, 이어서 친 글자가 제목에 들어간다
+              onEnter={() => descriptionEditor.current?.view.focus()}
             />
-            <textarea
-              ref={descriptionField}
-              aria-label="설명"
-              placeholder="설명"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={2000}
-              className="field-sizing-content block max-h-48 min-h-18 w-full resize-none bg-transparent px-3 pb-3 outline-none placeholder:text-muted-foreground"
-            />
+            <Suspense fallback={<p className="min-h-18 px-3 text-muted-foreground">설명</p>}>
+              <DescriptionField description={description} editorRef={descriptionEditor} onChange={setDescription} />
+            </Suspense>
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} />
@@ -143,21 +147,30 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
           <p role="alert" className="text-destructive empty:hidden">
             {message}
           </p>
-          <Button type="submit" disabled={isSending || !title.trim()} aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}>
-            {task ? '바꾼 내용 저장' : '할 일 추가'}
-            {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
-            <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
-              {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
-            </kbd>
-          </Button>
-          {task && (
-            <DeleteButton
-              question={task.repeatRule ? '이 할 일을 삭제할까요? 반복도 함께 끝나요.' : '이 할 일을 삭제할까요?'}
-              isDisabled={isSending}
-              onDelete={handleDelete}
-            />
-          )}
-        </form>
+          {/* 폰에서는 저장 아래에 삭제, 넓은 화면에서는 저장 왼쪽에 삭제를 둔다 */}
+          <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
+            <Button
+              type="button"
+              className="sm:flex-1"
+              disabled={isSending || !title.trim()}
+              onClick={processSave}
+              aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
+            >
+              {task ? '바꾼 내용 저장' : '할 일 추가'}
+              {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
+              <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
+                {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
+              </kbd>
+            </Button>
+            {task && (
+              <DeleteButton
+                question={task.repeatRule ? '이 할 일을 삭제할까요? 반복도 함께 끝나요.' : '이 할 일을 삭제할까요?'}
+                isDisabled={isSending}
+                onDelete={handleDelete}
+              />
+            )}
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

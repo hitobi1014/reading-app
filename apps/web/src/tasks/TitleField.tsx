@@ -19,6 +19,7 @@ type Option = { key: string; content: ReactNode; onPick: () => void };
 export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, onEnter }: Props) => {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const isEnterWaiting = useRef(false);
   const [caret, setCaret] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isClosed, setIsClosed] = useState(true);
@@ -87,19 +88,29 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, 
     });
   };
 
+  const handleEnter = () => {
+    if (isOpen && options.length) handlePick(options[activeIndex]);
+    else onEnter();
+  };
+
   const handleKeyDown = (event: KeyboardEvent) => {
-    // 한글을 조합하는 중의 Enter는 글자를 확정하는 키다
-    if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
-    if (!isOpen || !options.length) {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      return onEnter();
-    }
-    if (event.key === 'ArrowDown') setActiveIndex((activeIndex + 1) % options.length);
+    if (event.metaKey || event.ctrlKey) return;
+    // 한글을 조합하는 중에 초점을 옮기면 마지막 글자가 따라가므로, 글자가 확정된 뒤 키를 뗄 때 처리한다
+    isEnterWaiting.current = event.key === 'Enter' && event.nativeEvent.isComposing;
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter') handleEnter();
+    else if (!isOpen || !options.length) return;
+    else if (event.key === 'ArrowDown') setActiveIndex((activeIndex + 1) % options.length);
     else if (event.key === 'ArrowUp') setActiveIndex((activeIndex - 1 + options.length) % options.length);
-    else if (event.key === 'Enter' || event.key === 'Tab') handlePick(options[activeIndex]);
+    else if (event.key === 'Tab') handlePick(options[activeIndex]);
     else return;
     event.preventDefault();
+  };
+
+  const handleKeyUp = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !isEnterWaiting.current) return;
+    isEnterWaiting.current = false;
+    handleEnter();
   };
 
   return (
@@ -119,6 +130,7 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, 
           onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
           onBlur={() => setIsClosed(true)}
           onKeyDown={handleKeyDown}
+          onKeyUp={handleKeyUp}
           maxLength={200}
           autoComplete="off"
           enterKeyHint="next"

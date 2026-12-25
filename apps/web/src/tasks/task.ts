@@ -38,6 +38,20 @@ export const processTagOptions = (allTags: string[], selected: string[], query: 
   newName: query && !allTags.includes(query) && !selected.includes(query) ? query : null,
 });
 
+/** 목록에는 마크다운 기호를 뺀 첫 줄만 보여 준다 */
+export const processFirstLine = (description: string) =>
+  description
+    .split('\n')[0]
+    .replace(/^\s*(#{1,6}|[-*+]|\d+\.|>)\s+/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(?<!\\)(\*{1,3}|~~|`)(\S|\S.*?\S)\1/g, '$2')
+    .replace(/\\([^\w\s])/g, '$1')
+    // 편집기가 저장할 때 바꿔 둔 글자를 되돌린다
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
 export const processDateText = (date: string) => dayFormat.format(new Date(date));
 
 export const processRepeatText = (repeatRule: string) => {

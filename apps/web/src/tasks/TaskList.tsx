@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Flag } from 'lucide-react';
-import { PRIORITIES, processDateText, processRepeatText, type Task } from './task';
+import { PRIORITIES, processDateText, processFirstLine, processRepeatText, type Task } from './task';
 import { TaskDialog } from './TaskDialog';
 
 type Props = {
@@ -36,11 +36,11 @@ export const TaskList = ({ tasks, hasDate, onCheck, onSaved }: Props) => {
               type="button"
               aria-label={`${task.title} 고치기`}
               onClick={() => setEditing(task)}
-              className="min-h-14 min-w-0 flex-1 cursor-pointer py-2 pr-4 text-left outline-ring focus-visible:outline-3"
+              className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left outline-ring focus-visible:outline-3"
             >
               <span className={`block wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
               {task.description && (
-                <span className="block truncate text-sm text-muted-foreground">{task.description.split('\n')[0]}</span>
+                <span className="block truncate text-sm text-muted-foreground">{processFirstLine(task.description)}</span>
               )}
               <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground empty:hidden">
                 {PRIORITIES.filter(({ value }) => value === task.priority).map(({ label, color }) => (
