@@ -1,10 +1,12 @@
-import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { Command } from 'lucide-react';
+import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
+import { GoalPicker } from './GoalPicker';
+import { LazyDescriptionField } from './LazyDescriptionField';
 import { PriorityPicker } from './PriorityPicker';
 import { RepeatPicker } from './RepeatPicker';
 import { TagPicker } from './TagPicker';
@@ -15,23 +17,15 @@ type Props = {
   /** 없으면 새 할 일을 추가한다 */
   task?: Task;
   defaultDate: string | null;
+  defaultGoal?: Task['goal'];
   onClose: () => void;
   onSaved: (text: string) => void;
 };
 
-// 편집기가 앱의 나머지만큼 커서, 할 일 창을 열 때만 불러온다
-const DescriptionField = lazy(() =>
-  import('./DescriptionField').then(
-    (module) => ({ default: module.DescriptionField }),
-    () => ({ default: () => <p className="px-3 pb-3 text-destructive">설명 칸을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.</p> }),
-  ),
-);
-
 const MAX_TAG_COUNT = 10;
 const MAX_DESCRIPTION_LENGTH = 2000;
-const isMac = /Mac/.test(navigator.platform);
 
-export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
+export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onSaved }: Props) => {
   const descriptionEditor = useRef<Editor>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
@@ -39,6 +33,7 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
   const [priority, setPriority] = useState(task?.priority ?? null);
   const [tags, setTags] = useState(task?.tags ?? []);
   const [repeatRule, setRepeatRule] = useState(task?.repeatRule ?? null);
+  const [goal, setGoal] = useState(task ? task.goal : defaultGoal);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [isTagFailed, setIsTagFailed] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -85,7 +80,7 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
     setIsSending(true);
-    const body = { title, description, date, priority, tags, repeatRule };
+    const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null };
     const response = await processTaskRequest(task ? 'PATCH' : 'POST', task && `/${task.id}`, body);
     if (response?.ok) return onSaved(processSavedText(await response.json()));
     setMessage(
@@ -97,7 +92,7 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !(isMac ? event.metaKey : event.ctrlKey) || event.repeat) return;
+    if (!processIsSaveKey(event)) return;
     event.preventDefault();
     void processSave();
   };
@@ -137,15 +132,19 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
               // commands.focus()는 한 박자 늦어서, 이어서 친 글자가 제목에 들어간다
               onEnter={() => descriptionEditor.current?.view.focus()}
             />
-            <Suspense fallback={<p className="min-h-18 px-3 text-muted-foreground">설명</p>}>
-              <DescriptionField description={description} editorRef={descriptionEditor} onChange={setDescription} />
-            </Suspense>
+            <LazyDescriptionField
+              name="설명"
+              description={description}
+              editorRef={descriptionEditor}
+              onChange={setDescription}
+            />
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} />
             <PriorityPicker priority={priority} onChange={setPriority} />
             <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
             <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />
+            <GoalPicker goal={goal} onChange={setGoal} />
           </div>
           <p role="alert" className="text-destructive empty:hidden">
             {message}
@@ -157,13 +156,10 @@ export const TaskDialog = ({ task, defaultDate, onClose, onSaved }: Props) => {
               className="sm:flex-1"
               disabled={isSending || !title.trim()}
               onClick={processSave}
-              aria-keyshortcuts={isMac ? 'Meta+Enter' : 'Control+Enter'}
+              aria-keyshortcuts={SAVE_KEYS}
             >
               {task ? '바꾼 내용 저장' : '할 일 추가'}
-              {/* 키보드가 없는 폰에서는 보여 주지 않는다 */}
-              <kbd aria-hidden="true" className="hidden items-center gap-1 font-sans text-sm opacity-80 pointer-fine:inline-flex">
-                {isMac ? <Command className="size-3.5" /> : 'Ctrl'} Enter
-              </kbd>
+              <SaveShortcut />
             </Button>
             {task && (
               <DeleteButton

@@ -1,0 +1,60 @@
+import type { Task } from '@/tasks/task';
+
+export type Goal = {
+  id: string;
+  title: string;
+  memo: string | null;
+  status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
+  startOn: string;
+  dueOn: string;
+  taskCount: number;
+  doneCount: number;
+  /** 진행률에 넣을 할 일이 없으면 비어 있다 */
+  percent: number | null;
+  elapsedPercent: number;
+  pace: string | null;
+};
+
+export type GoalDetail = Goal & { tasks: Task[] };
+
+export const GOAL_STATUSES = [
+  { value: 'ACTIVE', label: '진행 중' },
+  { value: 'PAUSED', label: '쉬는 중' },
+  { value: 'DONE', label: '완료' },
+  { value: 'DROPPED', label: '그만둠' },
+] as const;
+
+const PACES: Record<string, { label: string; color: string }> = {
+  EARLY: { label: '시작 단계', color: 'text-muted-foreground' },
+  STOPPED: { label: '멈춤', color: 'text-p2' },
+  ON_TRACK: { label: '순조로움', color: 'text-primary' },
+  LATE: { label: '조금 늦음', color: 'text-p2' },
+  VERY_LATE: { label: '많이 늦음', color: 'text-p2' },
+  OVERDUE: { label: '목표일 지남', color: 'text-p2' },
+};
+
+/** 진행 중이면 잘 가고 있는지, 아니면 지금의 상태 */
+export const processGoalLabel = ({ status, pace }: Goal) => {
+  if (status !== 'ACTIVE') return { label: GOAL_STATUSES.find(({ value }) => value === status)!.label, color: 'text-muted-foreground' };
+  return pace ? PACES[pace] : null;
+};
+
+export const processIsOpen = ({ status }: Goal) => status === 'ACTIVE' || status === 'PAUSED';
+
+const longFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+
+export const processLongDate = (date: string) => longFormat.format(new Date(date));
+
+/** 11월 30일의 석 달 뒤처럼 그 달에 없는 날이면 마지막 날로 한다 */
+export const processAddMonths = (date: string, months: number) => {
+  const [year, month, day] = date.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+};
+
+export const processGoalRequest = (method: string, path = '', body?: object) =>
+  fetch(`/api/goals${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  }).catch(() => null);

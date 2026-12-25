@@ -18,6 +18,7 @@ import { TaskRow } from './TaskRow';
 type Props = {
   tasks: Task[];
   hasDate?: boolean;
+  isGoalHidden?: boolean;
   onCheck: (task: Task, isDone: boolean) => void;
   /** 없으면 순서를 바꿀 수 없다 */
   onReorder?: (ids: string[]) => void;
@@ -35,7 +36,7 @@ const processCollision: CollisionDetection = (args) => {
   });
 };
 
-export const TaskList = ({ tasks, hasDate, onCheck, onReorder, onSaved }: Props) => {
+export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onSaved }: Props) => {
   const [editing, setEditing] = useState<Task | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -89,6 +90,7 @@ export const TaskList = ({ tasks, hasDate, onCheck, onReorder, onSaved }: Props)
                   key={task.id}
                   task={task}
                   hasDate={hasDate}
+                  isGoalHidden={isGoalHidden}
                   canMove={!!onReorder && group.length > 1}
                   onCheck={onCheck}
                   onEdit={() => setEditing(task)}

@@ -4,6 +4,8 @@ export type Task = {
   description: string | null;
   priority: number | null;
   tags: string[];
+  /** 연결한 프로젝트 */
+  goal: { id: string; title: string } | null;
   date: string | null;
   repeatRule: string | null;
   doneAt: string | null;

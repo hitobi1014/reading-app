@@ -15,9 +15,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { Tag, Task } from '../generated/prisma/client.js';
+import type { Goal, Prisma, Tag, Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processNextDate, processToday } from './task-date.js';
+import { processDate, processNextDate, processToday } from './task-date.js';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 2000;
@@ -35,26 +35,36 @@ const REPEAT_RULES = [
 ];
 const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
-const processTask = ({ id, title, description, priority, tags, date, repeatRule, doneAt }: Task & { tags: Tag[] }) => ({
+// 할 일과 함께 불러올 것
+export const TASK_INCLUDE = { tags: true, goal: true } as const;
+// 중요도끼리 묶고, 그 안에서는 끌어서 정한 순서
+export const TASK_ORDER = [
+  { priority: { sort: 'asc', nulls: 'last' } },
+  { sortOrder: { sort: 'asc', nulls: 'last' } },
+  { createdAt: 'asc' },
+] satisfies Prisma.TaskOrderByWithRelationInput[];
+
+export const processTask = ({
+  id,
+  title,
+  description,
+  priority,
+  tags,
+  goal,
+  date,
+  repeatRule,
+  doneAt,
+}: Task & { tags: Tag[]; goal: Goal | null }) => ({
   id,
   title,
   description,
   priority,
   tags: tags.map(({ name }) => name),
+  goal: goal && { id: goal.id, title: goal.title },
   date: date && date.toISOString().slice(0, 10),
   repeatRule,
   doneAt,
 });
-
-const processDate = (value: unknown) => {
-  if (value === null) return null;
-  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value) : null;
-  // 2월 30일은 3월 2일로 바뀌므로 다시 글자로 바꿔 비교한다
-  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new BadRequestException('날짜가 올바르지 않습니다');
-  }
-  return date;
-};
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
 const processTaskInput = (
@@ -84,7 +94,7 @@ const processTaskInput = (
     throw new BadRequestException('중요도는 1부터 4까지입니다');
   }
 
-  const date = input.date === undefined ? current.date : processDate(input.date);
+  const date = input.date === undefined ? current.date : input.date === null ? null : processDate(input.date);
 
   const repeatRule = input.repeatRule === undefined ? current.repeatRule : input.repeatRule;
   if (repeatRule !== null && (typeof repeatRule !== 'string' || !REPEAT_RULES.some((rule) => rule.test(repeatRule)))) {
@@ -115,18 +125,25 @@ const processTagInput = (body: unknown, userId: string) => {
 export class TasksController {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async processGoalId(body: unknown, userId: string) {
+    const { goalId } = (body ?? {}) as { goalId?: unknown };
+    if (goalId === undefined || goalId === null) return goalId;
+    const goal =
+      typeof goalId === 'string' && UUID.test(goalId)
+        ? await this.prisma.goal.findUnique({ where: { id: goalId, userId } })
+        : null;
+    if (!goal) throw new BadRequestException('프로젝트가 없습니다');
+    return goal.id;
+  }
+
   // 끝내지 않은 할 일 전부와 오늘 끝낸 할 일
   @Get()
   async getTasks(@Req() req: LoginRequest) {
     const startOfToday = new Date(processToday().getTime() - SEOUL_OFFSET);
     const tasks = await this.prisma.task.findMany({
       where: { userId: req.user.id, OR: [{ doneAt: null }, { doneAt: { gte: startOfToday } }] },
-      include: { tags: true },
-      orderBy: [
-        { priority: { sort: 'asc', nulls: 'last' } },
-        { sortOrder: { sort: 'asc', nulls: 'last' } },
-        { createdAt: 'asc' },
-      ],
+      include: TASK_INCLUDE,
+      orderBy: TASK_ORDER,
     });
     return tasks.map(processTask);
   }
@@ -136,8 +153,8 @@ export class TasksController {
     const userId = req.user.id;
     const input = processTaskInput(body, { title: '', description: null, priority: null, date: null, repeatRule: null });
     const task = await this.prisma.task.create({
-      data: { ...input, userId, tags: { connectOrCreate: processTagInput(body, userId) } },
-      include: { tags: true },
+      data: { ...input, userId, goalId: await this.processGoalId(body, userId), tags: { connectOrCreate: processTagInput(body, userId) } },
+      include: TASK_INCLUDE,
     });
     return processTask(task);
   }
@@ -168,13 +185,24 @@ export class TasksController {
     if (!task) throw new NotFoundException('할 일이 없습니다');
     const input = processTaskInput(body, task);
     const tags = processTagInput(body, req.user.id);
+    const goalId = await this.processGoalId(body, req.user.id);
     const isMoved = input.priority !== task.priority || input.date?.getTime() !== task.date?.getTime();
-    const updated = await this.prisma.task.update({
-      where,
-      // 다른 묶음으로 옮기면 그곳의 맨 뒤로 간다
-      data: { ...input, sortOrder: isMoved ? null : task.sortOrder, isEdited: true, tags: tags && { set: [], connectOrCreate: tags } },
-      include: { tags: true },
-    });
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.task.update({
+        where,
+        // 다른 묶음으로 옮기면 그곳의 맨 뒤로 간다
+        data: {
+          ...input,
+          goalId,
+          sortOrder: isMoved ? null : task.sortOrder,
+          isEdited: true,
+          tags: tags && { set: [], connectOrCreate: tags },
+        },
+        include: TASK_INCLUDE,
+      }),
+      // 이미 끝낸 할 일이면 기록도 새 프로젝트로 옮긴다
+      this.prisma.activityEvent.updateMany({ where: { userId: req.user.id, type: 'TASK', refId: id }, data: { goalId } }),
+    ]);
     return processTask(updated);
   }
 
@@ -201,7 +229,7 @@ export class TasksController {
       if (count === 0) return;
 
       const today = processToday();
-      await tx.activityEvent.create({ data: { userId, type: 'TASK', date: today, refId: id } });
+      await tx.activityEvent.create({ data: { userId, type: 'TASK', date: today, refId: id, goalId: task.goalId } });
       if (task.repeatRule && task.date && !task.next) {
         await tx.task.create({
           data: {
@@ -210,6 +238,7 @@ export class TasksController {
             description: task.description,
             priority: task.priority,
             sortOrder: task.sortOrder,
+            goalId: task.goalId,
             tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
             date: processNextDate(task.repeatRule, task.date, today),

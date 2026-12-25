@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import type { Task } from './task';
 import { TaskDialog } from './TaskDialog';
 
-type Props = { defaultDate: string | null; onSaved: (text: string) => void };
+type Props = { defaultDate: string | null; defaultGoal?: Task['goal']; onSaved: (text: string) => void };
 
-export const AddTaskButton = ({ defaultDate, onSaved }: Props) => {
+export const AddTaskButton = ({ defaultDate, defaultGoal, onSaved }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
   const handleSaved = (text: string) => {
@@ -17,7 +18,14 @@ export const AddTaskButton = ({ defaultDate, onSaved }: Props) => {
       <Button type="button" onClick={() => setIsOpen(true)}>
         할 일 추가
       </Button>
-      {isOpen && <TaskDialog defaultDate={defaultDate} onClose={() => setIsOpen(false)} onSaved={handleSaved} />}
+      {isOpen && (
+        <TaskDialog
+          defaultDate={defaultDate}
+          defaultGoal={defaultGoal}
+          onClose={() => setIsOpen(false)}
+          onSaved={handleSaved}
+        />
+      )}
     </>
   );
 };

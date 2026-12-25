@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { GoalPage } from './goals/GoalPage';
+import { GoalsPage } from './goals/GoalsPage';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
 import { Shell } from './Shell';
@@ -123,10 +125,8 @@ export const App = () => {
             path="/plan"
             element={<UpcomingPage title="플랜" text="주간, 월간, 연간 플랜을 이곳에서 세울 수 있게 준비하고 있어요." canAddTask />}
           />
-          <Route
-            path="/goals"
-            element={<UpcomingPage title="목표" text="프로젝트와 꾸준히 할 일을 이곳에서 볼 수 있게 준비하고 있어요." canAddTask />}
-          />
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/goals/:id" element={<GoalPage />} />
           <Route
             path="/library"
             element={<UpcomingPage title="서재" text="책을 찾아 담고 읽은 쪽을 남길 수 있게 준비하고 있어요." />}
