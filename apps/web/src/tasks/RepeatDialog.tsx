@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Wheel } from '@/components/Wheel';
 import {
   processDateText,
   processRepeatRule,
@@ -20,11 +19,15 @@ type Props = {
   onSave: (repeatRule: string) => void;
 };
 
-const MAX_INTERVAL = 99;
 const CELL =
-  'grid h-12 cursor-pointer place-items-center rounded-md border bg-card outline-offset-2 outline-ring has-checked:border-primary has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3';
+  'grid h-12 cursor-pointer place-items-center rounded-md tabular-nums outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2';
+// 휠에서 고른 값이 놓이는 가운데 줄
+const BAND = 'relative flex before:absolute before:inset-x-0 before:top-18 before:h-9 before:rounded-md before:bg-secondary';
 
-const processNumbers = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
+const UNITS = Object.entries(REPEAT_UNITS).map(([value, label]) => ({ value, label }));
+
+const processNumbers = (count: number, unit = '') =>
+  Array.from({ length: count }, (_, index) => ({ value: index + 1, label: `${index + 1}${unit}` }));
 
 export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
   const current = processRepeatRule(repeatRule ?? 'WEEKLY');
@@ -33,15 +36,13 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
   const isDaySaved = current.type === 'MONTHLY' || current.type === 'YEARLY';
 
   const [type, setType] = useState(current.type);
-  // 지우고 다시 쓸 수 있게 글자로 갖고 있다
-  const [intervalText, setIntervalText] = useState(String(current.interval));
+  const [interval, setInterval] = useState(current.interval);
   const [weekdays, setWeekdays] = useState(
     current.type === 'WEEKLY' && current.value ? current.value.split(',').map(Number) : [processWeekday(date)],
   );
   const [day, setDay] = useState(isDaySaved ? savedDay : dateDay);
   const [month, setMonth] = useState(savedMonth || dateMonth);
 
-  const interval = Math.max(1, Number(intervalText));
   // 2월 29일도 고를 수 있게 윤년으로 센다
   const lastDay = new Date(Date.UTC(2028, month, 0)).getUTCDate();
 
@@ -68,59 +69,24 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
         onKeyDown={(event) => event.stopPropagation()}
       >
         <DialogTitle>반복 사용자 설정</DialogTitle>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">매</span>
-          <div className="flex rounded-md border border-input bg-card focus-within:ring-[3px] focus-within:ring-ring/50">
-            <Button
-              type="button"
-              variant="ghost"
-              className="size-12"
-              size="icon"
-              aria-label="간격 줄이기"
-              disabled={interval <= 1}
-              onClick={() => setIntervalText(String(interval - 1))}
-            >
-              <Minus aria-hidden="true" />
-            </Button>
-            <input
-              aria-label="반복 간격"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={2}
-              value={intervalText}
-              onChange={(event) => setIntervalText(event.target.value.replace(/\D/g, ''))}
-              onFocus={(event) => event.target.select()}
-              onBlur={() => setIntervalText(String(interval))}
-              className="h-12 w-10 bg-transparent text-center font-semibold outline-none"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              className="size-12"
-              size="icon"
-              aria-label="간격 늘리기"
-              disabled={interval >= MAX_INTERVAL}
-              onClick={() => setIntervalText(String(interval + 1))}
-            >
-              <Plus aria-hidden="true" />
-            </Button>
-          </div>
-          <Select value={type} onValueChange={setType}>
-            <SelectTrigger aria-label="반복 단위" className="min-w-0 flex-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(REPEAT_UNITS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className={BAND}>
+          <span className="relative grid w-16 place-items-center text-lg font-semibold">매</span>
+          <Wheel
+            label="반복 간격"
+            options={processNumbers(99)}
+            index={interval - 1}
+            onChange={(index) => setInterval(index + 1)}
+          />
+          <Wheel
+            label="반복 단위"
+            options={UNITS}
+            index={UNITS.findIndex(({ value }) => value === type)}
+            onChange={(index) => setType(UNITS[index].value)}
+          />
         </div>
         {type === 'WEEKLY' && (
           <fieldset className="grid grid-cols-7 gap-1">
-            <legend className="mb-2 text-sm text-muted-foreground">반복할 요일</legend>
+            <legend className="sr-only">반복할 요일</legend>
             {WEEKDAYS.map((label, index) => (
               <label key={label} className={CELL}>
                 <input
@@ -136,8 +102,8 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
         )}
         {type === 'MONTHLY' && (
           <fieldset className="grid grid-cols-7 gap-1">
-            <legend className="mb-2 text-sm text-muted-foreground">반복할 날</legend>
-            {processNumbers(31).map((value) => (
+            <legend className="sr-only">반복할 날</legend>
+            {processNumbers(31).map(({ value }) => (
               <label key={value} className={CELL}>
                 <input
                   type="radio"
@@ -153,42 +119,31 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
           </fieldset>
         )}
         {type === 'YEARLY' && (
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { name: '월', count: 12, value: month, onPick: setMonth },
-              { name: '일', count: lastDay, value: Math.min(day, lastDay), onPick: setDay },
-            ].map(({ name, count, value, onPick }) => (
-              <Select key={name} value={String(value)} onValueChange={(picked) => onPick(Number(picked))}>
-                <SelectTrigger aria-label={`반복할 ${name}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-64">
-                  {processNumbers(count).map((number) => (
-                    <SelectItem key={number} value={String(number)}>
-                      {number}
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ))}
+          <div className={BAND}>
+            <Wheel
+              label="반복할 월"
+              options={processNumbers(12, '월')}
+              index={month - 1}
+              onChange={(index) => setMonth(index + 1)}
+            />
+            <Wheel
+              label="반복할 일"
+              options={processNumbers(31, '일')}
+              index={Math.min(day, lastDay) - 1}
+              onChange={(index) => setDay(index + 1)}
+            />
           </div>
         )}
         <p aria-live="polite">
           <span className="block font-semibold">{processRepeatText(rule)} 반복</span>
           <span className="block text-sm text-muted-foreground">
-            첫 할 일은 {processDateText(processRepeatStart(rule, date))}이고, 끝내면 다음 할 일이 생겨요.
+            첫 할 일은 {processDateText(processRepeatStart(rule, date))}이에요.
             {type === 'MONTHLY' && day > 28 && ' 그 달에 없는 날이면 마지막 날에 생겨요.'}
           </span>
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            취소
-          </Button>
-          <Button type="button" onClick={() => onSave(rule)}>
-            반복 정하기
-          </Button>
-        </div>
+        <Button type="button" onClick={() => onSave(rule)}>
+          반복 정하기
+        </Button>
       </DialogContent>
     </Dialog>
   );

@@ -45,7 +45,7 @@ export const RepeatPicker = ({ repeatRule, date, onChange }: Props) => {
               type="button"
               variant="ghost"
               aria-pressed={rule === repeatRule}
-              className="justify-start px-3"
+              className="justify-start px-3 has-[>svg]:px-3"
               onClick={() => handlePick(rule)}
             >
               {label}
@@ -57,7 +57,7 @@ export const RepeatPicker = ({ repeatRule, date, onChange }: Props) => {
               type="button"
               variant="ghost"
               aria-pressed={isCustom}
-              className="justify-start px-3"
+              className="justify-start px-3 has-[>svg]:px-3"
               onClick={() => {
                 setIsOpen(false);
                 setIsCustomOpen(true);
@@ -67,7 +67,7 @@ export const RepeatPicker = ({ repeatRule, date, onChange }: Props) => {
               {isCustom && <Check aria-hidden="true" className="ml-auto text-primary" />}
             </Button>
             {repeatRule && (
-              <Button type="button" variant="ghost" className="justify-start px-3" onClick={() => handlePick(null)}>
+              <Button type="button" variant="ghost" className="justify-start px-3 has-[>svg]:px-3" onClick={() => handlePick(null)}>
                 반복 안 함
               </Button>
             )}
