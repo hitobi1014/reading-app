@@ -15,21 +15,22 @@ const PERIODS = [
   { to: '/plan', label: '주간' },
   { to: '/plan/month', label: '월간' },
   { to: '/plan/year', label: '연간' },
+  { to: '/plan/calendar', label: '캘린더' },
 ];
 
 /** onMove의 0은 지금이 든 주나 달, 해로 돌아가는 것이다 */
 export const PlanHeader = ({ unit, text, isCurrent, onMove }: Props) => (
   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h1 className="text-3xl">플랜</h1>
-      <nav aria-label="플랜 기간" className="flex gap-1">
+      <nav aria-label="플랜 보기" className="flex gap-1">
         {PERIODS.map(({ to, label }) => (
           <NavLink
             key={to}
             to={to}
             end
             replace
-            className="grid h-12 place-items-center rounded-md px-4 outline-ring hover:bg-accent focus-visible:outline-3 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
+            className="grid h-12 place-items-center rounded-md px-3 sm:px-4 outline-ring hover:bg-accent focus-visible:outline-3 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
           >
             {label}
           </NavLink>

@@ -7,6 +7,7 @@ import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
+import { CalendarPage } from './plans/CalendarPage';
 import { MonthPage } from './plans/MonthPage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
@@ -129,6 +130,7 @@ export const App = () => {
           <Route path="/plan" element={<WeekPage />} />
           <Route path="/plan/month" element={<MonthPage />} />
           <Route path="/plan/year" element={<YearPage />} />
+          <Route path="/plan/calendar" element={<CalendarPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />

@@ -386,3 +386,38 @@ test('한 해에 기록한 날과 끝낸 것을 보고, 올해의 목표와 다�
   const { cookie: otherCookie } = await processUser();
   assert.equal((await processRequest(otherCookie, 'PUT', `/plans/year/${year}-01-01`, { focusIds: [goalId] })).status, 400);
 });
+
+test('캘린더에는 앞뒤 달을 포함한 6주의 할 일과 진행 중인 프로젝트만 나온다', async () => {
+  const { cookie } = await processUser();
+  // 2026년 12월의 표는 11월 30일 월요일부터 1월 10일까지다
+  for (const date of ['2026-11-29', '2026-11-30', '2026-12-15', '2027-01-10', '2027-01-11']) {
+    await processId(cookie, '/tasks', { title: date, date });
+  }
+  await processId(cookie, '/tasks', { title: '보관함' });
+  const goalId = await processId(cookie, '/goals', { title: '이직', startOn: '2026-10-01', dueOn: '2027-01-31' });
+  await processId(cookie, `/goals/${goalId}/milestones`, { title: '이력서', dueOn: '2026-12-10' });
+  await processId(cookie, '/goals', { title: '끝난 기간', startOn: '2026-10-01', dueOn: '2026-11-29' });
+  await processId(cookie, '/goals', { title: '완료', startOn: '2026-10-01', dueOn: '2027-01-31', status: 'DONE' });
+
+  const processCalendar = async (value: string) =>
+    (await (await processRequest(value, 'GET', '/plans/calendar/2026-12-01')).json()) as {
+      tasks: { title: string }[];
+      goals: { title: string; startOn: string; dueOn: string; milestones: { title: string; dueOn: string }[] }[];
+    };
+  const calendar = await processCalendar(cookie);
+  assert.deepEqual(calendar.tasks.map(({ title }) => title).sort(), ['2026-11-30', '2026-12-15', '2027-01-10']);
+  assert.deepEqual(
+    calendar.goals.map(({ title, startOn, dueOn, milestones }) => [
+      title,
+      startOn,
+      dueOn,
+      milestones.map((item) => [item.title, item.dueOn]),
+    ]),
+    [['이직', '2026-10-01', '2027-01-31', [['이력서', '2026-12-10']]]],
+  );
+  assert.equal((await processRequest(cookie, 'GET', '/plans/calendar/2026-12-02')).status, 400);
+
+  const { cookie: otherCookie } = await processUser();
+  const other = await processCalendar(otherCookie);
+  assert.deepEqual([other.tasks, other.goals], [[], []]);
+});

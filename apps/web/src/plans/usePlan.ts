@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { type MonthPlan, processPlanRequest, type WeekPlan, type YearPlan } from './plan';
+import { type CalendarPlan, type MonthPlan, processPlanRequest, type WeekPlan, type YearPlan } from './plan';
 
-type Plans = { week: WeekPlan; month: MonthPlan; year: YearPlan };
+type Plans = { week: WeekPlan; month: MonthPlan; year: YearPlan; calendar: CalendarPlan };
 
 /** changes가 바뀌면 다시 불러온다 */
 export const usePlan = <Period extends keyof Plans>(period: Period, startOn: string, changes: unknown[] = []) => {

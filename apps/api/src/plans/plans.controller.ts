@@ -278,6 +278,33 @@ export class PlansController {
     await this.processSavePlan(req.user.id, 'MONTH', processMonthStart(startOnText), body);
   }
 
+  @Get('calendar/:startOn')
+  async getCalendar(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
+    const userId = req.user.id;
+    // 한 달 표는 앞뒤 달의 날까지 길어야 6주다
+    const firstOn = processWeekStart(processMonthStart(startOnText));
+    const period = { gte: firstOn, lt: new Date(firstOn.getTime() + 42 * DAY) };
+    const [tasks, goals] = await Promise.all([
+      this.prisma.task.findMany({ where: { userId, date: period }, include: TASK_INCLUDE, orderBy: TASK_ORDER }),
+      this.prisma.goal.findMany({
+        where: { userId, status: 'ACTIVE', startOn: { lt: period.lt }, dueOn: { gte: period.gte } },
+        include: { milestones: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] } },
+        orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
+      }),
+    ]);
+    return {
+      startOn: startOnText,
+      tasks: tasks.map(processTask),
+      goals: goals.map(({ id, title, startOn, dueOn, milestones }) => ({
+        id,
+        title,
+        startOn: processDateText(startOn),
+        dueOn: processDateText(dueOn),
+        milestones: milestones.map((item) => ({ id: item.id, title: item.title, dueOn: processDateText(item.dueOn) })),
+      })),
+    };
+  }
+
   @Get('year/:startOn')
   async getYear(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
     const userId = req.user.id;
