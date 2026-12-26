@@ -36,8 +36,11 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
   const [goal, setGoal] = useState(task ? task.goal : defaultGoal);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [isTagFailed, setIsTagFailed] = useState(false);
+  const [isTypingDate, setIsTypingDate] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
+
+  const canSave = !isSending && !isTypingDate && !!title.trim();
 
   const processLoadTags = async () => {
     const response = await fetch('/api/tags').catch(() => null);
@@ -75,7 +78,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
   };
 
   const processSave = async () => {
-    if (isSending || !title.trim()) return;
+    if (!canSave) return;
     if (description.length > MAX_DESCRIPTION_LENGTH) {
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
@@ -140,7 +143,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
             />
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
-            <DatePicker date={date} canClear onChange={handleDate} />
+            <DatePicker date={date} canClear onChange={handleDate} onTyping={setIsTypingDate} />
             <PriorityPicker priority={priority} onChange={setPriority} />
             <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
             <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />
@@ -154,7 +157,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
             <Button
               type="button"
               className="sm:flex-1"
-              disabled={isSending || !title.trim()}
+              disabled={!canSave}
               onClick={processSave}
               aria-keyshortcuts={SAVE_KEYS}
             >

@@ -25,11 +25,13 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
   const [status, setStatus] = useState(goal?.status ?? 'ACTIVE');
   const [startOn, setStartOn] = useState(goal?.startOn ?? processToday());
   const [dueOn, setDueOn] = useState(goal?.dueOn ?? processAddMonths(processToday(), 3));
+  const [isTypingStart, setIsTypingStart] = useState(false);
+  const [isTypingDue, setIsTypingDue] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const isPeriodWrong = dueOn <= startOn;
 
-  const canSave = !isSending && !!title.trim() && !isPeriodWrong;
+  const canSave = !isSending && !isTypingStart && !isTypingDue && !!title.trim() && !isPeriodWrong;
 
   const processSave = async () => {
     if (!canSave) return;
@@ -106,13 +108,19 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
               ))}
             </fieldset>
           )}
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
             <dt>시작일</dt>
-            <dd className="grid *:justify-start">
-              <DatePicker name="시작일" date={startOn} text={processLongDate(startOn)} onChange={(date) => date && setStartOn(date)} />
+            <dd>
+              <DatePicker
+                name="시작일"
+                date={startOn}
+                text={processLongDate(startOn)}
+                onChange={(date) => date && setStartOn(date)}
+                onTyping={setIsTypingStart}
+              />
             </dd>
             <dt>목표일</dt>
-            <dd className="grid *:justify-start">
+            <dd>
               <DatePicker
                 name="목표일"
                 date={dueOn}
@@ -124,6 +132,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
                   { label: '1년 동안', value: processAddMonths(startOn, 12) },
                 ]}
                 onChange={(date) => date && setDueOn(date)}
+                onTyping={setIsTypingDue}
               />
             </dd>
           </dl>

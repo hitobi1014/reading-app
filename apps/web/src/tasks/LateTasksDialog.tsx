@@ -10,6 +10,7 @@ type Props = { tasks: Task[]; onClose: () => void; onSaved: (text: string) => vo
 export const LateTasksDialog = ({ tasks, onClose, onSaved }: Props) => {
   const [ids, setIds] = useState(() => tasks.map(({ id }) => id));
   const [date, setDate] = useState(() => processAddDays(processToday(), 1));
+  const [isTypingDate, setIsTypingDate] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
   const processAll = async (method: string, body: object | undefined, doneText: string) => {
@@ -50,12 +51,12 @@ export const LateTasksDialog = ({ tasks, onClose, onSaved }: Props) => {
           {ids.length}개 오늘로 옮기기
         </Button>
         <div className="flex gap-2">
-          <DatePicker date={date} onChange={(value) => value && setDate(value)} />
+          <DatePicker date={date} onChange={(value) => value && setDate(value)} onTyping={setIsTypingDate} />
           <Button
             type="button"
             variant="outline"
             className="flex-1"
-            disabled={isSending || !ids.length}
+            disabled={isSending || isTypingDate || !ids.length}
             onClick={() => processAll('PATCH', { date }, `${ids.length}개를 ${processDateText(date)}로 옮겼어요.`)}
           >
             이 날로 옮기기
