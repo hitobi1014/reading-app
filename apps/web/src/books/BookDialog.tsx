@@ -199,7 +199,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               {TOTAL_UNITS[unit]}
             </span>
           </label>
-          <fieldset className="grid grid-cols-4 gap-1">
+          <fieldset className="grid grid-cols-3 gap-1">
             <legend className="mb-1 text-sm text-muted-foreground">상태</legend>
             {BOOK_STATUSES.map(({ value, label }) => (
               <label key={value} className={OPTION_CLASS}>

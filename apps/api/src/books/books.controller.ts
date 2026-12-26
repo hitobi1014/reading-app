@@ -39,7 +39,8 @@ const FORMAT_UNITS: Record<BookFormat, ProgressUnit[]> = {
 
 const processIsFormat = (value: unknown): value is BookFormat => typeof value === 'string' && Object.hasOwn(FORMAT_UNITS, value);
 
-const processIsStatus = (value: unknown): value is BookStatus => Object.values(BookStatus).some((status) => status === value);
+export const processIsStatus = (value: unknown): value is BookStatus =>
+  Object.values(BookStatus).some((status) => status === value);
 
 const processName = (value: unknown) => {
   if (value === undefined || value === null) return null;
@@ -163,11 +164,12 @@ export class BooksController {
     return {
       ...processBook(book),
       position: Math.max(0, ...logs.map(({ endValue }) => endValue)),
-      logs: logs.map(({ id, date, startValue, endValue }) => ({
+      logs: logs.map(({ id, date, startValue, endValue, minutes }) => ({
         id,
         date: date.toISOString().slice(0, 10),
         startValue,
         endValue,
+        minutes,
       })),
     };
   }

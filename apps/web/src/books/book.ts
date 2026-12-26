@@ -10,14 +10,21 @@ export type Book = {
   progressUnit: 'PAGE' | 'PERCENT' | 'MINUTE' | 'EPISODE';
   /** 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차 */
   total: number | null;
-  status: 'PLANNED' | 'READING' | 'FINISHED' | 'DROPPED';
+  status: 'PLANNED' | 'READING' | 'PAUSED' | 'FINISHED' | 'DROPPED';
   startedOn: string | null;
   finishedOn: string | null;
   /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
   position: number;
 };
 
-export type ReadingLog = { id: string; date: string; startValue: number; endValue: number };
+export type ReadingLog = {
+  id: string;
+  date: string;
+  startValue: number;
+  endValue: number;
+  /** 읽은 시간(분). 적지 않았으면 null */
+  minutes: number | null;
+};
 
 export type BookListItem = Book & { lastLogAt: string | null };
 
@@ -33,7 +40,8 @@ export const BOOK_STATUSES = [
   { value: 'READING', label: '읽는 중' },
   { value: 'PLANNED', label: '읽을 예정' },
   { value: 'FINISHED', label: '완독' },
-  { value: 'DROPPED', label: '중단' },
+  { value: 'PAUSED', label: '잠시 중단' },
+  { value: 'DROPPED', label: '그만 읽음' },
 ] as const;
 
 export const BOOK_FORMATS = [
@@ -57,15 +65,15 @@ export const processPercent = (book: Book) => {
   return limit && Math.floor((book.position / limit) * 100);
 };
 
-/** 직접 쓴 위치를 읽는다. 정수가 아니면 null */
-export const processPosition = (text: string) => {
-  const value = text.replaceAll(',', '').trim();
-  return /^\d{1,6}$/.test(value) ? Number(value) : null;
-};
+/** 위치 칸에 쓸 수 있는 글자인지. 숫자와 소수 두 자리까지만 받는다 */
+export const processIsPositionText = (text: string) => /^\d{0,6}(\.\d{0,2})?$/.test(text);
+
+/** 80분을 1시간 20분으로 쓴다 */
+export const processMinutesText = (minutes: number) =>
+  [minutes >= 60 && `${Math.floor(minutes / 60)}시간`, minutes % 60 > 0 && `${minutes % 60}분`].filter(Boolean).join(' ');
 
 /** 위치를 저장할 수 없는 이유. 괜찮으면 빈 글자 */
-export const processPositionError = (book: Book, start: number | null, end: number | null) => {
-  if (start === null || end === null) return '읽은 위치는 132처럼 숫자로 써 주세요.';
+export const processPositionError = (book: Book, start: number, end: number) => {
   const unit = POSITION_UNITS[book.progressUnit];
   const limit = processLimit(book);
   if (limit && end > limit) return `${limit}${unit}까지 쓸 수 있어요.`;

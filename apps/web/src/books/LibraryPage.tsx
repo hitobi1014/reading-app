@@ -7,6 +7,16 @@ import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent } 
 import { BookCover } from './BookCover';
 import { ProgressBar } from './ProgressBar';
 
+// 잠시 중단한 책과 그만 읽은 책은 한 칸에 모으고 책마다 표시한다
+const TABS = [
+  { value: 'READING', label: '읽는 중' },
+  { value: 'PLANNED', label: '읽을 예정' },
+  { value: 'FINISHED', label: '완독' },
+  { value: 'DROPPED', label: '중단' },
+] as const;
+
+const processTab = ({ status }: BookListItem) => (status === 'PAUSED' ? 'DROPPED' : status);
+
 const EMPTY_TEXT = {
   READING: '읽는 중인 책이 없어요. 책을 추가하거나 읽을 예정인 책을 시작해 보세요.',
   PLANNED: '읽고 싶은 책을 추가해 두면 여기에서 다음 책을 고를 수 있어요.',
@@ -18,7 +28,7 @@ export const LibraryPage = () => {
   const [params, setParams] = useSearchParams();
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
-  const status = BOOK_STATUSES.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
+  const tab = TABS.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
 
   const processLoad = async () => {
     const response = await processBookRequest('GET');
@@ -30,10 +40,10 @@ export const LibraryPage = () => {
     void processLoad();
   }, []);
 
-  const shown = books?.filter((book) => book.status === status) ?? [];
+  const shown = books?.filter((book) => processTab(book) === tab) ?? [];
   // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다. 읽는 중은 방금 기록한 책이 맨 앞이다
-  if (status === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
-  else if (status !== 'PLANNED') shown.reverse().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
+  if (tab === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
+  else if (tab !== 'PLANNED') shown.reverse().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
@@ -50,17 +60,17 @@ export const LibraryPage = () => {
         <>
           <fieldset className="grid max-w-md grid-cols-4 gap-1">
             <legend className="sr-only">책 상태</legend>
-            {BOOK_STATUSES.map(({ value, label }) => (
+            {TABS.map(({ value, label }) => (
               <label key={value} className={`${OPTION_CLASS} h-14 content-center text-center text-sm`}>
                 <input
                   type="radio"
                   name="library-status"
                   className="sr-only"
-                  checked={status === value}
+                  checked={tab === value}
                   onChange={() => setParams(value === 'READING' ? {} : { status: value }, { replace: true })}
                 />
                 {label}
-                <span className="tabular-nums">{books.filter((book) => book.status === value).length}권</span>
+                <span className="tabular-nums">{books.filter((book) => processTab(book) === value).length}권</span>
               </label>
             ))}
           </fieldset>
@@ -76,7 +86,10 @@ export const LibraryPage = () => {
                     <BookCover title={book.title} coverUrl={book.coverUrl} className="w-full" />
                     <span className="mt-1 line-clamp-2 leading-snug font-semibold wrap-anywhere">{book.title}</span>
                     {book.author && <span className="truncate text-sm text-muted-foreground">{book.author}</span>}
-                    {status === 'READING' && processPercent(book) !== null && (
+                    {tab === 'DROPPED' && (
+                      <span className="text-sm">{BOOK_STATUSES.find(({ value }) => value === book.status)!.label}</span>
+                    )}
+                    {tab === 'READING' && processPercent(book) !== null && (
                       <span className="mt-1 grid gap-1 text-sm">
                         <ProgressBar book={book} />
                         {processPercent(book)}%
@@ -87,7 +100,7 @@ export const LibraryPage = () => {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">{EMPTY_TEXT[status]}</p>
+            <p className="text-muted-foreground">{EMPTY_TEXT[tab]}</p>
           )}
           {books.some(({ sourceUrl }) => sourceUrl) && <p className="text-sm text-muted-foreground">책 정보 제공: YES24</p>}
         </>

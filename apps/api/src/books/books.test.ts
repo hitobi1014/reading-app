@@ -68,7 +68,7 @@ type Book = {
   startedOn: string | null;
   finishedOn: string | null;
   position: number;
-  logs: { id: string; date: string; startValue: number; endValue: number }[];
+  logs: { id: string; date: string; startValue: number; endValue: number; minutes: number | null }[];
 };
 
 const PAPER = { title: '클린 코드', format: 'PAPER', progressUnit: 'PAGE', status: 'PLANNED' };
@@ -249,23 +249,26 @@ test('읽은 위치를 기록하면 이어서 시작하고, 읽을 예정이던 
   const processStatus = async (body: object) => (await processRequest(cookie, 'POST', `/books/${id}/logs`, body)).status;
 
   await processId(cookie, `/books/${id}/logs`, { date: yesterday, endValue: 30 });
-  assert.equal(await processStatus({ date: today, endValue: 45 }), 201);
+  assert.equal(await processStatus({ date: today, endValue: 45.25, minutes: 80 }), 201);
   const book = await processBook(cookie, id);
-  assert.deepEqual([book.status, book.startedOn, book.position], ['READING', yesterday, 45]);
+  assert.deepEqual([book.status, book.startedOn, book.position], ['READING', yesterday, 45.25]);
   assert.deepEqual(
     book.logs.map(({ id: _id, ...log }) => log),
     [
-      { date: today, startValue: 30, endValue: 45 },
-      { date: yesterday, startValue: 0, endValue: 30 },
+      { date: today, startValue: 30, endValue: 45.25, minutes: 80 },
+      { date: yesterday, startValue: 0, endValue: 30, minutes: null },
     ],
   );
   const [listed] = (await (await processRequest(cookie, 'GET', '/books')).json()) as Book[];
-  assert.equal(listed.position, 45);
+  assert.equal(listed.position, 45.25);
 
   for (const wrong of [
     { endValue: 45 },
     { endValue: 101 },
-    { endValue: 50.5 },
+    { endValue: 50.555 },
+    { endValue: 50, minutes: 0 },
+    { endValue: 50, minutes: 1441 },
+    { endValue: 50, status: 'PLANNED' },
     { endValue: '50' },
     {},
     { endValue: 50, date: tomorrow },
@@ -340,4 +343,18 @@ test('읽는 중이던 책을 완독하면 활동에 남고, 예전에 읽은 �
   assert.deepEqual(await processDates(), [yesterday]);
   await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'READING' });
   assert.deepEqual(await processDates(), []);
+});
+
+test('기록하면서 상태를 함께 바꾼다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, status: 'READING', total: 100 });
+  const processStatus = async () => {
+    const { status, startedOn, finishedOn } = await processBook(cookie, id);
+    return [status, startedOn, finishedOn, await prisma.activityEvent.count({ where: { userId, type: 'FINISH' } })];
+  };
+  await processId(cookie, `/books/${id}/logs`, { date: today, endValue: 30, status: 'PAUSED' });
+  assert.deepEqual(await processStatus(), ['PAUSED', today, null, 0]);
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'READING' });
+  await processId(cookie, `/books/${id}/logs`, { date: yesterday, endValue: 100, status: 'FINISHED' });
+  assert.deepEqual(await processStatus(), ['FINISHED', yesterday, yesterday, 1]);
 });

@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { type Book, type BookDetail, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, TOTAL_UNITS } from './book';
+import {
+  type BookDetail,
+  BOOK_FORMATS,
+  BOOK_STATUSES,
+  processBookRequest,
+  processLimit,
+  type ReadingLog,
+  TOTAL_UNITS,
+} from './book';
 import { BookCover } from './BookCover';
 import { BookDeleteButton } from './BookDeleteButton';
 import { BookDialog } from './BookDialog';
-import { ReadingCard } from './ReadingCard';
+import { LogSheet } from './LogSheet';
+import { ProgressCard } from './ProgressCard';
+import { ReadingLogs } from './ReadingLogs';
+import { StartSheet } from './StartSheet';
 
 export const BookPage = () => {
   const { id } = useParams();
@@ -19,6 +29,9 @@ export const BookPage = () => {
   const [isFailed, setIsFailed] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  /** 열려 있는 진행도 창. 고칠 기록이 있으면 그 기록 */
+  const [logging, setLogging] = useState<{ log?: ReadingLog } | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
   const processLoad = async () => {
@@ -33,26 +46,27 @@ export const BookPage = () => {
     void processLoad();
   }, [id]);
 
-  const back = `/library${book && book.status !== 'READING' ? `?status=${book.status}` : ''}`;
+  const back = `/library${book && book.status !== 'READING' ? `?status=${book.status === 'PAUSED' ? 'DROPPED' : book.status}` : ''}`;
 
-  const handleStatus = async (status: Book['status']) => {
-    const before = book!;
-    setBook({ ...before, status });
-    const response = await processBookRequest('PATCH', `/${id}`, { status });
-    if (response?.ok) {
-      const { label } = BOOK_STATUSES.find(({ value }) => value === status)!;
-      setNotice({ text: `‘${label}’ 상태로 바꿨어요.`, onUndo: () => handleUndo(before) });
-      return processLoad();
-    }
-    setBook(before);
-    setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 골라 주세요.' });
+  const handleChanged = (content: NoticeContent) => {
+    setNotice(content);
+    void processLoad();
   };
 
-  // 상태를 바꾸면 날짜도 바뀌거나 지워지므로 함께 되돌린다
-  const handleUndo = async ({ status, startedOn, finishedOn }: Book) => {
-    const response = await processBookRequest('PATCH', `/${id}`, { status, startedOn, finishedOn });
-    if (!response?.ok) setNotice({ text: '되돌리지 못했어요. 연결을 확인하고 상태를 다시 골라 주세요.' });
-    await processLoad();
+  const handleStatus = async (
+    { status: before, startedOn, finishedOn }: BookDetail,
+    status: BookDetail['status'],
+    text: string,
+  ) => {
+    const response = await processBookRequest('PATCH', `/${id}`, { status });
+    if (!response?.ok) return setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
+    handleChanged({
+      text,
+      onUndo: async () => {
+        const undone = await processBookRequest('PATCH', `/${id}`, { status: before, startedOn, finishedOn });
+        handleChanged({ text: undone?.ok ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });
+      },
+    });
   };
 
   const shownBook = isMissing ? null : book;
@@ -103,40 +117,40 @@ export const BookPage = () => {
               )}
             </div>
           </div>
-          <section className="grid gap-2">
-            <h2 className="text-xl">상태</h2>
-            <fieldset className="grid grid-cols-4 gap-1 rounded-md border bg-card p-1">
-              <legend className="sr-only">책 상태</legend>
-              {BOOK_STATUSES.map(({ value, label }) => (
-                <label key={value} className={OPTION_CLASS}>
-                  <input
-                    type="radio"
-                    name="status"
-                    className="sr-only"
-                    checked={shownBook.status === value}
-                    onChange={() => handleStatus(value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            <p className="text-muted-foreground empty:hidden">
-              {[
-                shownBook.startedOn && `${processLongDate(shownBook.startedOn)}에 시작`,
-                shownBook.finishedOn && `${processLongDate(shownBook.finishedOn)}에 완독`,
-              ]
-                .filter(Boolean)
-                .join(', ')}
+          <div className="grid gap-3">
+            <p>
+              <strong>{BOOK_STATUSES.find(({ value }) => value === shownBook.status)!.label}</strong>
+              <span className="ml-2 text-muted-foreground">
+                {[
+                  shownBook.startedOn && `${processLongDate(shownBook.startedOn)}에 시작`,
+                  shownBook.finishedOn && `${processLongDate(shownBook.finishedOn)}에 완독`,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
             </p>
-          </section>
-          <ReadingCard
-            book={shownBook}
-            onChanged={(content) => {
-              setNotice(content);
-              void processLoad();
-            }}
-            onFinish={() => handleStatus('FINISHED')}
-          />
+            {shownBook.status === 'PLANNED' && (
+              <Button type="button" onClick={() => setIsStarting(true)}>
+                읽기 시작
+              </Button>
+            )}
+            {shownBook.status !== 'PLANNED' && (shownBook.status === 'READING' || shownBook.position > 0) && (
+              <ProgressCard book={shownBook} onOpen={shownBook.status === 'READING' ? () => setLogging({}) : undefined} />
+            )}
+            {shownBook.status === 'READING' && shownBook.position === processLimit(shownBook) && (
+              <Button type="button" onClick={() => handleStatus(shownBook, 'FINISHED', '완독했어요!')}>
+                완독했어요!
+              </Button>
+            )}
+            {(shownBook.status === 'PAUSED' || shownBook.status === 'DROPPED') && (
+              <Button type="button" onClick={() => handleStatus(shownBook, 'READING', '이어서 읽어요.')}>
+                이어 읽기
+              </Button>
+            )}
+          </div>
+          {shownBook.logs.length > 0 && (
+            <ReadingLogs book={shownBook} onEdit={(log) => setLogging({ log })} onChanged={handleChanged} />
+          )}
         </>
       )}
       {isEditing && shownBook && (
@@ -149,6 +163,10 @@ export const BookPage = () => {
             void processLoad();
           }}
         />
+      )}
+      {isStarting && shownBook && <StartSheet book={shownBook} onClose={() => setIsStarting(false)} onChanged={handleChanged} />}
+      {logging && shownBook && (
+        <LogSheet book={shownBook} log={logging.log} onClose={() => setLogging(null)} onChanged={handleChanged} />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
