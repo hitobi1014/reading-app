@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import type { Me } from '@/App';
+import { CodeDeleteDialog } from '@/components/CodeDeleteDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { processRequest } from '@/offline';
+import { processClearPending, processRequest } from '@/offline';
 import { processPushOff } from './push';
 
-type Props = { me: Me; onLogout: () => void };
+type Props = { me: Me; onLogout: (message: string) => void };
 
 export const AccountSettings = ({ me, onLogout }: Props) => {
   const [message, setMessage] = useState('');
@@ -33,7 +34,16 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
     if (!response?.ok) return setMessage('로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     // 로그아웃한 기기에 남은 일이 보이지 않게 한다
     await processPushOff().catch(() => null);
-    onLogout();
+    onLogout('로그아웃했어요.');
+  };
+
+  const handleDelete = async () => {
+    const response = await fetch('/api/me', { method: 'DELETE' }).catch(() => null);
+    if (!response?.ok) return false;
+    processClearPending();
+    await processPushOff().catch(() => null);
+    onLogout('계정과 기록을 모두 삭제했어요.');
+    return true;
   };
 
   return (
@@ -60,6 +70,34 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
             <Download aria-hidden="true" />
             {isExporting ? '받는 중' : '내려받기'}
           </Button>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t pt-4">
+          <div className="min-w-0">
+            <p className="font-semibold">계정 삭제</p>
+            <p className="text-sm text-muted-foreground">계정과 모든 기록을 지워요. 되돌릴 수 없어요.</p>
+          </div>
+          <CodeDeleteDialog
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                className="text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 aria-hidden="true" />
+                삭제
+              </Button>
+            }
+            title="계정을 삭제할까요?"
+            name={me.nickname}
+            description={
+              <>
+                할 일, 프로젝트, 습관, 책과 메모, 배지까지 모두 사라지고 되돌릴 수 없어요. 남겨 두고 싶으면 먼저 기록을 내려받아
+                주세요.
+                {me.role === 'MEMBER' && ' 다시 가입하려면 새 초대 코드가 필요해요.'}
+              </>
+            }
+            onDelete={handleDelete}
+          />
         </div>
         <p role="alert" className="text-destructive empty:hidden">
           {message}

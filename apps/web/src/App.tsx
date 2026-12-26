@@ -122,13 +122,13 @@ export const App = () => {
     return () => removeEventListener('online', handleOnline);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = (text: string) => {
     void processClearCache();
     localStorage.removeItem('userId');
     setMe(null);
     setIsVerified(false);
     setCode('');
-    setMessage('로그아웃했어요.');
+    setMessage(text);
   };
 
   if (isKakaoBrowser) {
