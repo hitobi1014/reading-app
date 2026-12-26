@@ -87,6 +87,8 @@ test('관리자 이메일은 관리자로 가입되고, 다시 로그인해도 �
 
   await processLogin({ sub, email: 'changed@example.com' });
   assert.equal(await app.get(PrismaService).user.count({ where: { providerUserId: sub } }), 1);
+  // 독서 습관은 가입할 때 한 번만 만든다
+  assert.equal(await app.get(PrismaService).habit.count({ where: { user: { providerUserId: sub }, isReading: true } }), 1);
 });
 
 test('초대받지 않은 계정과 확인되지 않은 관리자 이메일은 가입되지 않는다', async () => {

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { OPTION_CLASS } from '@/components/option';
+import { ReadingBooks } from './books/ReadingBooks';
 import { BookshopScene } from './BookshopScene';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
@@ -29,12 +30,7 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
 
 export const TodayPage = () => {
   const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
-  const {
-    habits,
-    isFailed: isHabitFailed,
-    processLoad: processLoadHabits,
-    handleLog,
-  } = useHabits(setNotice);
+  const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [isYesterday, setIsYesterday] = useState(false);
@@ -51,6 +47,7 @@ export const TodayPage = () => {
   // 쉬는 날에 한 것도 보여 준다
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
+  const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
   const doneCount = todayTasks.filter(({ doneAt }) => doneAt).length + doneHabits.length;
 
   const handleSaved = (text: string) => {
@@ -103,10 +100,16 @@ export const TodayPage = () => {
             <ChevronRight aria-hidden="true" />
           </Link>
         </section>
+        <ReadingBooks
+          onChanged={(content) => {
+            setNotice(content);
+            void processLoadHabits();
+          }}
+        />
         <section className="grid gap-3">
           <div className="flex min-h-12 items-center justify-between gap-3">
             <h2 className="text-xl">꾸준히</h2>
-            {!!habits?.length && (
+            {hasOwnHabit && (
               <fieldset className="flex gap-1">
                 <legend className="sr-only">체크할 날</legend>
                 {[
@@ -126,7 +129,7 @@ export const TodayPage = () => {
                 ))}
               </fieldset>
             )}
-            {habits?.length === 0 && <AddHabitButton onSaved={handleHabitSaved} />}
+            {habits && !hasOwnHabit && <AddHabitButton onSaved={handleHabitSaved} />}
           </div>
           <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
           {dueHabits.length > 0 && (
@@ -152,7 +155,7 @@ export const TodayPage = () => {
               )}
             </>
           )}
-          {habits?.length === 0 && (
+          {habits && !hasOwnHabit && (
             <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>
           )}
         </section>

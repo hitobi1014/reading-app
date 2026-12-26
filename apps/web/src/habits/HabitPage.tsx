@@ -41,6 +41,7 @@ export const HabitPage = () => {
 
   const handleDay = (date: string) => {
     if (!habit) return;
+    if (habit.isReading) return setNotice({ text: '서재에서 책의 읽은 위치를 기록하면 저절로 체크돼요.' });
     if (habit.dailyAmount !== null) setLoggingDate(date);
     else void handleLog(habit, date, processLog(habit, date) ? undefined : { amount: null });
   };
@@ -71,7 +72,7 @@ export const HabitPage = () => {
               <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
                 수정
               </Button>
-              <HabitDeleteButton habit={habit} onDeleted={() => navigate(back.to, { replace: true })} />
+              {!habit.isReading && <HabitDeleteButton habit={habit} onDeleted={() => navigate(back.to, { replace: true })} />}
             </div>
           )}
         </div>
@@ -92,7 +93,9 @@ export const HabitPage = () => {
                 className="flex min-h-12 items-center gap-2 justify-self-start"
               >
                 <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
-                <span className="wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4">{habit.goal.title}</span>
+                <span className="wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4">
+                  {habit.goal.title}
+                </span>
               </Link>
             )}
           </div>
@@ -113,24 +116,23 @@ export const HabitPage = () => {
           </Button>
         </section>
       )}
-      {habit && habit.startOn > today && (
-        <p>아직 시작하지 않았어요. {processLongDate(habit.startOn)}부터 체크할 수 있어요.</p>
-      )}
+      {habit && habit.startOn > today && <p>아직 시작하지 않았어요. {processLongDate(habit.startOn)}부터 체크할 수 있어요.</p>}
       {habit && habit.startOn <= today && (
         <section className="grid gap-3">
           <h2 className="text-xl">
             지금까지 {habit.doneCount}일
             {!processIsEnded(habit) && !habit.isPaused && (
               <span className="ml-2 text-base font-normal text-muted-foreground">
-                이번 주 {processWeekCount(habit)}/{habit.weekTarget}일
-                {habit.streakWeeks > 0 && `, ${habit.streakWeeks}주 이어짐`}
+                이번 주 {processWeekCount(habit)}/{habit.weekTarget}일{habit.streakWeeks > 0 && `, ${habit.streakWeeks}주 이어짐`}
               </span>
             )}
           </h2>
           <p className="text-muted-foreground">
-            {habit.dailyAmount === null
-              ? '날짜를 누르면 그날 한 것으로 체크해요. 다시 누르면 취소돼요.'
-              : '날짜를 누르고 그날 한 양을 써 주세요. 테두리만 있는 날은 덜 채운 날이에요.'}
+            {habit.isReading && '서재에서 책의 읽은 위치를 기록한 날이에요.'}
+            {!habit.isReading &&
+              (habit.dailyAmount === null
+                ? '날짜를 누르면 그날 한 것으로 체크해요. 다시 누르면 취소돼요.'
+                : '날짜를 누르고 그날 한 양을 써 주세요. 테두리만 있는 날은 덜 채운 날이에요.')}
           </p>
           <Calendar
             mode="multiple"
@@ -148,10 +150,12 @@ export const HabitPage = () => {
             modifiersClassNames={{ partial: '[&_button]:border [&_button]:border-primary' }}
             className="rounded-md border bg-card p-3 [&_td]:p-0.5 [--cell-size:--spacing(12)] pointer-fine:[--cell-size:--spacing(12)]"
           />
-          <p className="text-sm text-muted-foreground">시작일 전에 한 것도 남기려면 ‘수정’에서 시작일을 앞당겨 주세요.</p>
+          {!habit.isReading && (
+            <p className="text-sm text-muted-foreground">시작일 전에 한 것도 남기려면 ‘수정’에서 시작일을 앞당겨 주세요.</p>
+          )}
         </section>
       )}
-      {logs.length > 0 && (
+      {logs.length > 0 && !habit?.isReading && (
         <section className="grid gap-3">
           <h2 className="text-xl">기록과 메모</h2>
           <ul className="divide-y rounded-md border bg-card">
@@ -182,7 +186,11 @@ export const HabitPage = () => {
       )}
       {habit && !habit.isPaused && !processIsEnded(habit) && (
         <section className="flex items-center justify-between gap-3 border-t pt-6">
-          <p className="text-muted-foreground">바쁘거나 아플 때는 쉬어도 이어진 주가 끊기지 않아요.</p>
+          <p className="text-muted-foreground">
+            {habit.isReading
+              ? '쉬면 오늘 화면에 보이지 않아요. 이어진 주는 끊기지 않아요.'
+              : '바쁘거나 아플 때는 쉬어도 이어진 주가 끊기지 않아요.'}
+          </p>
           <Button type="button" variant="outline" onClick={() => handlePause(true)}>
             이번 주부터 쉬기
           </Button>

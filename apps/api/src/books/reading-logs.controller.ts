@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, Prisma, type ReadingLog } from '../generated/prisma/client.js';
+import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { MAX_TOTAL, processIsStatus } from './books.controller.js';
@@ -71,6 +72,7 @@ export class ReadingLogsController {
       .$transaction(async (tx) => {
         const { id } = await tx.readingLog.create({ data: { userId, bookId, ...data } });
         await tx.activityEvent.create({ data: { userId, type: 'READING', date: data.date, refId: id } });
+        await processReadingDay(tx, userId, data.date);
         await tx.book.update({
           where: { id: bookId, userId },
           data: {
@@ -110,6 +112,8 @@ export class ReadingLogsController {
       .$transaction(async (tx) => {
         await tx.readingLog.update({ where: { id, userId }, data });
         await tx.activityEvent.updateMany({ where: { userId, type: 'READING', refId: id }, data: { date: data.date } });
+        await processReadingDay(tx, userId, saved.date);
+        await processReadingDay(tx, userId, data.date);
         if (book.startedOn && book.startedOn > data.date) {
           await tx.book.update({ where: { id: bookId, userId }, data: { startedOn: data.date, startedTime: null } });
         }
@@ -125,11 +129,13 @@ export class ReadingLogsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const userId = req.user.id;
-    const [{ count }] = await this.prisma.$transaction([
-      this.prisma.readingLog.deleteMany({ where: { id, bookId, userId } }),
-      this.prisma.activityEvent.deleteMany({ where: { userId, type: 'READING', refId: id } }),
-    ]);
-    if (count === 0) throw new NotFoundException('기록이 없습니다');
+    await this.prisma.$transaction(async (tx) => {
+      const log = await tx.readingLog.findUnique({ where: { id, bookId, userId } });
+      if (!log) throw new NotFoundException('기록이 없습니다');
+      await tx.readingLog.delete({ where: { id, userId } });
+      await tx.activityEvent.deleteMany({ where: { userId, type: 'READING', refId: id } });
+      await processReadingDay(tx, userId, log.date);
+    });
   }
 
   private async processBook(userId: string, id: string) {

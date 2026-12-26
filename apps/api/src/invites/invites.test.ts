@@ -124,6 +124,7 @@ test('한 코드로 두 사람이 동시에 가입하면 한 사람만 가입된
     'http://localhost:5173/?login=invite_unavailable',
   ]);
   assert.equal(await prisma.user.count({ where: { providerUserId: { in: subs } } }), 1);
+  assert.equal(await prisma.habit.count({ where: { user: { providerUserId: { in: subs } }, isReading: true } }), 1);
 });
 
 test('이미 가입한 사람이 로그인하면 확인된 코드를 쓰지 않는다', async () => {

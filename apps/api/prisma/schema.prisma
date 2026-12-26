@@ -206,6 +206,8 @@ model Habit {
   userId       String        @db.Uuid
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   title        String
+  /// 서재의 독서 기록으로 저절로 세는 습관. 가입할 때 하나 만들고 삭제할 수 없다
+  isReading    Boolean       @default(false)
   /// 며칠마다 할 때는 이 날부터 센다
   startOn      DateTime      @db.Date
   /// 시작일부터 달력 날짜로 센 기간. 비어 있으면 끝나는 날 없이 계속한다

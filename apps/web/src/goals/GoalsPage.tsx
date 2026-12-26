@@ -10,7 +10,15 @@ import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
-import { type Goal, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
+import {
+  type Goal,
+  processGoalLabel,
+  processGoalRequest,
+  processHasTarget,
+  processIsOpen,
+  processLongDate,
+  processNumberText,
+} from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
@@ -87,11 +95,7 @@ export const GoalsPage = () => {
                   const label = processGoalLabel(goal);
                   return (
                     <li key={goal.id}>
-                      <Link
-                        to={`/goals/${goal.id}`}
-                        onClick={() => scrollTo(0, 0)}
-                        className="grid gap-3 p-4 hover:bg-accent/50"
-                      >
+                      <Link to={`/goals/${goal.id}`} onClick={() => scrollTo(0, 0)} className="grid gap-3 p-4 hover:bg-accent/50">
                         <span className="flex items-baseline justify-between gap-3">
                           <strong className="min-w-0 text-lg wrap-anywhere">{goal.title}</strong>
                           {label && <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>}
@@ -101,8 +105,8 @@ export const GoalsPage = () => {
                           <span>
                             {processHasTarget(goal) && processNumberText(goal)}
                             {!processHasTarget(goal) && goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
-                            {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')}
-                            , {processLongDate(goal.dueOn)}까지
+                            {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')},{' '}
+                            {processLongDate(goal.dueOn)}까지
                           </span>
                           {goal.percent !== null && <strong className="text-foreground">{goal.percent}%</strong>}
                         </span>
@@ -121,7 +125,7 @@ export const GoalsPage = () => {
         </div>
         <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
         {openHabits.length > 0 && <HabitList habits={openHabits} />}
-        {habits?.length === 0 && (
+        {habits?.every(({ isReading }) => isReading) && (
           <p className="text-muted-foreground">
             운동이나 악기 연습처럼 꾸준히 이어 가는 습관과 취미를 추가해 보세요. 오늘 화면에서 한 번 눌러 체크해요.
           </p>
@@ -134,16 +138,17 @@ export const GoalsPage = () => {
         </section>
       )}
       {goals && (
-        <Link to="/body" className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-4 hover:bg-accent/50">
+        <Link
+          to="/body"
+          className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-4 hover:bg-accent/50"
+        >
           <span>
             <strong>체성분</strong> <span className="text-sm text-muted-foreground">체중, 골격근량, 체지방률, 허리둘레</span>
           </span>
           <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
         </Link>
       )}
-      {isAdding && (
-        <GoalDialog onClose={() => setIsAdding(false)} onSaved={(id) => navigate(`/goals/${id}`)} />
-      )}
+      {isAdding && <GoalDialog onClose={() => setIsAdding(false)} onSaved={(id) => navigate(`/goals/${id}`)} />}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
   );

@@ -137,7 +137,7 @@ export const processUndoneLogIds = (habit: HabitWithLogs) =>
   habit.logs.filter((log) => !processIsLogDone(habit, log)).map(({ id }) => id);
 
 const processHabit = (habit: HabitWithLogs) => {
-  const { id, title, startOn, durationDays, unit, step, goal, targets } = habit;
+  const { id, title, isReading, startOn, durationDays, unit, step, goal, targets } = habit;
   const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount, isPaused } = targets[0];
   const logs = habit.logs.map((log) => ({
     date: log.date.toISOString().slice(0, 10),
@@ -149,6 +149,7 @@ const processHabit = (habit: HabitWithLogs) => {
   return {
     id,
     title,
+    isReading,
     startOn: startOn.toISOString().slice(0, 10),
     durationDays,
     frequency,
@@ -236,6 +237,9 @@ export class HabitsController {
     const { habit, target } = processHabitInput(body);
     const saved = await this.prisma.habit.findUnique({ where, include: HABIT_INCLUDE });
     if (!saved) throw new NotFoundException('습관이 없습니다');
+    if (saved.isReading && (habit.title !== saved.title || habit.durationDays || target.dailyAmount)) {
+      throw new BadRequestException('독서 습관은 빈도와 프로젝트만 바꿀 수 있습니다');
+    }
     const goalId = await this.processGoalId(body, req.user.id);
     const weekStartOn = processWeekStart(processToday());
     await this.prisma.$transaction([
@@ -281,8 +285,8 @@ export class HabitsController {
   @Delete(':id')
   @HttpCode(204)
   async deleteHabit(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
-    const { count } = await this.prisma.habit.deleteMany({ where: { id, userId: req.user.id } });
-    if (count === 0) throw new NotFoundException('습관이 없습니다');
+    const { count } = await this.prisma.habit.deleteMany({ where: { id, userId: req.user.id, isReading: false } });
+    if (count === 0) throw new NotFoundException('삭제할 수 있는 습관이 없습니다');
   }
 
   // 양을 채우는 습관은 그날 한 양 전체를 보낸다. 다시 보내면 그날의 양을 바꾼다
@@ -302,6 +306,7 @@ export class HabitsController {
       include: { targets: { orderBy: { weekStartOn: 'desc' }, take: 1 } },
     });
     if (!habit) throw new NotFoundException('습관이 없습니다');
+    if (habit.isReading) throw new BadRequestException('독서는 서재에서 기록합니다');
     const { startOn, durationDays, targets } = habit;
     if (date < startOn || (durationDays && date.getTime() >= startOn.getTime() + durationDays * DAY)) {
       throw new BadRequestException('습관을 하는 기간이 아닙니다');
@@ -328,7 +333,9 @@ export class HabitsController {
   @HttpCode(204)
   async deleteLog(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Param('date') dateText: string) {
     const userId = req.user.id;
-    const log = await this.prisma.habitLog.findFirst({ where: { habitId: id, date: processDate(dateText), habit: { userId } } });
+    const log = await this.prisma.habitLog.findFirst({
+      where: { habitId: id, date: processDate(dateText), habit: { userId, isReading: false } },
+    });
     if (!log) throw new NotFoundException('기록이 없습니다');
     await this.prisma.$transaction([
       this.prisma.habitLog.deleteMany({ where: { id: log.id } }),

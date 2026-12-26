@@ -57,13 +57,13 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
   const isIntervalWrong = frequency === 'INTERVAL' && !intervalDays;
   const isAmountWrong = hasAmount && (!dailyAmount || !step);
   const isDurationWrong = !isForever && !durationDays;
-  const canSave =
-    !isSending && !isTypingStart && !!title.trim() && !isIntervalWrong && !isAmountWrong && !isDurationWrong;
+  const canSave = !isSending && !isTypingStart && !!title.trim() && !isIntervalWrong && !isAmountWrong && !isDurationWrong;
 
   // 아직 쓰지 않은 칸은 틀렸다고 하지 않는다
   const processMessage = () => {
     if (isIntervalWrong && intervalText) return '반복 간격은 2부터 365까지의 숫자로 써 주세요.';
-    if (hasAmount && ((amountText && !dailyAmount) || (stepText && !step))) return '양은 8이나 0.5처럼 0보다 큰 숫자로 써 주세요.';
+    if (hasAmount && ((amountText && !dailyAmount) || (stepText && !step)))
+      return '양은 8이나 0.5처럼 0보다 큰 숫자로 써 주세요.';
     if (isDurationWrong && durationText) return '목표 일수는 1부터 3650까지의 숫자로 써 주세요.';
     return message;
   };
@@ -118,17 +118,19 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
           (event.currentTarget as HTMLElement).focus();
         }}
       >
-        <DialogTitle>{habit ? '습관 수정' : '습관 추가'}</DialogTitle>
+        <DialogTitle>{habit ? `${habit.isReading ? '독서' : '습관'} 수정` : '습관 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-5">
-          <Input
-            aria-label="습관이나 취미 이름"
-            placeholder="물 마시기, 기타 연습"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={100}
-            autoComplete="off"
-            className="text-lg font-semibold"
-          />
+          {!habit?.isReading && (
+            <Input
+              aria-label="습관이나 취미 이름"
+              placeholder="물 마시기, 기타 연습"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              className="text-lg font-semibold"
+            />
+          )}
           <div className="grid gap-2">
             <fieldset className="grid grid-cols-3 gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">빈도</legend>
@@ -206,92 +208,96 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
               </>
             )}
           </div>
-          <div className="grid gap-2">
-            <fieldset className="grid grid-cols-2 gap-1">
-              <legend className="mb-1 text-sm text-muted-foreground">하루 목표</legend>
-              {[
-                { value: false, label: '한 번 체크' },
-                { value: true, label: '양 채우기' },
-              ].map(({ value, label }) => (
-                <label key={label} className={OPTION_CLASS}>
-                  <input
-                    type="radio"
-                    name="habit-amount"
-                    className="sr-only"
-                    checked={hasAmount === value}
-                    onChange={() => setHasAmount(value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            {hasAmount && (
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: '채울 양', text: amountText, placeholder: '8', onChange: setAmountText },
-                  { label: '단위', text: unit, placeholder: '잔', onChange: setUnit },
-                  { label: '누를 때마다', text: stepText, placeholder: '1', onChange: setStepText },
-                ].map(({ label, text, placeholder, onChange }) => (
-                  <label key={label} className="grid gap-1">
-                    <span className="text-sm text-muted-foreground">{label}</span>
-                    <Input
-                      placeholder={placeholder}
-                      inputMode={label === '단위' ? 'text' : 'decimal'}
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      maxLength={10}
-                      value={text}
-                      onChange={(event) => onChange(event.target.value)}
-                      className="tabular-nums"
+          {!habit?.isReading && (
+            <>
+              <div className="grid gap-2">
+                <fieldset className="grid grid-cols-2 gap-1">
+                  <legend className="mb-1 text-sm text-muted-foreground">하루 목표</legend>
+                  {[
+                    { value: false, label: '한 번 체크' },
+                    { value: true, label: '양 채우기' },
+                  ].map(({ value, label }) => (
+                    <label key={label} className={OPTION_CLASS}>
+                      <input
+                        type="radio"
+                        name="habit-amount"
+                        className="sr-only"
+                        checked={hasAmount === value}
+                        onChange={() => setHasAmount(value)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+                {hasAmount && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: '채울 양', text: amountText, placeholder: '8', onChange: setAmountText },
+                      { label: '단위', text: unit, placeholder: '잔', onChange: setUnit },
+                      { label: '누를 때마다', text: stepText, placeholder: '1', onChange: setStepText },
+                    ].map(({ label, text, placeholder, onChange }) => (
+                      <label key={label} className="grid gap-1">
+                        <span className="text-sm text-muted-foreground">{label}</span>
+                        <Input
+                          placeholder={placeholder}
+                          inputMode={label === '단위' ? 'text' : 'decimal'}
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          maxLength={10}
+                          value={text}
+                          onChange={(event) => onChange(event.target.value)}
+                          className="tabular-nums"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {hasAmount ? '다 채운 날만 한 날로 세고, 덜 채운 양도 기록에 남아요.' : '오늘 화면에서 한 번 누르면 끝나요.'}
+                </p>
+              </div>
+              <div className="grid gap-2">
+                <div className="flex flex-wrap gap-x-2 gap-y-4">
+                  <div className="grid content-start gap-1">
+                    <p className="text-sm text-muted-foreground">시작일</p>
+                    <DatePicker
+                      name="시작일"
+                      date={startOn}
+                      text={startOn}
+                      shortcuts={[
+                        { label: '오늘', value: today },
+                        { label: '내일', value: processAddDays(today, 1) },
+                      ]}
+                      onChange={(date) => date && setStartOn(date)}
+                      onTyping={setIsTypingStart}
                     />
-                  </label>
-                ))}
+                  </div>
+                  <div className="grid content-start gap-1">
+                    <p className="text-sm text-muted-foreground">목표 일수</p>
+                    <DurationPicker
+                      text={durationText}
+                      isCustom={isCustomDuration}
+                      onChange={(text, isCustom) => {
+                        setDurationText(text);
+                        setIsCustomDuration(isCustom);
+                      }}
+                    />
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {isForever && '끝나는 날 없이 계속해요.'}
+                  {endOn && `쉬는 날도 넣어 세요. ${processLongDate(endOn)}까지예요.`}
+                </p>
               </div>
-            )}
-            <p className="text-sm text-muted-foreground">
-              {hasAmount
-                ? '다 채운 날만 한 날로 세고, 덜 채운 양도 기록에 남아요.'
-                : '오늘 화면에서 한 번 누르면 끝나요.'}
-            </p>
-          </div>
-          <div className="grid gap-2">
-            <div className="flex flex-wrap gap-x-2 gap-y-4">
-              <div className="grid content-start gap-1">
-                <p className="text-sm text-muted-foreground">시작일</p>
-                <DatePicker
-                  name="시작일"
-                  date={startOn}
-                  text={startOn}
-                  shortcuts={[
-                    { label: '오늘', value: today },
-                    { label: '내일', value: processAddDays(today, 1) },
-                  ]}
-                  onChange={(date) => date && setStartOn(date)}
-                  onTyping={setIsTypingStart}
-                />
-              </div>
-              <div className="grid content-start gap-1">
-                <p className="text-sm text-muted-foreground">목표 일수</p>
-                <DurationPicker
-                  text={durationText}
-                  isCustom={isCustomDuration}
-                  onChange={(text, isCustom) => {
-                    setDurationText(text);
-                    setIsCustomDuration(isCustom);
-                  }}
-                />
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {isForever && '끝나는 날 없이 계속해요.'}
-              {endOn && `쉬는 날도 넣어 세요. ${processLongDate(endOn)}까지예요.`}
-            </p>
-          </div>
+            </>
+          )}
           <div className="grid justify-items-start gap-1">
             <p className="text-sm text-muted-foreground">이 습관이 돕는 프로젝트(선택)</p>
             <GoalPicker goal={goal} onChange={(picked) => setGoal(picked)} />
           </div>
-          {habit && <p className="text-sm text-muted-foreground">바꾼 빈도와 하루 목표는 이번 주부터 적용돼요.</p>}
+          {habit && (
+            <p className="text-sm text-muted-foreground">바꾼 빈도{!habit.isReading && '와 하루 목표'}는 이번 주부터 적용돼요.</p>
+          )}
           <p role="alert" className="text-destructive empty:hidden">
             {processMessage()}
           </p>

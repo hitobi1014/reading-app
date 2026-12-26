@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
@@ -26,6 +26,7 @@ import { StartSheet } from './StartSheet';
 export const BookPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [book, setBook] = useState<BookDetail | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
@@ -47,7 +48,11 @@ export const BookPage = () => {
     void processLoad();
   }, [id]);
 
-  const back = `/library${book && book.status !== 'READING' ? `?status=${book.status === 'PAUSED' ? 'DROPPED' : book.status}` : ''}`;
+  const tab = book?.status === 'PAUSED' ? 'DROPPED' : book?.status;
+  const back: { to: string; label: string } = location.state?.back ?? {
+    to: `/library${tab && tab !== 'READING' ? `?status=${tab}` : ''}`,
+    label: '서재',
+  };
 
   const handleChanged = (content: NoticeContent) => {
     setNotice(content);
@@ -74,21 +79,21 @@ export const BookPage = () => {
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-5 py-6">
       <div className="flex items-center justify-between gap-3">
-        <Link to={back} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+        <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
-          서재
+          {back.label}
         </Link>
         {shownBook && (
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
               수정
             </Button>
-            <BookDeleteButton book={shownBook} onDeleted={() => navigate(back, { replace: true })} />
+            <BookDeleteButton book={shownBook} onDeleted={() => navigate(back.to, { replace: true })} />
           </div>
         )}
       </div>
       {isMissing ? (
-        <p>삭제했거나 없는 책이에요. 서재로 돌아가 다른 책을 골라 주세요.</p>
+        <p>삭제했거나 없는 책이에요. 돌아가 다른 책을 골라 주세요.</p>
       ) : (
         <LoadState name="책을" isLoaded={!!book} isFailed={isFailed} onRetry={processLoad} />
       )}
