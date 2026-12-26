@@ -684,3 +684,17 @@ test('올해의 책은 그해에 완독한 내 책 한 권만 고르고, 완독�
   assert.equal(await processPick('2024', null), 204);
   assert.deepEqual(await processBest(), []);
 });
+
+test('장르를 고르고, 비우고, 다시 읽을 때 이어 쓴다', async () => {
+  const { cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, status: 'FINISHED', genre: 'SCIENCE' });
+  const processGenre = async (bookId = id) => ((await processBook(cookie, bookId)) as unknown as { genre: string | null }).genre;
+  const processPatch = async (genre: unknown) => (await processRequest(cookie, 'PATCH', `/books/${id}`, { genre })).status;
+
+  assert.equal(await processGenre(await processId(cookie, `/books/${id}/reread`, {})), 'SCIENCE');
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { title: '새 제목' });
+  assert.equal(await processGenre(), 'SCIENCE');
+  assert.equal(await processPatch('요리'), 400);
+  assert.equal(await processPatch(null), 204);
+  assert.equal(await processGenre(), null);
+});

@@ -6,6 +6,8 @@ export type Book = {
   isbn13: string | null;
   coverUrl: string | null;
   sourceUrl: string | null;
+  /** 기타이거나 고르지 않았으면 null */
+  genre: (typeof BOOK_GENRES)[number]['value'] | null;
   format: 'PAPER' | 'EBOOK' | 'AUDIOBOOK' | 'WEB_NOVEL';
   progressUnit: 'PAGE' | 'PERCENT' | 'MINUTE' | 'EPISODE';
   /** 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차 */
@@ -75,6 +77,19 @@ export const BOOK_FORMATS = [
   { value: 'EBOOK', label: '전자책', unit: 'PERCENT' },
   { value: 'AUDIOBOOK', label: '오디오북', unit: 'MINUTE' },
   { value: 'WEB_NOVEL', label: '웹소설', unit: 'EPISODE' },
+] as const;
+
+export const BOOK_GENRES = [
+  { value: 'LITERATURE', label: '시, 소설, 에세이' },
+  { value: 'HUMANITIES', label: '인문' },
+  { value: 'HISTORY', label: '역사' },
+  { value: 'SOCIETY', label: '사회, 정치' },
+  { value: 'ECONOMY', label: '경제, 경영' },
+  { value: 'SCIENCE', label: '과학' },
+  { value: 'IT', label: 'IT, 컴퓨터' },
+  { value: 'ART', label: '예술' },
+  { value: 'SELF_HELP', label: '자기계발' },
+  { value: 'COMIC', label: '만화' },
 ] as const;
 
 export const NOTE_TYPES = [

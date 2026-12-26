@@ -10,6 +10,7 @@ import {
   type Book,
   type BookDetail,
   BOOK_FORMATS,
+  BOOK_GENRES,
   BOOK_STATUSES,
   processBookRequest,
   processNowTime,
@@ -47,6 +48,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [startedOn, setStartedOn] = useState(book?.startedOn ?? null);
   const [startedTime, setStartedTime] = useState(book?.startedTime ?? null);
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
+  const [genre, setGenre] = useState(book?.genre ?? null);
   const [goal, setGoal] = useState(book?.goal ?? null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingFinish, setIsTypingFinish] = useState(false);
@@ -92,6 +94,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
       title,
       author,
       publisher,
+      genre,
       format,
       progressUnit: unit,
       total,
@@ -201,6 +204,21 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               ))}
             </fieldset>
           )}
+          <label className="grid gap-1">
+            <span className="text-sm text-muted-foreground">장르 (선택)</span>
+            <select
+              value={genre ?? ''}
+              onChange={(event) => setGenre(BOOK_GENRES.find(({ value }) => value === event.target.value)?.value ?? null)}
+              className="h-12 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
+            >
+              <option value="">기타</option>
+              {BOOK_GENRES.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="grid gap-1">
             <span className="text-sm text-muted-foreground">전체 분량 (선택)</span>
             <span className="flex items-center gap-2">

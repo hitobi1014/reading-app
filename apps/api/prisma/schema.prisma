@@ -365,6 +365,30 @@ enum BookStatus {
   DROPPED
 }
 
+/// 장르별 배지를 세는 묶음. 여기에 맞지 않으면 비워 둔다
+enum BookGenre {
+  /// 시, 소설, 에세이
+  LITERATURE
+  /// 인문
+  HUMANITIES
+  /// 역사
+  HISTORY
+  /// 사회, 정치
+  SOCIETY
+  /// 경제, 경영
+  ECONOMY
+  /// 과학
+  SCIENCE
+  /// IT, 컴퓨터
+  IT
+  /// 예술
+  ART
+  /// 자기계발
+  SELF_HELP
+  /// 만화
+  COMIC
+}
+
 model Book {
   id           String       @id @default(uuid()) @db.Uuid
   userId       String       @db.Uuid
@@ -376,6 +400,7 @@ model Book {
   /// YES24의 표지와 상품 페이지 주소. 직접 입력한 책은 비어 있다
   coverUrl     String?
   sourceUrl    String?
+  genre        BookGenre?
   format       BookFormat
   progressUnit ProgressUnit
   /// 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차. 모르면 비어 있다

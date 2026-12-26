@@ -8,6 +8,7 @@ import { Notice, type NoticeContent } from '@/tasks/Notice';
 import {
   type BookDetail,
   BOOK_FORMATS,
+  BOOK_GENRES,
   BOOK_STATUSES,
   processBookRequest,
   processLimit,
@@ -135,6 +136,9 @@ export const BookPage = () => {
               <h1 className="text-2xl leading-snug wrap-anywhere">{shownBook.title}</h1>
               {shownBook.author && <p className="wrap-anywhere">{shownBook.author}</p>}
               {shownBook.publisher && <p className="wrap-anywhere text-muted-foreground">{shownBook.publisher}</p>}
+              {shownBook.genre && (
+                <p className="text-muted-foreground">{BOOK_GENRES.find(({ value }) => value === shownBook.genre)!.label}</p>
+              )}
               <p className="text-muted-foreground">
                 {BOOK_FORMATS.find(({ value }) => value === shownBook.format)!.label}
                 {shownBook.total && `, 전체 ${shownBook.total.toLocaleString('ko-KR')}${TOTAL_UNITS[shownBook.progressUnit]}`}
