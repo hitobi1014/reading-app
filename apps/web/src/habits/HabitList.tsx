@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, ChevronRight, Plus } from 'lucide-react';
+import { Link } from 'react-router';
 import { processLongDate, processValueText } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
 import { AmountDialog } from './AmountDialog';
@@ -8,24 +9,20 @@ import {
   processAmountText,
   processDayCount,
   processFrequencyText,
-  processIsDone,
   processIsEnded,
   processLog,
   processWeekCount,
   processWeekTarget,
 } from './habit';
-import { HabitDialog } from './HabitDialog';
 
 type Props = {
   habits: Habit[];
   /** 기록할 날. 없으면 체크 칸을 보이지 않는다 */
   date?: string;
   onLog?: (habit: Habit, date: string, log?: { amount: number | null }) => void;
-  onSaved: (text: string) => void;
 };
 
-export const HabitList = ({ habits, date, onLog, onSaved }: Props) => {
-  const [editing, setEditing] = useState<Habit | null>(null);
+export const HabitList = ({ habits, date, onLog }: Props) => {
   const [counting, setCounting] = useState<Habit | null>(null);
   const today = processToday();
 
@@ -46,7 +43,7 @@ export const HabitList = ({ habits, date, onLog, onSaved }: Props) => {
           const count = processWeekCount(habit);
           const target = processWeekTarget(habit);
           const log = date ? processLog(habit, date) : undefined;
-          const isDone = processIsDone(habit, log);
+          const isDone = !!log?.isDone;
           return (
             <li key={id} className="flex">
               {date && dailyAmount === null && (
@@ -79,14 +76,14 @@ export const HabitList = ({ habits, date, onLog, onSaved }: Props) => {
                   </span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setEditing(habit)}
+              <Link
+                to={`/habits/${id}`}
+                state={{ isFromToday: !!date }}
+                onClick={() => scrollTo(0, 0)}
                 className={`grid min-h-14 min-w-0 flex-1 content-center gap-1 py-3 pr-4 text-left outline-ring focus-visible:outline-3 ${date ? '' : 'pl-4'}`}
               >
                 <span className="wrap-anywhere">{title}</span>
                 <span className="text-sm text-muted-foreground">{processSubText(habit, count, target)}</span>
-                <span className="sr-only">수정</span>
                 {target > 0 && !processIsEnded(habit) && habit.startOn <= today && (
                   <span aria-hidden="true" className="mt-1 flex gap-1">
                     {Array.from({ length: target }, (_, index) => (
@@ -97,7 +94,8 @@ export const HabitList = ({ habits, date, onLog, onSaved }: Props) => {
                     ))}
                   </span>
                 )}
-              </button>
+              </Link>
+              {!date && <ChevronRight aria-hidden="true" className="mr-3 shrink-0 self-center text-muted-foreground" />}
               {date && dailyAmount !== null && (
                 <button
                   type="button"
@@ -112,16 +110,6 @@ export const HabitList = ({ habits, date, onLog, onSaved }: Props) => {
           );
         })}
       </ul>
-      {editing && (
-        <HabitDialog
-          habit={editing}
-          onClose={() => setEditing(null)}
-          onSaved={(text) => {
-            setEditing(null);
-            onSaved(text);
-          }}
-        />
-      )}
       {counting && date && (
         <AmountDialog
           habit={counting}

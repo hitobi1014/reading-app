@@ -23,7 +23,7 @@ type Habit = {
   unit: string | null;
   step: number;
   doneCount: number;
-  logs: { date: string; amount: number | null }[];
+  logs: { date: string; amount: number | null; isDone: boolean }[];
 };
 
 const createdUserIds: string[] = [];
@@ -75,7 +75,7 @@ const processCreate = async (cookie: string, change: object) => {
   return ((await response.json()) as { id: string }).id;
 };
 
-test('하루에 한 번만 세고, 오늘과 어제만 기록하며, 취소하면 활동 기록도 지운다', async () => {
+test('하루에 한 번만 세고, 오지 않은 날은 막으며, 취소하면 활동 기록도 지운다', async () => {
   const { id: userId, cookie } = await processUser();
   const id = await processCreate(cookie, { title: ' 기타 연습 ', startOn: processDays(-9) });
   const processCheck = (method: string, days: number) => processRequest(cookie, method, `/habits/${id}/logs/${processDays(days)}`);
@@ -84,11 +84,11 @@ test('하루에 한 번만 세고, 오늘과 어제만 기록하며, 취소하�
   const [habit] = await processHabits(cookie);
   assert.deepEqual([habit.title, habit.weeklyCount, habit.doneCount], ['기타 연습', 3, 2]);
   assert.deepEqual(habit.logs, [
-    { date: processDays(-1), amount: null },
-    { date: processDays(0), amount: null },
+    { date: processDays(-1), amount: null, isDone: true },
+    { date: processDays(0), amount: null, isDone: true },
   ]);
   assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'HABIT_LOG' } }), 2);
-  for (const days of [1, -2]) assert.equal((await processCheck('PUT', days)).status, 400);
+  assert.equal((await processCheck('PUT', 1)).status, 400);
 
   assert.equal((await processCheck('DELETE', 0)).status, 204);
   assert.equal((await processCheck('DELETE', 0)).status, 404);
@@ -99,6 +99,26 @@ test('하루에 한 번만 세고, 오늘과 어제만 기록하며, 취소하�
   assert.equal((await processRequest(cookie, 'DELETE', `/habits/${id}`)).status, 204);
   assert.deepEqual(await processHabits(cookie), []);
   assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
+});
+
+test('시작일부터 지난 날도 기록하고, 습관 하나를 열면 모든 기록을 본다', async () => {
+  const { cookie } = await processUser();
+  const id = await processCreate(cookie, { startOn: processDays(-20), dailyAmount: 8 });
+  const processSave = (days: number, amount: number) =>
+    processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(days)}`, { amount });
+  assert.equal((await processSave(-21, 8)).status, 400);
+  assert.equal((await processSave(-20, 8)).status, 204);
+  assert.equal((await processSave(-15, 3)).status, 204);
+
+  const habit = (await (await processRequest(cookie, 'GET', `/habits/${id}`)).json()) as Habit;
+  assert.equal(habit.doneCount, 1);
+  assert.deepEqual(habit.logs, [
+    { date: processDays(-20), amount: 8, isDone: true },
+    { date: processDays(-15), amount: 3, isDone: false },
+  ]);
+  // 목록에는 이번 주와 어제의 기록만 보내지만 한 날은 모두 센다
+  const [listed] = await processHabits(cookie);
+  assert.deepEqual([listed.logs, listed.doneCount], [[], 1]);
 });
 
 test('빈도마다 필요한 값만 저장하고, 잘못된 값은 거절한다', async () => {
@@ -193,6 +213,7 @@ test('다른 사람의 습관은 보거나 바꿀 수 없다', async () => {
   const id = await processCreate(cookie, {});
   const other = await processUser();
   assert.deepEqual(await processHabits(other.cookie), []);
+  assert.equal((await processRequest(other.cookie, 'GET', `/habits/${id}`)).status, 404);
   assert.equal((await processRequest(other.cookie, 'PUT', `/habits/${id}`, processInput({ title: '바꾸기' }))).status, 404);
   assert.equal((await processRequest(other.cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 404);
   assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 204);

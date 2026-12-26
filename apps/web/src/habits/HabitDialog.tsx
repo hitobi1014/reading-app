@@ -16,6 +16,7 @@ type Props = {
   habit?: Habit;
   onClose: () => void;
   onSaved: (text: string) => void;
+  onDeleted?: () => void;
 };
 
 const FREQUENCIES = [
@@ -26,7 +27,7 @@ const FREQUENCIES = [
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
-export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
+export const HabitDialog = ({ habit, onClose, onSaved, onDeleted }: Props) => {
   const today = processToday();
   const [title, setTitle] = useState(habit?.title ?? '');
   const [frequency, setFrequency] = useState<Habit['frequency']>(habit?.frequency ?? 'DAYS');
@@ -78,7 +79,10 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
       durationDays: isForever ? null : durationDays,
       ...(hasAmount && { dailyAmount, unit, step }),
     });
-    if (response?.ok) return onSaved(habit ? '바꾼 내용을 저장했어요.' : '습관을 추가했어요.');
+    if (response?.ok) {
+      const added = startOn < today ? '습관을 추가했어요. 누르면 지난 날도 체크할 수 있어요.' : '습관을 추가했어요.';
+      return onSaved(habit ? '바꾼 내용을 저장했어요.' : added);
+    }
     setMessage(
       response?.status === 404
         ? '이미 삭제한 습관이에요. 창을 닫고 새로고침해 주세요.'
@@ -103,7 +107,7 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
     setIsSending(true);
     const response = await processHabitRequest('DELETE', `/${habit!.id}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
-    if (response?.ok || response?.status === 404) return onSaved('습관을 삭제했어요.');
+    if (response?.ok || response?.status === 404) return onDeleted?.();
     setMessage('삭제하지 못했어요. 연결을 확인하고 다시 삭제해 주세요.');
     setIsSending(false);
   };

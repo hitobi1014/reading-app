@@ -1,7 +1,7 @@
 import { processNumber, processValueText } from '@/goals/goal';
 import { processAddDays, processToday, processWeekday, WEEKDAYS } from '@/tasks/task';
 
-export type HabitLog = { date: string; amount: number | null };
+export type HabitLog = { date: string; amount: number | null; isDone: boolean };
 
 export type Habit = {
   id: string;
@@ -22,7 +22,7 @@ export type Habit = {
   step: number;
   /** 시작한 뒤로 한 날의 수 */
   doneCount: number;
-  /** 이번 주와 어제의 기록 */
+  /** 목록에서는 이번 주와 어제의 기록만, 습관 하나를 열면 모두 */
   logs: HabitLog[];
 };
 
@@ -52,9 +52,6 @@ export const processIsDue = (habit: Habit, date: string) => {
 
 export const processLog = ({ logs }: Habit, date: string) => logs.find((log) => log.date === date);
 
-export const processIsDone = ({ dailyAmount }: Habit, log?: HabitLog) =>
-  !!log && (log.amount === null || dailyAmount === null || log.amount >= dailyAmount);
-
 const processWeek = () => {
   const today = processToday();
   const monday = processAddDays(today, 1 - processWeekday(today));
@@ -63,7 +60,7 @@ const processWeek = () => {
 
 /** 이번 주에 한 날의 수 */
 export const processWeekCount = (habit: Habit) =>
-  processWeek().filter((date) => processIsDone(habit, processLog(habit, date))).length;
+  processWeek().filter((date) => processLog(habit, date)?.isDone).length;
 
 /** 이번 주에 해야 하는 날의 수. 며칠마다 할 때는 주마다 다르다 */
 export const processWeekTarget = (habit: Habit) => {

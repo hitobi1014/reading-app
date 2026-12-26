@@ -4,7 +4,16 @@ import { ko } from 'react-day-picker/locale/ko';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { processAddDays, processDateText, processToday, processTypedDate, processWeekday, WEEKDAYS } from './task';
+import {
+  processAddDays,
+  processCalendarDate,
+  processDateText,
+  processDateValue,
+  processToday,
+  processTypedDate,
+  processWeekday,
+  WEEKDAYS,
+} from './task';
 
 type Props = {
   name?: string;
@@ -18,15 +27,6 @@ type Props = {
   /** 쓰다 만 날짜가 있으면 true. 저장하면 전에 고른 날짜가 들어가므로 저장을 막아야 한다 */
   onTyping: (isTyping: boolean) => void;
 };
-
-// 달력은 기기 시간대의 Date를 쓴다. 날짜가 하루 밀리지 않게 연, 월, 일로 바꿔 주고받는다
-const processCalendarDate = (date: string) => {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
-
-const processDateValue = (date: Date) =>
-  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 
 export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, onChange, onTyping }: Props) => {
   const errorId = useId();

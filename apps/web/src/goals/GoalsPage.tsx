@@ -120,7 +120,7 @@ export const GoalsPage = () => {
           {habits && <AddHabitButton onSaved={handleHabitSaved} />}
         </div>
         <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-        {openHabits.length > 0 && <HabitList habits={openHabits} onSaved={handleHabitSaved} />}
+        {openHabits.length > 0 && <HabitList habits={openHabits} />}
         {habits?.length === 0 && (
           <p className="text-muted-foreground">
             운동이나 악기 연습처럼 꾸준히 이어 가는 습관과 취미를 추가해 보세요. 오늘 화면에서 한 번 눌러 체크해요.
@@ -130,7 +130,7 @@ export const GoalsPage = () => {
       {endedHabits.length > 0 && (
         <section className="grid gap-3">
           <h2 className="text-xl">끝난 습관</h2>
-          <HabitList habits={endedHabits} onSaved={handleHabitSaved} />
+          <HabitList habits={endedHabits} />
         </section>
       )}
       {goals && (

@@ -14,7 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { HabitLog, HabitTarget } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { processTitle, processValue } from '../goals/goals.controller.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
@@ -73,10 +73,35 @@ const processHabitInput = (body: unknown) => {
   };
 };
 
-// 그 주에 쓰던 하루 목표로 판단한다. targets는 최근 주부터 늘어놓은 것이다
-const processIsDone = ({ date, amount }: HabitLog, targets: HabitTarget[]) => {
-  const { dailyAmount } = targets.find(({ weekStartOn }) => weekStartOn <= date) ?? targets.at(-1)!;
-  return amount === null || dailyAmount === null || amount >= dailyAmount;
+const HABIT_INCLUDE = {
+  targets: { orderBy: { weekStartOn: 'desc' } },
+  logs: { orderBy: { date: 'asc' } },
+} satisfies Prisma.HabitInclude;
+
+const processHabit = (habit: Prisma.HabitGetPayload<{ include: typeof HABIT_INCLUDE }>) => {
+  const { id, title, startOn, durationDays, unit, step, targets } = habit;
+  const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount } = targets[0];
+  const logs = habit.logs.map(({ date, amount }) => {
+    // 그 주에 쓰던 하루 목표로 판단한다. 습관을 만들기 전의 주에는 처음 목표를 쓴다
+    const target = targets.find(({ weekStartOn }) => weekStartOn <= date) ?? targets.at(-1)!;
+    const isDone = amount === null || target.dailyAmount === null || amount >= target.dailyAmount;
+    return { date: date.toISOString().slice(0, 10), amount, isDone };
+  });
+  return {
+    id,
+    title,
+    startOn: startOn.toISOString().slice(0, 10),
+    durationDays,
+    frequency,
+    weekdays,
+    weeklyCount,
+    intervalDays,
+    dailyAmount,
+    unit,
+    step,
+    doneCount: logs.filter(({ isDone }) => isDone).length,
+    logs,
+  };
 };
 
 @Controller('habits')
@@ -88,32 +113,21 @@ export class HabitsController {
   async getHabits(@Req() req: LoginRequest) {
     const today = processToday();
     // 월요일에는 어제가 지난주라서 하루 더 앞에서부터 보낸다
-    const from = new Date(Math.min(processWeekStart(today).getTime(), today.getTime() - DAY));
+    const from = new Date(Math.min(processWeekStart(today).getTime(), today.getTime() - DAY)).toISOString().slice(0, 10);
     const habits = await this.prisma.habit.findMany({
       where: { userId: req.user.id },
-      include: { targets: { orderBy: { weekStartOn: 'desc' } }, logs: { orderBy: { date: 'asc' } } },
+      include: HABIT_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
-    return habits.map(({ id, title, startOn, durationDays, unit, step, targets, logs }) => {
-      const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount } = targets[0];
-      return {
-        id,
-        title,
-        startOn: startOn.toISOString().slice(0, 10),
-        durationDays,
-        frequency,
-        weekdays,
-        weeklyCount,
-        intervalDays,
-        dailyAmount,
-        unit,
-        step,
-        doneCount: logs.filter((log) => processIsDone(log, targets)).length,
-        logs: logs
-          .filter(({ date }) => date >= from)
-          .map(({ date, amount }) => ({ date: date.toISOString().slice(0, 10), amount })),
-      };
-    });
+    return habits.map(processHabit).map((habit) => ({ ...habit, logs: habit.logs.filter(({ date }) => date >= from) }));
+  }
+
+  // 달력에서 지난 기록을 보고 고칠 수 있게 모든 기록을 보낸다
+  @Get(':id')
+  async getHabit(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const habit = await this.prisma.habit.findUnique({ where: { id, userId: req.user.id }, include: HABIT_INCLUDE });
+    if (!habit) throw new NotFoundException('습관이 없습니다');
+    return processHabit(habit);
   }
 
   @Post()
@@ -168,10 +182,7 @@ export class HabitsController {
   ) {
     const userId = req.user.id;
     const date = processDate(dateText);
-    const today = processToday();
-    if (date > today || today.getTime() - date.getTime() > DAY) {
-      throw new BadRequestException('오늘과 어제만 기록할 수 있습니다');
-    }
+    if (date > processToday()) throw new BadRequestException('오지 않은 날은 기록할 수 없습니다');
     const habit = await this.prisma.habit.findUnique({
       where: { id, userId },
       include: { targets: { orderBy: { weekStartOn: 'desc' }, take: 1 } },

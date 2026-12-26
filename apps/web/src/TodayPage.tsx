@@ -6,7 +6,7 @@ import { OPTION_CLASS } from '@/components/option';
 import { BookshopScene } from './BookshopScene';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
-import { processIsActive, processIsDone, processIsDue, processLog } from './habits/habit';
+import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
@@ -39,7 +39,7 @@ export const TodayPage = () => {
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter(({ date, doneAt }) => date === today || doneAt) ?? [];
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
-  const doneHabits = habits?.filter((habit) => processIsDone(habit, processLog(habit, today))) ?? [];
+  const doneHabits = habits?.filter((habit) => processLog(habit, today)?.isDone) ?? [];
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
   const activeHabits = habits?.filter((habit) => processIsActive(habit, habitDate)) ?? [];
   // 쉬는 날에 한 것도 보여 준다
@@ -123,7 +123,7 @@ export const TodayPage = () => {
           </div>
           <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
           {dueHabits.length > 0 && (
-            <HabitList habits={dueHabits} date={habitDate} onLog={handleLog} onSaved={handleHabitSaved} />
+            <HabitList habits={dueHabits} date={habitDate} onLog={handleLog} />
           )}
           {!!habits?.length && !dueHabits.length && (
             <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
@@ -141,7 +141,7 @@ export const TodayPage = () => {
                 <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
               </Button>
               {isRestShown && (
-                <HabitList habits={restHabits} date={habitDate} onLog={handleLog} onSaved={handleHabitSaved} />
+                <HabitList habits={restHabits} date={habitDate} onLog={handleLog} />
               )}
             </>
           )}
