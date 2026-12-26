@@ -24,6 +24,7 @@ import { ProgressCard } from './ProgressCard';
 import { ReadingLogs } from './ReadingLogs';
 import { ReviewCard } from './ReviewCard';
 import { ReviewSheet } from './ReviewSheet';
+import { Rounds } from './Rounds';
 import { StartSheet } from './StartSheet';
 
 export const BookPage = () => {
@@ -50,6 +51,8 @@ export const BookPage = () => {
   };
 
   useEffect(() => {
+    // 다른 회차로 옮기면 앞에 보던 회차가 남아 보이지 않게 한다
+    setBook(null);
     void processLoad();
   }, [id]);
 
@@ -85,7 +88,24 @@ export const BookPage = () => {
     });
   };
 
+  const handleReread = (newId: string) => {
+    setNotice({
+      text: '다시 읽기 시작했어요.',
+      onUndo: async () => {
+        const undone = await processBookRequest('DELETE', `/${newId}`);
+        if (!undone?.ok) return setNotice({ text: '되돌리지 못했어요. 연결을 확인해 주세요.' });
+        setNotice({ text: '다시 읽기를 취소했어요.' });
+        navigate(`/library/${id}`, { replace: true, state: location.state });
+        // 그사이 지난 회차로 돌아와 있으면 주소가 그대로라 직접 새로 불러온다
+        void processLoad();
+      },
+    });
+    scrollTo(0, 0);
+    navigate(`/library/${newId}`, { state: location.state });
+  };
+
   const shownBook = isMissing ? null : book;
+  const isLastRound = shownBook?.rounds.at(-1)?.id === shownBook?.id;
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-5 py-6">
       <div className="flex items-center justify-between gap-3">
@@ -135,7 +155,10 @@ export const BookPage = () => {
           </div>
           <div className="grid gap-3">
             <div className="grid gap-1">
-              <h2 className="text-xl">{BOOK_STATUSES.find(({ value }) => value === shownBook.status)!.label}</h2>
+              <h2 className="text-xl">
+                {(shownBook.round > 1 || shownBook.rounds.length > 1) && `${shownBook.round}회차 `}
+                {BOOK_STATUSES.find(({ value }) => value === shownBook.status)!.label}
+              </h2>
               {shownBook.startedOn && (
                 <p className="text-muted-foreground">
                   {processLongDate(shownBook.startedOn)}
@@ -169,6 +192,11 @@ export const BookPage = () => {
                 완독했어요!
               </Button>
             )}
+            {shownBook.status === 'FINISHED' && isLastRound && (
+              <Button type="button" variant="outline" onClick={() => setIsStarting(true)}>
+                다시 읽기
+              </Button>
+            )}
             {(shownBook.status === 'PAUSED' || shownBook.status === 'DROPPED') && (
               <Button type="button" onClick={() => handleStatus(shownBook, 'READING', '이어서 읽어요.')}>
                 이어 읽기
@@ -179,6 +207,7 @@ export const BookPage = () => {
             <ReviewCard book={shownBook} onEdit={() => setReviewing({})} />
           )}
           {(shownBook.status !== 'PLANNED' || shownBook.notes.length > 0) && <Notes book={shownBook} onChanged={handleChanged} />}
+          {shownBook.rounds.length > 1 && <Rounds book={shownBook} />}
           {shownBook.logs.length > 0 && (
             <ReadingLogs book={shownBook} onEdit={(log) => setLogging({ log })} onChanged={handleChanged} />
           )}
@@ -195,7 +224,14 @@ export const BookPage = () => {
           }}
         />
       )}
-      {isStarting && shownBook && <StartSheet book={shownBook} onClose={() => setIsStarting(false)} onChanged={handleChanged} />}
+      {isStarting && shownBook && (
+        <StartSheet
+          book={shownBook}
+          onClose={() => setIsStarting(false)}
+          onChanged={handleChanged}
+          onReread={shownBook.status === 'FINISHED' ? handleReread : undefined}
+        />
+      )}
       {logging && shownBook && (
         <LogSheet
           book={shownBook}

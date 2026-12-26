@@ -15,6 +15,8 @@ export type Book = {
   /** 읽기 시작한 시각. 23:54. 모르면 null */
   startedTime: string | null;
   finishedOn: string | null;
+  /** 몇 번째 읽는지 */
+  round: number;
   /** 1~5점, 0.5점 단위 */
   rating: number | null;
   shortReview: string | null;
@@ -45,7 +47,12 @@ export type Note = {
   createdAt: string;
 };
 
-export type BookDetail = Book & { logs: ReadingLog[]; notes: Note[] };
+export type BookDetail = Book & {
+  logs: ReadingLog[];
+  notes: Note[];
+  /** 이 책을 포함한 모든 회차 */
+  rounds: Pick<Book, 'id' | 'round' | 'status' | 'finishedOn' | 'rating'>[];
+};
 
 export type SearchItem = Pick<Book, 'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'total'> & {
   publishedOn: string | null;

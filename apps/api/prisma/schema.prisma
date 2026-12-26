@@ -390,6 +390,9 @@ model Book {
   /// 이 책이 돕는 프로젝트. 진행률에는 넣지 않는다
   goalId       String?      @db.Uuid
   goal         Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  /// 몇 번째 읽는지. 다시 읽으면 책을 새로 만들고, 같은 작품의 책은 workId가 같다
+  round        Int          @default(1)
+  workId       String       @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// 완독 후기. 별점은 1~5점, 0.5점 단위. 다시 읽는 중으로 되돌려도 남긴다
   rating       Float?
   shortReview  String?
@@ -398,7 +401,8 @@ model Book {
   logs         ReadingLog[]
   notes        Note[]
 
-  @@unique([userId, isbn13])
+  @@unique([userId, isbn13, round])
+  @@unique([workId, round])
 }
 
 /// 한 번 읽은 구간. 같은 책의 구간은 서로 겹치지 않는다
