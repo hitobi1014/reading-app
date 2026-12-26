@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
 import { HabitList } from '@/habits/HabitList';
@@ -13,7 +14,15 @@ import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processTaskRequest, processToday, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
-import { type GoalDetail, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
+import {
+  type GoalDetail,
+  processGoalLabel,
+  processGoalRequest,
+  processHasTarget,
+  processIsOpen,
+  processLongDate,
+  processNumberText,
+} from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDeleteButton } from './GoalDeleteButton';
 import { GoalDialog } from './GoalDialog';
@@ -89,8 +98,12 @@ export const GoalPage = () => {
   const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
 
+  // 나눈 뒤에는 중간 목표가 먼저, 나누기 전에는 바로 할 일이 보이게 한다
+  const isDivided = !!goal?.milestones.length;
+  const milestones = goal && <Milestones goal={goal} onCheck={handleCheck} onSaved={handleSaved} />;
+
   return (
-    <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
+    <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
           <Link to="/goals" className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
@@ -122,7 +135,7 @@ export const GoalPage = () => {
       )}
       {goal && !isMissing && (
         <>
-          <section aria-label="진행률" className="grid gap-4 rounded-md border bg-card p-4">
+          <Card aria-label="진행률" className="gap-4 px-4">
             <div className="flex items-baseline justify-between gap-3">
               {goal.percent === null ? (
                 <strong className="text-lg">{processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음'}</strong>
@@ -139,7 +152,9 @@ export const GoalPage = () => {
               {processHasTarget(goal) && `${processNumberText(goal)}. `}
               {goal.status === 'ACTIVE' && `기간은 ${goal.elapsedPercent}% 지났`}
               {goal.status === 'ACTIVE' && (processHasTarget(goal) || goal.percent === null ? '어요.' : '고, ')}
-              {!processHasTarget(goal) && goal.percent !== null && `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
+              {!processHasTarget(goal) &&
+                goal.percent !== null &&
+                `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
             </p>
             {isBehind && next && <p>다음으로 ‘{next.title}’부터 해 보세요.</p>}
             {goal.pace === 'OVERDUE' && (
@@ -155,75 +170,96 @@ export const GoalPage = () => {
                 </div>
               </div>
             )}
-          </section>
-          {goal.measure === 'NUMBER' && <GoalLogs goal={goal} onChanged={handleLogChanged} />}
-          {processHasTarget(goal) && goal.measure !== 'NUMBER' && (
-            <BodyLogs goal={goal} onChanged={handleLogChanged} />
-          )}
-          {goal.memo && (
-            <section className="grid gap-3">
-              <h2 className="text-xl">메모와 링크</h2>
-              {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
-              <LazyDescriptionField key={goal.memo} name="메모와 링크" description={goal.memo} />
-            </section>
-          )}
-          <section className="grid gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl">꾸준히</h2>
-              {habits && (
-                <AddHabitButton
-                  defaultGoal={goal}
-                  onSaved={(text) => {
-                    setNotice({ text });
-                    void processLoadHabits();
-                  }}
-                />
+          </Card>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="grid min-w-0 gap-4">
+              {goal.measure === 'NUMBER' && <GoalLogs goal={goal} onChanged={handleLogChanged} />}
+              {processHasTarget(goal) && goal.measure !== 'NUMBER' && (
+                <Card className="px-4">
+                  <BodyLogs goal={goal} onChanged={handleLogChanged} />
+                </Card>
+              )}
+              {isDivided && milestones}
+              <Card>
+                <CardHeader>
+                  <CardTitle>{isDivided ? '그 밖의 할 일' : '할 일'}</CardTitle>
+                  <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
+                </CardHeader>
+                <CardContent>
+                  {looseOpen.length > 0 ? (
+                    <TaskList tasks={looseOpen} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {goal.tasks.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
+                    </p>
+                  )}
+                  {!processHasTarget(goal) && open.some(({ repeatRule }) => repeatRule) && (
+                    <p className="text-sm text-muted-foreground">반복 할 일은 진행률에 넣지 않아요.</p>
+                  )}
+                </CardContent>
+              </Card>
+              {!isDivided && milestones}
+              {looseDone.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>끝낸 할 일</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <TaskList tasks={looseDone} isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+                  </CardContent>
+                </Card>
               )}
             </div>
-            <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-            {goalHabits.length > 0 && (
-              <>
-                <HabitList
-                  habits={goalHabits}
-                  back={{ to: `/goals/${id}`, label: '프로젝트' }}
-                  date={processToday()}
-                  onLog={async (...log) => {
-                    await handleLog(...log);
-                    await processLoad();
-                  }}
-                />
-                <p className="text-sm text-muted-foreground">습관은 진행률에 넣지 않아요.</p>
-              </>
-            )}
-            {habits && !goalHabits.length && (
-              <p className="text-muted-foreground">
-                이 프로젝트를 돕는 습관을 추가해 보세요. 이미 있는 습관은 습관 화면의 ‘수정’에서 연결할 수 있어요.
-              </p>
-            )}
-          </section>
-          <Milestones goal={goal} onCheck={handleCheck} onSaved={handleSaved} />
-          <section className="grid gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl">{goal.milestones.length ? '그 밖의 할 일' : '할 일'}</h2>
-              <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
+            <div className="grid min-w-0 gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>꾸준히</CardTitle>
+                  {habits && (
+                    <AddHabitButton
+                      defaultGoal={goal}
+                      onSaved={(text) => {
+                        setNotice({ text });
+                        void processLoadHabits();
+                      }}
+                    />
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
+                  {goalHabits.length > 0 && (
+                    <>
+                      <HabitList
+                        habits={goalHabits}
+                        back={{ to: `/goals/${id}`, label: '프로젝트' }}
+                        date={processToday()}
+                        onLog={async (...log) => {
+                          await handleLog(...log);
+                          await processLoad();
+                        }}
+                      />
+                      <p className="text-sm text-muted-foreground">습관은 진행률에 넣지 않아요.</p>
+                    </>
+                  )}
+                  {habits && !goalHabits.length && (
+                    <p className="text-muted-foreground">
+                      이 프로젝트를 돕는 습관을 추가해 보세요. 이미 있는 습관은 습관 화면의 ‘수정’에서 연결할 수 있어요.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+              {goal.memo && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>메모와 링크</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
+                    <LazyDescriptionField key={goal.memo} name="메모와 링크" description={goal.memo} />
+                  </CardContent>
+                </Card>
+              )}
             </div>
-            {looseOpen.length > 0 ? (
-              <TaskList tasks={looseOpen} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
-            ) : (
-              <p className="text-muted-foreground">
-                {goal.tasks.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
-              </p>
-            )}
-            {!processHasTarget(goal) && open.some(({ repeatRule }) => repeatRule) && (
-              <p className="text-sm text-muted-foreground">반복 할 일은 진행률에 넣지 않아요.</p>
-            )}
-          </section>
-          {looseDone.length > 0 && (
-            <section className="grid gap-3">
-              <h2 className="text-xl">끝낸 할 일</h2>
-              <TaskList tasks={looseDone} isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
-            </section>
-          )}
+          </div>
         </>
       )}
       {isEditing && goal && (
