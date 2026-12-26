@@ -7,6 +7,9 @@ const seoulFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 // DB의 날짜 열은 UTC 0시인 Date로 오간다. 서울의 오늘도 같은 모양으로 만든다
 export const processToday = (now = new Date()) => new Date(seoulFormat.format(now));
 
+/** 그 날이 든 주의 월요일 */
+export const processWeekStart = (date: Date) => new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * DAY);
+
 /** 요청으로 받은 YYYY-MM-DD */
 export const processDate = (value: unknown) => {
   const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value) : null;

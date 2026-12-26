@@ -29,14 +29,14 @@ const MAX_VALUE = 1_000_000_000;
 
 const processIsStatus = (value: unknown): value is GoalStatus => Object.values(GoalStatus).some((status) => status === value);
 
-const processValue = (value: unknown) => {
+export const processValue = (value: unknown) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_VALUE) {
     throw new BadRequestException('숫자가 올바르지 않습니다');
   }
   return Math.round(value * 100) / 100;
 };
 
-const processTitle = (value: unknown) => {
+export const processTitle = (value: unknown) => {
   if (typeof value !== 'string' || !value.trim() || value.length > MAX_TITLE_LENGTH) {
     throw new BadRequestException(`이름은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
   }

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { BodyPage } from './body/BodyPage';
 import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
+import { HabitPage } from './habits/HabitPage';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
 import { Shell } from './Shell';
@@ -129,6 +130,7 @@ export const App = () => {
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
+          <Route path="/habits/:id" element={<HabitPage />} />
           <Route
             path="/library"
             element={<UpcomingPage title="서재" text="책을 찾아 담고 읽은 쪽을 남길 수 있게 준비하고 있어요." />}

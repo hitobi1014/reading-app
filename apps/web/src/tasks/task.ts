@@ -34,6 +34,15 @@ export const processAddDays = (date: string, days: number) => {
   return next.toISOString().slice(0, 10);
 };
 
+// 달력은 기기 시간대의 Date를 쓴다. 날짜가 하루 밀리지 않게 연, 월, 일로 바꿔 주고받는다
+export const processCalendarDate = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day);
+};
+
+export const processDateValue = (date: Date) =>
+  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+
 /** 직접 쓴 날짜를 읽는다. 20261231, 261231, 2026-12-31, 27.1.9를 알아듣고, 없는 날짜면 null */
 export const processTypedDate = (text: string) => {
   const parts =
