@@ -22,6 +22,7 @@ type Habit = {
   dailyAmount: number | null;
   unit: string | null;
   step: number;
+  goal: { id: string; title: string } | null;
   isPaused: boolean;
   weekTarget: number;
   streakWeeks: number;
@@ -297,6 +298,47 @@ test('이번 주부터 쉬고, 고쳐도 쉬는 중이며, 다시 시작할 수 
   assert.deepEqual(await processState(), [false, 3, 1]);
   assert.equal((await processPause('yes')).status, 400);
   assert.equal((await processRequest((await processUser()).cookie, 'PUT', `/habits/${id}/paused`, { isPaused: true })).status, 404);
+});
+
+test('프로젝트에 연결하면 한 번 체크한 것이 그 프로젝트의 활동도 되고, 전체에는 한 번만 센다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const processGoal = async (owner: string, title: string) => {
+    const goal = { title, startOn: processDays(-30), dueOn: processDays(30) };
+    return ((await (await processRequest(owner, 'POST', '/goals', goal)).json()) as { id: string }).id;
+  };
+  const processPace = async (goalId: string) =>
+    ((await (await processRequest(cookie, 'GET', `/goals/${goalId}`)).json()) as { pace: string }).pace;
+  const processEvents = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId } })).map(({ goalId }) => goalId);
+  const processUpdate = (change: object) => processRequest(cookie, 'PUT', `/habits/${id}`, processInput(change));
+
+  const bulk = await processGoal(cookie, '벌크업');
+  const diet = await processGoal(cookie, '다이어트');
+  // 진행률은 할 일이 있어야 나온다
+  for (const goalId of [bulk, diet]) await processRequest(cookie, 'POST', '/tasks', { title: '식단 짜기', goalId });
+  const id = await processCreate(cookie, { goalId: bulk });
+  assert.equal(await processPace(bulk), 'STOPPED');
+  assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 204);
+  assert.deepEqual((await processHabits(cookie))[0].goal, { id: bulk, title: '벌크업' });
+  assert.deepEqual(await processEvents(), [bulk]);
+  assert.notEqual(await processPace(bulk), 'STOPPED');
+
+  // 프로젝트를 보내지 않으면 그대로 두고, 바꾸면 지금까지 한 것도 옮긴다
+  assert.equal((await processUpdate({})).status, 204);
+  assert.equal((await processHabits(cookie))[0].goal?.id, bulk);
+  assert.deepEqual(await processEvents(), [bulk]);
+  assert.equal((await processUpdate({ goalId: diet })).status, 204);
+  assert.deepEqual(await processEvents(), [diet]);
+
+  const others = await processGoal((await processUser()).cookie, '남의 프로젝트');
+  for (const goalId of [others, 'x', 1]) assert.equal((await processUpdate({ goalId })).status, 400);
+
+  // 프로젝트를 삭제해도 습관은 남는다
+  assert.equal((await processRequest(cookie, 'DELETE', `/goals/${diet}`)).status, 204);
+  assert.equal((await processHabits(cookie))[0].goal, null);
+  assert.equal((await processUpdate({ goalId: bulk })).status, 204);
+  assert.equal((await processUpdate({ goalId: null })).status, 204);
+  assert.deepEqual(await processEvents(), [null]);
 });
 
 test('다른 사람의 습관은 보거나 바꿀 수 없다', async () => {

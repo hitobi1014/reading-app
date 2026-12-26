@@ -20,6 +20,8 @@ export type Habit = {
   unit: string | null;
   /** 한 번 누를 때 더할 양 */
   step: number;
+  /** 이 습관이 돕는 프로젝트 */
+  goal: { id: string; title: string } | null;
   isPaused: boolean;
   /** 이번 주에 해야 하는 날의 수 */
   weekTarget: number;

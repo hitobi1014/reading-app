@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Target } from 'lucide-react';
 import { ko } from 'react-day-picker/locale/ko';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ const RECENT_COUNT = 5;
 export const HabitPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const isFromToday = !!useLocation().state?.isFromToday;
+  const back: { to: string; label: string } = useLocation().state?.back ?? { to: '/goals', label: '목표' };
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed, isMissing, processLoad, handleLog } = useHabits(setNotice, id);
   const [isAllShown, setIsAllShown] = useState(false);
@@ -38,7 +38,6 @@ export const HabitPage = () => {
   const today = processToday();
   const habit = isMissing ? undefined : habits?.[0];
   const endOn = habit && processEndOn(habit);
-  const backTo = isFromToday ? '/' : '/goals';
 
   const handleDay = (date: string) => {
     if (!habit) return;
@@ -63,16 +62,16 @@ export const HabitPage = () => {
     <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Link to={backTo} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+          <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
             <ChevronLeft aria-hidden="true" />
-            {isFromToday ? '오늘' : '목표'}
+            {back.label}
           </Link>
           {habit && (
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
                 수정
               </Button>
-              <HabitDeleteButton habit={habit} onDeleted={() => navigate(backTo, { replace: true })} />
+              <HabitDeleteButton habit={habit} onDeleted={() => navigate(back.to, { replace: true })} />
             </div>
           )}
         </div>
@@ -86,11 +85,21 @@ export const HabitPage = () => {
             <p className="text-muted-foreground">
               {processLongDate(habit.startOn)}부터 {endOn ? `${processLongDate(endOn)}까지` : '계속'}
             </p>
+            {habit.goal && (
+              <Link
+                to={`/goals/${habit.goal.id}`}
+                onClick={() => scrollTo(0, 0)}
+                className="flex min-h-12 items-center gap-2 justify-self-start"
+              >
+                <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                <span className="wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4">{habit.goal.title}</span>
+              </Link>
+            )}
           </div>
         )}
       </div>
       {isMissing ? (
-        <p>삭제했거나 없는 습관이에요. {isFromToday ? '오늘' : '목표'} 화면에서 다른 습관을 골라 주세요.</p>
+        <p>삭제했거나 없는 습관이에요. 돌아가 다른 습관을 골라 주세요.</p>
       ) : (
         <LoadState name="습관을" isLoaded={!!habit} isFailed={isFailed} onRetry={processLoad} />
       )}

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import type { Habit } from './habit';
 import { HabitDialog } from './HabitDialog';
 
-type Props = { onSaved: (text: string) => void };
+type Props = { defaultGoal?: Habit['goal']; onSaved: (text: string) => void };
 
-export const AddHabitButton = ({ onSaved }: Props) => {
+export const AddHabitButton = ({ defaultGoal, onSaved }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -14,6 +15,7 @@ export const AddHabitButton = ({ onSaved }: Props) => {
       </Button>
       {isOpen && (
         <HabitDialog
+          defaultGoal={defaultGoal}
           onClose={() => setIsOpen(false)}
           onSaved={(text) => {
             setIsOpen(false);

@@ -8,6 +8,7 @@ import {
   processAmountText,
   processDayCount,
   processFrequencyText,
+  processIsActive,
   processIsEnded,
   processLog,
   processWeekCount,
@@ -16,12 +17,14 @@ import { LogDialog } from './LogDialog';
 
 type Props = {
   habits: Habit[];
+  /** 습관 화면에서 돌아올 곳. 없으면 목표 화면 */
+  back?: { to: string; label: string };
   /** 기록할 날. 없으면 체크 칸을 보이지 않는다 */
   date?: string;
   onLog?: (habit: Habit, date: string, log?: { amount: number | null; note?: string }) => void;
 };
 
-export const HabitList = ({ habits, date, onLog }: Props) => {
+export const HabitList = ({ habits, back, date, onLog }: Props) => {
   const [counting, setCounting] = useState<Habit | null>(null);
   const today = processToday();
 
@@ -42,29 +45,31 @@ export const HabitList = ({ habits, date, onLog }: Props) => {
         {habits.map((habit) => {
           const { id, title, dailyAmount, unit, step, isPaused, weekTarget } = habit;
           const count = processWeekCount(habit);
-          const log = date ? processLog(habit, date) : undefined;
+          // 쉬는 중이거나 하는 기간이 아니면 체크 칸을 보이지 않는다
+          const logDate = !isPaused && date && processIsActive(habit, date) ? date : undefined;
+          const log = logDate ? processLog(habit, logDate) : undefined;
           const isDone = !!log?.isDone;
           return (
             <li key={id} className="flex">
-              {date && dailyAmount === null && (
+              {logDate && dailyAmount === null && (
                 <label className="grid w-13 shrink-0 cursor-pointer place-items-center">
                   <input
                     type="checkbox"
                     aria-label={`${title} 체크`}
                     checked={isDone}
-                    onChange={(event) => onLog?.(habit, date, event.target.checked ? { amount: null } : undefined)}
+                    onChange={(event) => onLog?.(habit, logDate, event.target.checked ? { amount: null } : undefined)}
                     className="size-6 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
                   />
                 </label>
               )}
-              {date && dailyAmount !== null && (
+              {logDate && dailyAmount !== null && (
                 <button
                   type="button"
                   aria-label={isDone ? `${title} 한 양 수정` : `${title} ${processValueText(step, unit)} 더하기`}
                   onClick={() =>
                     isDone
                       ? setCounting(habit)
-                      : onLog?.(habit, date, { amount: Math.round(((log?.amount ?? 0) + step) * 100) / 100 })
+                      : onLog?.(habit, logDate, { amount: Math.round(((log?.amount ?? 0) + step) * 100) / 100 })
                   }
                   className="grid w-13 shrink-0 place-items-center outline-ring focus-visible:outline-3"
                 >
@@ -78,9 +83,9 @@ export const HabitList = ({ habits, date, onLog }: Props) => {
               )}
               <Link
                 to={`/habits/${id}`}
-                state={{ isFromToday: !!date }}
+                state={{ back }}
                 onClick={() => scrollTo(0, 0)}
-                className={`grid min-h-14 min-w-0 flex-1 content-center gap-1 py-3 pr-4 text-left outline-ring focus-visible:outline-3 ${date ? '' : 'pl-4'}`}
+                className={`grid min-h-14 min-w-0 flex-1 content-center gap-1 py-3 pr-4 text-left outline-ring focus-visible:outline-3 ${logDate ? '' : 'pl-4'}`}
               >
                 <span className="wrap-anywhere">{title}</span>
                 <span className="text-sm text-muted-foreground">{processSubText(habit, count)}</span>
@@ -95,8 +100,8 @@ export const HabitList = ({ habits, date, onLog }: Props) => {
                   </span>
                 )}
               </Link>
-              {!date && <ChevronRight aria-hidden="true" className="mr-3 shrink-0 self-center text-muted-foreground" />}
-              {date && dailyAmount !== null && (
+              {!logDate && <ChevronRight aria-hidden="true" className="mr-3 shrink-0 self-center text-muted-foreground" />}
+              {logDate && dailyAmount !== null && (
                 <button
                   type="button"
                   aria-label={`${title} ${processAmountText(habit, log?.amount ?? 0)}, 직접 쓰기`}

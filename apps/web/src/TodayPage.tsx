@@ -123,7 +123,7 @@ export const TodayPage = () => {
           </div>
           <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
           {dueHabits.length > 0 && (
-            <HabitList habits={dueHabits} date={habitDate} onLog={handleLog} />
+            <HabitList habits={dueHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
           )}
           {!!habits?.length && !dueHabits.length && (
             <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
@@ -141,7 +141,7 @@ export const TodayPage = () => {
                 <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
               </Button>
               {isRestShown && (
-                <HabitList habits={restHabits} date={habitDate} onLog={handleLog} />
+                <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
               )}
             </>
           )}

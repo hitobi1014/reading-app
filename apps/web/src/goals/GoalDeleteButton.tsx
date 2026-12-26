@@ -56,7 +56,7 @@ export const GoalDeleteButton = ({ goal, onDeleted }: Props) => {
           <p className="font-semibold wrap-anywhere">{goal.title}</p>
           <DialogDescription className="text-base">
             {deletedTogether && `${deletedTogether}도 함께 삭제돼요. `}
-            연결한 할 일은 지우지 않고 남겨요. 삭제한 프로젝트는 되돌릴 수 없어요.
+            연결한 할 일과 습관은 지우지 않고 남겨요. 삭제한 프로젝트는 되돌릴 수 없어요.
           </DialogDescription>
           <div className="grid gap-2">
             <label htmlFor="delete-code">
