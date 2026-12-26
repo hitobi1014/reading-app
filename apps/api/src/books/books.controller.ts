@@ -158,6 +158,7 @@ const processBook = ({
   userId: _userId,
   createdAt: _createdAt,
   goalId: _goalId,
+  workId: _workId,
   startedOn,
   finishedOn,
   ...book
@@ -190,10 +191,13 @@ export class BooksController {
       throw new BadGatewayException('YES24에서 책을 찾지 못했습니다');
     });
     const isbns = items.flatMap(({ isbn13 }) => isbn13 ?? []);
-    const books = await this.prisma.book.findMany({ where: { userId: req.user.id, isbn13: { in: isbns } } });
+    const books = await this.prisma.book.findMany({
+      where: { userId: req.user.id, isbn13: { in: isbns } },
+      orderBy: { round: 'desc' },
+    });
     return items.map((item) => ({
       ...item,
-      /** 이미 서재에 있는 책이면 그 책 */
+      /** 이미 서재에 있는 책이면 그 책. 다시 읽은 책이면 마지막 회차 */
       bookId: books.find(({ isbn13 }) => isbn13 === item.isbn13)?.id ?? null,
     }));
   }
@@ -244,8 +248,17 @@ export class BooksController {
     });
     if (!saved) throw new NotFoundException('책이 없습니다');
     const { logs, notes, ...book } = saved;
+    const rounds = await this.prisma.book.findMany({
+      where: { workId: book.workId, userId: req.user.id },
+      orderBy: { round: 'asc' },
+      select: { id: true, round: true, status: true, finishedOn: true, rating: true },
+    });
     return {
       ...processBook(book),
+      rounds: rounds.map(({ finishedOn, ...round }) => ({
+        ...round,
+        finishedOn: finishedOn && finishedOn.toISOString().slice(0, 10),
+      })),
       position: Math.max(0, ...logs.map(({ endValue }) => endValue)),
       logs: logs.map(({ id, date, startValue, endValue }) => ({
         id,
@@ -277,13 +290,41 @@ export class BooksController {
       coverUrl: processYes24Url(input.coverUrl),
       sourceUrl: processYes24Url(input.sourceUrl),
     };
+    const processSaved = () => this.prisma.book.findFirst({ where: { userId, isbn13 }, orderBy: { round: 'desc' } });
+    const processExists = (id?: string) => new ConflictException({ message: '이미 서재에 있는 책입니다', id });
+    const saved = isbn13 && (await processSaved());
+    if (saved) throw processExists(saved.id);
     try {
       const { id } = await this.prisma.book.create({ data });
       return { id };
     } catch (error) {
+      // 같은 책을 동시에 두 번 추가했다
       if (!isbn13 || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-      const book = await this.prisma.book.findUnique({ where: { userId_isbn13: { userId, isbn13 } } });
-      throw new ConflictException({ message: '이미 서재에 있는 책입니다', id: book?.id });
+      throw processExists((await processSaved())?.id);
+    }
+  }
+
+  // 다시 읽기는 책을 새로 만들어 지난 회차의 기록, 메모, 후기를 그대로 둔다
+  @Post(':id/reread')
+  async rereadBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const userId = req.user.id;
+    const book = await this.prisma.book.findUnique({ where: { id, userId } });
+    if (!book) throw new NotFoundException('책이 없습니다');
+    if (book.status !== 'FINISHED') throw new BadRequestException('완독한 책만 다시 읽을 수 있습니다');
+
+    const { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, format, progressUnit, total } = book;
+    const last = await this.prisma.book.findFirst({ where: { workId, userId }, orderBy: { round: 'desc' } });
+    if (last && last.id !== id) throw new ConflictException('다음 회차가 이미 있습니다');
+    const info = { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, format, progressUnit, total };
+    const dates = processDates('READING', (body ?? {}) as Record<string, unknown>);
+    try {
+      const created = await this.prisma.book.create({
+        data: { ...info, ...dates, userId, round: book.round + 1, status: 'READING' },
+      });
+      return { id: created.id };
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+      throw new ConflictException('다음 회차가 이미 있습니다');
     }
   }
 

@@ -14,10 +14,12 @@ type Props = {
   onClose: () => void;
   /** 읽기 시작한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
   onChanged: (notice: NoticeContent) => void;
+  /** 완독한 책을 다시 읽을 때만 준다. 새 회차를 만든 뒤에 onChanged 대신 부른다 */
+  onReread?: (id: string) => void;
 };
 
-/** 읽을 예정인 책을 언제부터 읽었는지 고르고 시작한다 */
-export const StartSheet = ({ book, onClose, onChanged }: Props) => {
+/** 언제부터 읽었는지 고르고, 읽을 예정인 책이나 다시 읽을 책을 시작한다 */
+export const StartSheet = ({ book, onClose, onChanged, onReread }: Props) => {
   const today = processToday();
   const [startedOn, setStartedOn] = useState(today);
   const [startedTime, setStartedTime] = useState<string | null>(processNowTime);
@@ -28,12 +30,19 @@ export const StartSheet = ({ book, onClose, onChanged }: Props) => {
 
   const handleStart = async () => {
     setIsSending(true);
-    const response = await processBookRequest('PATCH', `/${book.id}`, { status: 'READING', startedOn, startedTime });
+    const response = onReread
+      ? await processBookRequest('POST', `/${book.id}/reread`, { startedOn, startedTime })
+      : await processBookRequest('PATCH', `/${book.id}`, { status: 'READING', startedOn, startedTime });
     if (!response?.ok) {
-      setMessage('저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.');
+      setMessage(
+        response?.status === 409
+          ? '다른 기기에서 이미 다시 읽기 시작했어요. 창을 닫고 새로고침해 주세요.'
+          : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.',
+      );
       return setIsSending(false);
     }
     onClose();
+    if (onReread) return onReread((await response.json()).id);
     onChanged({
       text: '읽기 시작했어요.',
       onUndo: async () => {
@@ -80,7 +89,7 @@ export const StartSheet = ({ book, onClose, onChanged }: Props) => {
             닫기
           </Button>
           <Button type="button" disabled={isSending || isFuture} onClick={handleStart}>
-            읽기 시작
+            {onReread ? `${book.round + 1}회차 시작` : '읽기 시작'}
           </Button>
         </div>
       </SheetContent>

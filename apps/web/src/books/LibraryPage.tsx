@@ -109,6 +109,7 @@ export const LibraryPage = () => {
                     <BookCover title={book.title} coverUrl={book.coverUrl} className="w-full" />
                     <span className="mt-1 line-clamp-2 leading-snug font-semibold wrap-anywhere">{book.title}</span>
                     {book.author && <span className="truncate text-sm text-muted-foreground">{book.author}</span>}
+                    {book.round > 1 && <span className="text-sm">{book.round}회차</span>}
                     {tab === 'DROPPED' && (
                       <span className="text-sm">{BOOK_STATUSES.find(({ value }) => value === book.status)!.label}</span>
                     )}

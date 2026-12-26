@@ -594,3 +594,54 @@ test('완독 후기는 0.5점 단위로 저장되고 다시 읽는 중으로 되
   const other = await processUser();
   assert.equal((await processRequest(other.cookie, 'PATCH', `/books/${id}`, { rating: 1 })).status, 404);
 });
+
+test('다시 읽으면 새 회차가 시작되고 지난 회차의 기록과 후기는 그대로 남는다', async () => {
+  const { cookie } = await processUser();
+  const firstId = await processId(cookie, '/books', { ...PAPER, isbn13: '9788937460449', status: 'READING' });
+  const processSaved = async (id: string) =>
+    (await (await processRequest(cookie, 'GET', `/books/${id}`)).json()) as Book & {
+      round: number;
+      rating: number | null;
+      notes: unknown[];
+      rounds: { id: string; round: number; status: string; rating: number | null }[];
+    };
+  const processReread = (id: string, user = cookie, body = {}) => processRequest(user, 'POST', `/books/${id}/reread`, body);
+
+  assert.equal((await processReread(firstId)).status, 400);
+  await processId(cookie, `/books/${firstId}/logs`, { date: yesterday, endValue: 100, status: 'FINISHED' });
+  await processId(cookie, `/books/${firstId}/notes`, { type: 'QUOTE', content: '첫 번째에 남긴 글' });
+  await processRequest(cookie, 'PATCH', `/books/${firstId}`, { rating: 4.5, shortReview: '좋았다' });
+  const before = await processSaved(firstId);
+
+  assert.equal((await processReread(firstId, (await processUser()).cookie)).status, 404);
+  // 두 번 눌러도 하나만 생긴다
+  const tried = await Promise.all([processReread(firstId), processReread(firstId)]);
+  assert.deepEqual(tried.map(({ status }) => status).sort(), [201, 409]);
+  const { id: secondId } = (await tried.find(({ status }) => status === 201)!.json()) as { id: string };
+  const second = await processSaved(secondId);
+  assert.deepEqual(
+    [second.round, second.title, second.status, second.startedOn, second.position, second.rating, second.logs, second.notes],
+    [2, before.title, 'READING', today, 0, null, [], []],
+  );
+  assert.deepEqual(
+    second.rounds.map(({ id, round, rating }) => [id, round, rating]),
+    [
+      [firstId, 1, 4.5],
+      [secondId, 2, null],
+    ],
+  );
+  assert.deepEqual({ ...(await processSaved(firstId)), rounds: [] }, { ...before, rounds: [] });
+
+  // 처음부터 같은 구간을 다시 기록할 수 있고, 지난 회차에서는 다시 시작하지 못한다
+  await processId(cookie, `/books/${secondId}/logs`, { date: today, endValue: 50 });
+  assert.equal((await processReread(firstId)).status, 409);
+
+  // 같은 책을 추가하면 지난 회차를 지운 뒤에도 마지막 회차를 알려 준다
+  const processAdd = async () => {
+    const response = await processRequest(cookie, 'POST', '/books', { ...PAPER, isbn13: '9788937460449' });
+    return [response.status, ((await response.json()) as { id: string }).id];
+  };
+  assert.deepEqual(await processAdd(), [409, secondId]);
+  assert.equal((await processRequest(cookie, 'DELETE', `/books/${firstId}`)).status, 204);
+  assert.deepEqual(await processAdd(), [409, secondId]);
+});
