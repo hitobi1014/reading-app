@@ -15,6 +15,10 @@ export type Book = {
   /** 읽기 시작한 시각. 23:54. 모르면 null */
   startedTime: string | null;
   finishedOn: string | null;
+  /** 1~5점, 0.5점 단위 */
+  rating: number | null;
+  shortReview: string | null;
+  longReview: string | null;
   /** 읽을 예정에서 정한 순서. 정하지 않았으면 null */
   sortOrder: number | null;
   /** 이 책이 돕는 프로젝트 */

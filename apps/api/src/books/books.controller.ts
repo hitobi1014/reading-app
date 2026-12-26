@@ -30,6 +30,8 @@ import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url
 
 const MAX_TITLE_LENGTH = 300;
 const MAX_NAME_LENGTH = 300;
+const MAX_SHORT_REVIEW_LENGTH = 100;
+const MAX_LONG_REVIEW_LENGTH = 10_000;
 const MAX_QUERY_LENGTH = 100;
 export const MAX_TOTAL = 100_000;
 
@@ -50,6 +52,22 @@ const processName = (value: unknown) => {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string' || value.length > MAX_NAME_LENGTH) {
     throw new BadRequestException(`저자와 출판사는 ${MAX_NAME_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return value.trim() || null;
+};
+
+const processRating = (value: unknown) => {
+  if (value === null) return null;
+  if (typeof value !== 'number' || value < 1 || value > 5 || !Number.isInteger(value * 2)) {
+    throw new BadRequestException('별점은 1점부터 5점까지 0.5점 단위입니다');
+  }
+  return value;
+};
+
+const processReview = (value: unknown, maxLength: number) => {
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.length > maxLength) {
+    throw new BadRequestException(`후기는 ${maxLength}자까지 쓸 수 있습니다`);
   }
   return value.trim() || null;
 };
@@ -122,6 +140,15 @@ const processBookInput = (body: unknown, current?: Book) => {
     total,
     status,
     ...processDates(status, input, current),
+    rating: processRating(input.rating === undefined ? (current?.rating ?? null) : input.rating),
+    shortReview: processReview(
+      input.shortReview === undefined ? (current?.shortReview ?? null) : input.shortReview,
+      MAX_SHORT_REVIEW_LENGTH,
+    ),
+    longReview: processReview(
+      input.longReview === undefined ? (current?.longReview ?? null) : input.longReview,
+      MAX_LONG_REVIEW_LENGTH,
+    ),
   };
 };
 

@@ -22,6 +22,8 @@ import { LogSheet } from './LogSheet';
 import { Notes } from './Notes';
 import { ProgressCard } from './ProgressCard';
 import { ReadingLogs } from './ReadingLogs';
+import { ReviewCard } from './ReviewCard';
+import { ReviewSheet } from './ReviewSheet';
 import { StartSheet } from './StartSheet';
 
 export const BookPage = () => {
@@ -35,6 +37,8 @@ export const BookPage = () => {
   const [isStarting, setIsStarting] = useState(false);
   /** 열려 있는 진행도 창. 고칠 기록이 있으면 그 기록 */
   const [logging, setLogging] = useState<{ log?: ReadingLog } | null>(null);
+  /** 열려 있는 후기 창. 방금 완독했으면 후기 없이 닫을 때 보여 줄 알림이 있다 */
+  const [reviewing, setReviewing] = useState<{ notice?: NoticeContent } | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
   const processLoad = async () => {
@@ -60,6 +64,11 @@ export const BookPage = () => {
     void processLoad();
   };
 
+  const handleFinished = (content: NoticeContent) => {
+    setReviewing({ notice: content });
+    void processLoad();
+  };
+
   const handleStatus = async (
     { status: before, startedOn, startedTime, finishedOn }: BookDetail,
     status: BookDetail['status'],
@@ -67,7 +76,7 @@ export const BookPage = () => {
   ) => {
     const response = await processBookRequest('PATCH', `/${id}`, { status });
     if (!response?.ok) return setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
-    handleChanged({
+    (status === 'FINISHED' ? handleFinished : handleChanged)({
       text,
       onUndo: async () => {
         const undone = await processBookRequest('PATCH', `/${id}`, { status: before, startedOn, startedTime, finishedOn });
@@ -166,6 +175,9 @@ export const BookPage = () => {
               </Button>
             )}
           </div>
+          {(shownBook.status === 'FINISHED' || shownBook.rating || shownBook.shortReview || shownBook.longReview) && (
+            <ReviewCard book={shownBook} onEdit={() => setReviewing({})} />
+          )}
           {(shownBook.status !== 'PLANNED' || shownBook.notes.length > 0) && <Notes book={shownBook} onChanged={handleChanged} />}
           {shownBook.logs.length > 0 && (
             <ReadingLogs book={shownBook} onEdit={(log) => setLogging({ log })} onChanged={handleChanged} />
@@ -185,7 +197,27 @@ export const BookPage = () => {
       )}
       {isStarting && shownBook && <StartSheet book={shownBook} onClose={() => setIsStarting(false)} onChanged={handleChanged} />}
       {logging && shownBook && (
-        <LogSheet book={shownBook} log={logging.log} onClose={() => setLogging(null)} onChanged={handleChanged} />
+        <LogSheet
+          book={shownBook}
+          log={logging.log}
+          onClose={() => setLogging(null)}
+          onChanged={handleChanged}
+          onFinished={handleFinished}
+        />
+      )}
+      {reviewing && shownBook && (
+        <ReviewSheet
+          book={shownBook}
+          isJustFinished={!!reviewing.notice}
+          onClose={() => {
+            setReviewing(null);
+            if (reviewing.notice) setNotice(reviewing.notice);
+          }}
+          onSaved={(content) => {
+            setReviewing(null);
+            handleChanged(content);
+          }}
+        />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>

@@ -8,6 +8,7 @@ import { type BookListItem, POSITION_UNITS, processBookRequest, processLimit, pr
 import { BookCover } from './BookCover';
 import { LogSheet } from './LogSheet';
 import { ProgressBar } from './ProgressBar';
+import { ReviewSheet } from './ReviewSheet';
 
 type Props = {
   /** 독서 기록을 바꾼 뒤에 부른다. 결과를 알리고 독서 습관을 새로 불러와야 한다 */
@@ -21,6 +22,8 @@ export const ReadingBooks = ({ onChanged }: Props) => {
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [logging, setLogging] = useState<BookListItem | null>(null);
+  /** 방금 완독해 후기를 쓰는 책과, 후기 없이 닫을 때 보여 줄 알림 */
+  const [reviewing, setReviewing] = useState<{ book: BookListItem; notice: NoticeContent } | null>(null);
 
   const processLoad = async () => {
     const response = await processBookRequest('GET');
@@ -92,6 +95,24 @@ export const ReadingBooks = ({ onChanged }: Props) => {
           onChanged={(notice) => {
             onChanged(notice);
             void processLoad();
+          }}
+          onFinished={(notice) => {
+            setReviewing({ book: logging, notice });
+            void processLoad();
+          }}
+        />
+      )}
+      {reviewing && (
+        <ReviewSheet
+          book={reviewing.book}
+          isJustFinished
+          onClose={() => {
+            setReviewing(null);
+            onChanged(reviewing.notice);
+          }}
+          onSaved={(notice) => {
+            setReviewing(null);
+            onChanged(notice);
           }}
         />
       )}
