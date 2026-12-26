@@ -36,7 +36,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, canMove, onCheck, onEdit 
       </label>
       <button
         type="button"
-        aria-label={`${task.title} 고치기`}
+        aria-label={`${task.title} 수정`}
         onClick={onEdit}
         className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left outline-ring focus-visible:outline-3"
       >

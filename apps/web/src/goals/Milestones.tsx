@@ -61,7 +61,7 @@ export const Milestones = ({ goal, onCheck, onSaved }: Props) => {
               variant="ghost"
               size="icon"
               className="-mt-2 -mr-2 size-12"
-              aria-label={`${milestone.title} 고치기`}
+              aria-label={`${milestone.title} 수정`}
               onClick={() => setEditing(milestone)}
             >
               <Pencil aria-hidden="true" className="text-muted-foreground" />

@@ -127,7 +127,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
         }}
       >
         <div className="flex items-center">
-          <DialogTitle className="pr-0">{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
+          <DialogTitle className="pr-0">{task ? '할 일 수정' : '할 일 추가'}</DialogTitle>
           <HelpButton name="할 일 쓰기">
             <p>제목에서 바로 고를 수 있어요.</p>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

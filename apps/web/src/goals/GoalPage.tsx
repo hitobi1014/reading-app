@@ -11,6 +11,7 @@ import { processTaskRequest, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import { type GoalDetail, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
+import { GoalDeleteButton } from './GoalDeleteButton';
 import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
 import { GoalLogs } from './GoalLogs';
@@ -91,13 +92,16 @@ export const GoalPage = () => {
             목표
           </Link>
           {goal && !isMissing && (
-            <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
-              고치기
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+                수정
+              </Button>
+              <GoalDeleteButton goal={goal} onDeleted={() => navigate('/goals', { replace: true })} />
+            </div>
           )}
         </div>
         {goal && !isMissing && (
-          <div>
+          <div className="grid gap-1">
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
@@ -190,7 +194,6 @@ export const GoalPage = () => {
             setIsEditing(false);
             handleSaved('바꾼 내용을 저장했어요.');
           }}
-          onDeleted={() => navigate('/goals', { replace: true })}
         />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />

@@ -68,7 +68,7 @@ export const MilestoneDialog = ({ goal, milestone, onClose, onSaved }: Props) =>
           (event.currentTarget as HTMLElement).focus();
         }}
       >
-        <DialogTitle>{milestone ? '중간 목표 고치기' : '중간 목표 추가'}</DialogTitle>
+        <DialogTitle>{milestone ? '중간 목표 수정' : '중간 목표 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-4">
           <Input
             aria-label="중간 목표 이름"
