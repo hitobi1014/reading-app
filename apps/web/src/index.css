@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 @custom-variant dark {
   &:where([data-theme-mode='DARK'] *) {
@@ -107,8 +108,7 @@
 }
 
 @theme inline {
-  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
-  --font-title: 'Hahmlet', serif;
+  --font-sans: 'Pretendard Variable', system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -163,7 +163,7 @@
 
   h1,
   h2 {
-    @apply font-title font-bold;
+    @apply font-bold;
   }
 
   /* Tailwind 4부터 버튼의 커서가 화살표라서, 누를 수 있는 것은 손 모양으로 되돌린다 */

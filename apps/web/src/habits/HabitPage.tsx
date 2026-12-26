@@ -121,7 +121,7 @@ export const HabitPage = () => {
           <h2 className="text-xl">
             지금까지 {habit.doneCount}일
             {!processIsEnded(habit) && !habit.isPaused && (
-              <span className="ml-2 font-sans text-base font-normal text-muted-foreground">
+              <span className="ml-2 text-base font-normal text-muted-foreground">
                 이번 주 {processWeekCount(habit)}/{habit.weekTarget}일
                 {habit.streakWeeks > 0 && `, ${habit.streakWeeks}주 이어짐`}
               </span>
