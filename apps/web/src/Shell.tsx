@@ -16,7 +16,7 @@ export const Shell = ({ children }: { children: ReactNode }) => (
       aria-label="주 메뉴"
       className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t bg-card px-2 py-1.5 md:sticky md:inset-x-auto md:top-0 md:flex md:h-dvh md:w-52 md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:px-3 md:py-6"
     >
-      <p className="hidden px-3 pb-5 font-title text-2xl font-bold md:block">심야 책방</p>
+      <p className="hidden px-3 pb-5 text-2xl font-bold md:block">심야 책방</p>
       {TABS.map(({ to, label, Icon }) => (
         <NavLink
           key={to}
