@@ -1,0 +1,248 @@
+import { type FormEvent, useState } from 'react';
+import { OPTION_CLASS } from '@/components/option';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/tasks/DatePicker';
+import { processToday } from '@/tasks/task';
+import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, type SearchItem, TOTAL_UNITS } from './book';
+import { BookCover } from './BookCover';
+
+type Props = {
+  /** 고칠 책. 없으면 새로 추가한다 */
+  book?: Book;
+  /** 검색해서 고른 책 */
+  item?: SearchItem;
+  /** 직접 입력할 때 미리 채울 제목 */
+  defaultTitle?: string;
+  defaultFormat?: Book['format'];
+  onClose: () => void;
+  onSaved: (id: string) => void;
+};
+
+const MAX_TOTAL = 100_000;
+
+export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAPER', onClose, onSaved }: Props) => {
+  const today = processToday();
+  const [title, setTitle] = useState(book?.title ?? item?.title ?? defaultTitle);
+  const [author, setAuthor] = useState(book?.author ?? item?.author ?? '');
+  const [publisher, setPublisher] = useState(book?.publisher ?? item?.publisher ?? '');
+  const [format, setFormat] = useState(book?.format ?? defaultFormat);
+  const [unit, setUnit] = useState<Book['progressUnit']>(
+    book?.progressUnit ?? BOOK_FORMATS.find(({ value }) => value === defaultFormat)!.unit,
+  );
+  const [totalText, setTotalText] = useState((book?.total ?? item?.total)?.toString() ?? '');
+  const [status, setStatus] = useState<Book['status']>(book?.status ?? 'PLANNED');
+  const [startedOn, setStartedOn] = useState(book?.startedOn ?? null);
+  const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
+  const [isTypingStart, setIsTypingStart] = useState(false);
+  const [isTypingFinish, setIsTypingFinish] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [message, setMessage] = useState('');
+  const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
+  const isTotalWrong = total !== null && !(Number.isInteger(total) && total > 0 && total <= MAX_TOTAL);
+  const startShown = startedOn ?? (status === 'READING' ? today : null);
+  const isFinished = status === 'FINISHED';
+
+  const processDateMessage = () => {
+    if (status === 'PLANNED') return '';
+    if ((startShown && startShown > today) || (isFinished && finishedOn > today)) return '오늘까지의 날짜로 골라 주세요.';
+    return isFinished && startShown && finishedOn < startShown ? '다 읽은 날을 시작한 날과 같거나 뒤로 골라 주세요.' : '';
+  };
+  const inputMessage = isTotalWrong ? '전체 분량은 320처럼 숫자로 써 주세요.' : processDateMessage();
+  const canSave = !isSending && !!title.trim() && !inputMessage && !isTypingStart && !isTypingFinish;
+
+  const handleFormat = (value: (typeof BOOK_FORMATS)[number]) => {
+    // 쪽수를 분이나 회차로 잘못 저장하지 않게, 세는 단위가 달라지면 비운다
+    if (TOTAL_UNITS[value.unit] !== TOTAL_UNITS[unit]) setTotalText('');
+    setFormat(value.value);
+    setUnit(value.unit);
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canSave) return;
+    setIsSending(true);
+    const body = {
+      title,
+      author,
+      publisher,
+      format,
+      progressUnit: unit,
+      total,
+      status,
+      ...(status !== 'PLANNED' && { startedOn: startShown }),
+      ...(isFinished && { finishedOn }),
+      ...(item && { isbn13: item.isbn13, coverUrl: item.coverUrl, sourceUrl: item.sourceUrl }),
+    };
+    const response = await processBookRequest(book ? 'PATCH' : 'POST', book && `/${book.id}`, body);
+    if (response?.ok) return onSaved(book ? book.id : (await response.json()).id);
+    // 다른 기기에서 먼저 추가했으면 그 책을 연다
+    if (response?.status === 409) return onSaved((await response.json()).id);
+    setMessage(
+      response?.status === 404
+        ? '이미 삭제한 책이에요. 창을 닫고 서재로 돌아가 주세요.'
+        : '저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.',
+    );
+    setIsSending(false);
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          if (!book && !item) return;
+          // 폰의 키보드가 바로 올라오지 않게 한다
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
+        <DialogTitle>{book ? '책 수정' : '서재에 추가'}</DialogTitle>
+        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+          {item ? (
+            <div className="flex gap-3">
+              <BookCover title={item.title} coverUrl={item.coverUrl} className="w-16" />
+              <div className="grid min-w-0 content-center gap-0.5">
+                <p className="text-lg leading-snug font-semibold wrap-anywhere">{item.title}</p>
+                <p className="text-sm wrap-anywhere text-muted-foreground">
+                  {[item.author, item.publisher].filter(Boolean).join(', ')}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Input
+                aria-label="제목"
+                placeholder="제목"
+                autoComplete="off"
+                maxLength={300}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className="text-lg font-semibold"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  aria-label="저자 (선택)"
+                  placeholder="저자 (선택)"
+                  autoComplete="off"
+                  maxLength={300}
+                  value={author}
+                  onChange={(event) => setAuthor(event.target.value)}
+                />
+                <Input
+                  aria-label="출판사 (선택)"
+                  placeholder="출판사 (선택)"
+                  autoComplete="off"
+                  maxLength={300}
+                  value={publisher}
+                  onChange={(event) => setPublisher(event.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <fieldset className="grid grid-cols-4 gap-1">
+            <legend className="mb-1 text-sm text-muted-foreground">책 종류</legend>
+            {BOOK_FORMATS.map((option) => (
+              <label key={option.value} className={OPTION_CLASS}>
+                <input
+                  type="radio"
+                  name="book-format"
+                  className="sr-only"
+                  checked={format === option.value}
+                  onChange={() => handleFormat(option)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+          {format === 'EBOOK' && (
+            <fieldset className="grid grid-cols-2 gap-1">
+              <legend className="mb-1 text-sm text-muted-foreground">읽은 위치를 적는 방법</legend>
+              {(['PERCENT', 'PAGE'] as const).map((value) => (
+                <label key={value} className={OPTION_CLASS}>
+                  <input
+                    type="radio"
+                    name="book-unit"
+                    className="sr-only"
+                    checked={unit === value}
+                    onChange={() => setUnit(value)}
+                  />
+                  {value === 'PERCENT' ? '진행률(%)' : '쪽수'}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <label className="grid gap-1">
+            <span className="text-sm text-muted-foreground">전체 분량 (선택)</span>
+            <span className="flex items-center gap-2">
+              <Input
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={7}
+                value={totalText}
+                onChange={(event) => setTotalText(event.target.value)}
+                className="w-28 tabular-nums"
+              />
+              {TOTAL_UNITS[unit]}
+            </span>
+          </label>
+          <fieldset className="grid grid-cols-4 gap-1">
+            <legend className="mb-1 text-sm text-muted-foreground">상태</legend>
+            {BOOK_STATUSES.map(({ value, label }) => (
+              <label key={value} className={OPTION_CLASS}>
+                <input
+                  type="radio"
+                  name="book-status"
+                  className="sr-only"
+                  checked={status === value}
+                  onChange={() => setStatus(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          {status !== 'PLANNED' && (
+            <dl className="flex flex-wrap gap-x-2 gap-y-4">
+              <div className="grid content-start gap-1">
+                <dt className="text-sm text-muted-foreground">시작한 날{status !== 'READING' && ' (선택)'}</dt>
+                <dd>
+                  <DatePicker
+                    name="시작한 날"
+                    date={startShown}
+                    text={startShown ?? '날짜 없음'}
+                    shortcuts={[]}
+                    canClear={status !== 'READING'}
+                    onChange={setStartedOn}
+                    onTyping={setIsTypingStart}
+                  />
+                </dd>
+              </div>
+              {isFinished && (
+                <div className="grid content-start gap-1">
+                  <dt className="text-sm text-muted-foreground">다 읽은 날</dt>
+                  <dd>
+                    <DatePicker
+                      name="다 읽은 날"
+                      date={finishedOn}
+                      text={finishedOn}
+                      shortcuts={[]}
+                      onChange={(date) => date && setFinishedOn(date)}
+                      onTyping={setIsTypingFinish}
+                    />
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          <p role="alert" className="text-destructive empty:hidden">
+            {inputMessage || message}
+          </p>
+          <Button type="submit" disabled={!canSave}>
+            {book ? '바꾼 내용 저장' : '서재에 추가'}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
