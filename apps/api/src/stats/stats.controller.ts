@@ -9,11 +9,11 @@ const MONTH_COUNT = 12;
 const GRASS_WEEK_COUNT = 53;
 
 /** 기록 단위 하나가 몇 쪽인지. 전체 쪽수를 모르는 전자책은 300쪽으로 본다 */
-const processPageRate = ({ progressUnit, total }: Pick<Book, 'progressUnit' | 'total'>) =>
+export const processPageRate = ({ progressUnit, total }: Pick<Book, 'progressUnit' | 'total'>) =>
   ({ PAGE: 1, PERCENT: (total ?? 300) / 100, MINUTE: 1 / 2, EPISODE: 10 })[progressUnit];
 
 /** 오래된 날부터 놓은 날짜로, 이어서 읽은 날의 수를 센다 */
-const processStreak = (dates: Date[]) => {
+export const processStreak = (dates: Date[]) => {
   let current = 0;
   let longest = 0;
   dates.forEach((date, index) => {

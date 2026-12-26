@@ -101,6 +101,7 @@ test('YES24에서 검색해 필요한 값만 돌려주고, 서재에 있는 책�
         items: [
           {
             title: '클린 코드',
+            goodsSortNm: '국내도서-IT 모바일',
             author: '로버트 C. 마틴',
             publisher: '인사이트',
             publishDate: '2013-12-24',
@@ -127,6 +128,7 @@ test('YES24에서 검색해 필요한 값만 돌려주고, 서재에 있는 책�
       isbn13: '9788966260959',
       coverUrl: 'https://image.yes24.com/goods/1/L',
       sourceUrl: 'https://www.yes24.com/product/goods/1',
+      genre: 'IT',
       total: 584,
       bookId: id,
     },
@@ -138,6 +140,7 @@ test('YES24에서 검색해 필요한 값만 돌려주고, 서재에 있는 책�
       isbn13: null,
       coverUrl: null,
       sourceUrl: null,
+      genre: null,
       total: null,
       bookId: null,
     },
@@ -151,6 +154,32 @@ test('YES24에서 검색해 필요한 값만 돌려주고, 서재에 있는 책�
   await processRequest(cookie, 'GET', '/books/search?type=BOOK&q=89-6626-095-0');
   assert.equal(requests[1].url.pathname, '/v1/goods/itemDetail');
   assert.equal(requests[1].url.searchParams.get('query'), '9788966260959');
+});
+
+test('YES24의 분류로 장르를 정하고, 맞는 장르가 없으면 비워 둔다', async () => {
+  const { cookie } = await processUser();
+  const genres = {
+    '국내도서-소설/시/희곡': 'LITERATURE',
+    '국내도서-에세이': 'LITERATURE',
+    '국내도서-인문': 'HUMANITIES',
+    '국내도서-역사': 'HISTORY',
+    '국내도서-사회 정치': 'SOCIETY',
+    '국내도서-경제 경영': 'ECONOMY',
+    '국내도서-자연과학': 'SCIENCE',
+    '국내도서-예술': 'ART',
+    '국내도서-자기계발': 'SELF_HELP',
+    '국내도서-만화/라이트노벨': 'COMIC',
+    '국내도서-여행': null,
+    국내도서: null,
+  };
+  const items = Object.keys(genres).map((goodsSortNm) => ({ title: '책', goodsSortNm }));
+  processYes24(() => Response.json({ data: { items } }));
+  const response = await processRequest(cookie, 'GET', '/books/search?type=BOOK&q=a');
+  const found = (await response.json()) as { genre: string | null }[];
+  assert.deepEqual(
+    found.map(({ genre }) => genre),
+    Object.values(genres),
+  );
 });
 
 test('검색 결과가 없는 것과 검색에 실패한 것을 구분한다', async () => {
@@ -683,4 +712,18 @@ test('올해의 책은 그해에 완독한 내 책 한 권만 고르고, 완독�
   assert.deepEqual(await processBest(), [[old, 2024]]);
   assert.equal(await processPick('2024', null), 204);
   assert.deepEqual(await processBest(), []);
+});
+
+test('장르를 고르고, 비우고, 다시 읽을 때 이어 쓴다', async () => {
+  const { cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, status: 'FINISHED', genre: 'SCIENCE' });
+  const processGenre = async (bookId = id) => ((await processBook(cookie, bookId)) as unknown as { genre: string | null }).genre;
+  const processPatch = async (genre: unknown) => (await processRequest(cookie, 'PATCH', `/books/${id}`, { genre })).status;
+
+  assert.equal(await processGenre(await processId(cookie, `/books/${id}/reread`, {})), 'SCIENCE');
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { title: '새 제목' });
+  assert.equal(await processGenre(), 'SCIENCE');
+  assert.equal(await processPatch('요리'), 400);
+  assert.equal(await processPatch(null), 204);
+  assert.equal(await processGenre(), null);
 });

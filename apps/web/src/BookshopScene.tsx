@@ -33,9 +33,9 @@ const STACK = [
   { color: '#3F7F8C', width: 84, left: 25 },
 ];
 
-type Props = { bookCount?: number };
+type Props = { bookCount?: number; level?: number };
 
-export const BookshopScene = ({ bookCount = 0 }: Props) => (
+export const BookshopScene = ({ bookCount = 0, level }: Props) => (
   <div className="relative h-44 overflow-hidden bg-wall">
     <svg width="100%" height="176" aria-hidden="true" className="absolute inset-0">
       <defs>
@@ -67,6 +67,6 @@ export const BookshopScene = ({ bookCount = 0 }: Props) => (
         ))}
       </svg>
     </svg>
-    <Raccoon className="absolute right-5 bottom-3 h-29" />
+    <Raccoon level={level} className="absolute right-5 bottom-3 h-29" />
   </div>
 );

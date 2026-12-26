@@ -21,7 +21,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
+import { type Book, type BookFormat, BookGenre, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
 import { processGoalId } from '../goals/goal-id.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
@@ -55,6 +55,13 @@ const processName = (value: unknown) => {
     throw new BadRequestException(`저자와 출판사는 ${MAX_NAME_LENGTH}자까지 쓸 수 있습니다`);
   }
   return value.trim() || null;
+};
+
+const processGenre = (value: unknown) => {
+  if (value === null) return null;
+  const genre = Object.values(BookGenre).find((item) => item === value);
+  if (!genre) throw new BadRequestException('장르가 올바르지 않습니다');
+  return genre;
 };
 
 const processRating = (value: unknown) => {
@@ -136,6 +143,7 @@ const processBookInput = (body: unknown, current?: Book) => {
     title: title.trim(),
     author: input.author === undefined && current ? current.author : processName(input.author),
     publisher: input.publisher === undefined && current ? current.publisher : processName(input.publisher),
+    genre: processGenre(input.genre === undefined ? (current?.genre ?? null) : input.genre),
     format,
     progressUnit,
     total,
@@ -313,10 +321,10 @@ export class BooksController {
     if (!book) throw new NotFoundException('책이 없습니다');
     if (book.status !== 'FINISHED') throw new BadRequestException('완독한 책만 다시 읽을 수 있습니다');
 
-    const { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, format, progressUnit, total } = book;
+    const { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, genre, format, progressUnit, total } = book;
     const last = await this.prisma.book.findFirst({ where: { workId, userId }, orderBy: { round: 'desc' } });
     if (last && last.id !== id) throw new ConflictException('다음 회차가 이미 있습니다');
-    const info = { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, format, progressUnit, total };
+    const info = { workId, title, author, publisher, isbn13, coverUrl, sourceUrl, genre, format, progressUnit, total };
     const dates = processDates('READING', (body ?? {}) as Record<string, unknown>);
     try {
       const created = await this.prisma.book.create({

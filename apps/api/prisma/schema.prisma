@@ -49,6 +49,9 @@ model User {
   readingLogs    ReadingLog[]
   notes          Note[]
   activityEvents ActivityEvent[]
+  badges         Badge[]
+  /// 화면에서 확인한 가장 높은 레벨. 지금 레벨이 더 높으면 새 레벨을 알린다
+  seenLevel      Int             @default(1)
 
   @@unique([provider, providerUserId])
 }
@@ -341,6 +344,19 @@ model ActivityEvent {
   @@index([userId, date])
 }
 
+/// 한번 열린 배지. 기록을 지워도 남는다
+model Badge {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// FIRST_NOTE, STREAK_7, SCIENCE_10처럼 조건을 나타내는 이름
+  key       String
+  isSeen    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, key])
+}
+
 enum BookFormat {
   PAPER
   EBOOK
@@ -365,6 +381,30 @@ enum BookStatus {
   DROPPED
 }
 
+/// 장르별 배지를 세는 묶음. 여기에 맞지 않으면 비워 둔다
+enum BookGenre {
+  /// 시, 소설, 에세이
+  LITERATURE
+  /// 인문
+  HUMANITIES
+  /// 역사
+  HISTORY
+  /// 사회, 정치
+  SOCIETY
+  /// 경제, 경영
+  ECONOMY
+  /// 과학
+  SCIENCE
+  /// IT, 컴퓨터
+  IT
+  /// 예술
+  ART
+  /// 자기계발
+  SELF_HELP
+  /// 만화
+  COMIC
+}
+
 model Book {
   id           String       @id @default(uuid()) @db.Uuid
   userId       String       @db.Uuid
@@ -376,6 +416,7 @@ model Book {
   /// YES24의 표지와 상품 페이지 주소. 직접 입력한 책은 비어 있다
   coverUrl     String?
   sourceUrl    String?
+  genre        BookGenre?
   format       BookFormat
   progressUnit ProgressUnit
   /// 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차. 모르면 비어 있다

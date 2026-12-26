@@ -9,6 +9,7 @@ import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
 import { InviteCodeForm } from './InviteCodeForm';
+import { BadgesPage } from './level/BadgesPage';
 import { MePage } from './MePage';
 import { CalendarPage } from './plans/CalendarPage';
 import { MonthPage } from './plans/MonthPage';
@@ -155,6 +156,7 @@ export const App = () => {
               />
             }
           />
+          <Route path="/badges" element={<BadgesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/me" element={<MePage me={me} />} />
           <Route path="*" element={<Navigate to="/" replace />} />

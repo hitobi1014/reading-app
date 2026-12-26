@@ -1,3 +1,5 @@
+import type { BookGenre } from '../generated/prisma/client.js';
+
 // https://developers.yes24.com/api-doc/goods-item-list
 const SEARCH_TYPES = ['BOOK', 'FOREIGN', 'EBOOK'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -22,6 +24,20 @@ export const processIsbn13 = (text: string) => {
   return `${head}${(10 - (sum % 10)) % 10}`;
 };
 
+/** YES24의 분류(국내도서-IT 모바일)에 이 말이 있으면 그 장르로 본다. 여행이나 어린이처럼 없는 분류는 기타로 둔다 */
+const GENRE_WORDS: [RegExp, BookGenre][] = [
+  [/만화|라이트노벨/, 'COMIC'],
+  [/소설|희곡|에세이/, 'LITERATURE'],
+  [/인문/, 'HUMANITIES'],
+  [/역사/, 'HISTORY'],
+  [/사회|정치/, 'SOCIETY'],
+  [/경제|경영/, 'ECONOMY'],
+  [/과학/, 'SCIENCE'],
+  [/IT|컴퓨터/, 'IT'],
+  [/예술/, 'ART'],
+  [/자기계발/, 'SELF_HELP'],
+];
+
 const processText = (value: unknown) => (typeof value === 'string' && value.trim()) || null;
 
 const processItem = (value: unknown) => {
@@ -38,6 +54,7 @@ const processItem = (value: unknown) => {
       isbn13: isbn && processIsbn13(isbn),
       coverUrl: processYes24Url(item.cover),
       sourceUrl: processYes24Url(item.link),
+      genre: GENRE_WORDS.find(([word]) => word.test(processText(item.goodsSortNm) ?? ''))?.[1] ?? null,
       total: typeof item.pages === 'number' && Number.isInteger(item.pages) && item.pages > 0 ? item.pages : null,
     },
   ];
