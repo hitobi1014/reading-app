@@ -9,8 +9,7 @@ type Props = {
 };
 
 export const MonthChart = ({ title, unit, items }: Props) => {
-  const [pickedIndex, setPickedIndex] = useState<number | null>(null);
-  const shownIndex = pickedIndex ?? items.length - 1;
+  const [shownIndex, setShownIndex] = useState(items.length - 1);
   const max = Math.max(1, ...items.map(({ value }) => value));
   const total = items.reduce((sum, { value }) => sum + value, 0);
 
@@ -30,18 +29,9 @@ export const MonthChart = ({ title, unit, items }: Props) => {
           <span className="text-muted-foreground tabular-nums">{processMonth(shown.month)}</span>
         </p>
         <div className="rounded-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-ring">
-          <div
-            aria-hidden="true"
-            className="flex"
-            onPointerLeave={(event) => event.pointerType === 'mouse' && setPickedIndex(null)}
-          >
+          <div aria-hidden="true" className="flex">
             {items.map(({ month, value }, index) => (
-              <div
-                key={month}
-                onPointerEnter={() => setPickedIndex(index)}
-                onClick={() => setPickedIndex(index)}
-                className="grid min-w-0 flex-1 cursor-pointer gap-1"
-              >
+              <div key={month} onClick={() => setShownIndex(index)} className="grid min-w-0 flex-1 cursor-pointer gap-1">
                 <span className="flex h-32 items-end border-b px-[12%]">
                   <span
                     className={`w-full rounded-t-sm bg-primary ${index === shownIndex ? '' : 'opacity-50'}`}
@@ -64,7 +54,7 @@ export const MonthChart = ({ title, unit, items }: Props) => {
             min={0}
             max={items.length - 1}
             value={shownIndex}
-            onChange={(event) => setPickedIndex(Number(event.target.value))}
+            onChange={(event) => setShownIndex(Number(event.target.value))}
             className="sr-only"
           />
         </div>
