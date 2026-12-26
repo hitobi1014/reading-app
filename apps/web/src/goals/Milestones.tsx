@@ -73,14 +73,16 @@ export const Milestones = ({ goal, onCheck, onSaved }: Props) => {
             </div>
           )}
           {tasks.length > 0 && <TaskList tasks={tasks} hasDate isGoalHidden onCheck={onCheck} onSaved={onSaved} />}
-          <AddTaskButton
-            variant="outline"
-            name={`${milestone.title}에 할 일 추가`}
-            defaultDate={null}
-            defaultGoal={goal}
-            defaultMilestone={milestone}
-            onSaved={onSaved}
-          />
+          <div className="-mb-2 -ml-4">
+            <AddTaskButton
+              isSmall
+              name={`${milestone.title}에 할 일 추가`}
+              defaultDate={null}
+              defaultGoal={goal}
+              defaultMilestone={milestone}
+              onSaved={onSaved}
+            />
+          </div>
         </section>
       ))}
       {editing && (
