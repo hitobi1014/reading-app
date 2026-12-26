@@ -357,6 +357,8 @@ model Book {
   /// 읽기 시작한 시각(서울, 23:54). 오래전 책처럼 모르면 비어 있어 날짜와 따로 둔다
   startedTime  String?
   finishedOn   DateTime?    @db.Date
+  /// 읽을 예정에서 정한 순서. 정하지 않은 책은 비어 있고 맨 뒤에 온다
+  sortOrder    Int?
   /// 이 책이 돕는 프로젝트. 진행률에는 넣지 않는다
   goalId       String?      @db.Uuid
   goal         Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)

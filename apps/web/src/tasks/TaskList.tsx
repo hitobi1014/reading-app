@@ -1,17 +1,8 @@
 import { useState } from 'react';
-import {
-  closestCenter,
-  type CollisionDetection,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  type Modifier,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { closestCenter, type CollisionDetection, DndContext, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { LIST_CLASS } from '@/components/list';
+import { processSortAccessibility, processVertical, useSortSensors } from '@/components/sortable';
 import type { Task } from './task';
 import { TaskDialog } from './TaskDialog';
 import { TaskRow } from './TaskRow';
@@ -26,8 +17,6 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
-const processVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
 // 같은 묶음 안에서만 자리를 바꾼다
 const processCollision: CollisionDetection = (args) => {
   const group = args.active.data.current?.sortable.containerId;
@@ -39,18 +28,13 @@ const processCollision: CollisionDetection = (args) => {
 
 export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onSaved }: Props) => {
   const [editing, setEditing] = useState<Task | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSortSensors();
   // 날짜별로 늘어놓은 목록에서는 날짜와 중요도가 모두 같아야 한 묶음이다
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
     const key = `${hasDate ? task.date : ''}/${task.priority}`;
     groups.set(key, [...(groups.get(key) ?? []), task]);
   }
-
-  const processName = (id: string | number) => tasks.find((task) => task.id === id)?.title;
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -71,17 +55,7 @@ export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onS
         collisionDetection={processCollision}
         modifiers={[processVertical]}
         onDragEnd={handleDragEnd}
-        accessibility={{
-          screenReaderInstructions: {
-            draggable: '스페이스 키로 집고, 위아래 방향키로 옮긴 뒤, 스페이스 키로 놓으세요. 취소하려면 Esc 키를 누르세요.',
-          },
-          announcements: {
-            onDragStart: ({ active }) => `‘${processName(active.id)}’ 집었어요.`,
-            onDragOver: ({ over }) => (over ? `‘${processName(over.id)}’ 자리예요.` : undefined),
-            onDragEnd: ({ active }) => `‘${processName(active.id)}’ 놓았어요.`,
-            onDragCancel: () => '옮기지 않았어요.',
-          },
-        }}
+        accessibility={processSortAccessibility(tasks)}
       >
         <ul className={LIST_CLASS}>
           {[...groups].map(([key, group]) => (

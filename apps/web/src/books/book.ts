@@ -15,6 +15,8 @@ export type Book = {
   /** 읽기 시작한 시각. 23:54. 모르면 null */
   startedTime: string | null;
   finishedOn: string | null;
+  /** 읽을 예정에서 정한 순서. 정하지 않았으면 null */
+  sortOrder: number | null;
   /** 이 책이 돕는 프로젝트 */
   goal: { id: string; title: string } | null;
   /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
@@ -88,6 +90,10 @@ export const processPositionError = (book: Book, start: number, end: number) => 
   if (limit && end > limit) return `${limit}${unit}까지 쓸 수 있어요.`;
   return end <= start ? `${start}${unit}보다 뒤를 써 주세요.` : '';
 };
+
+/** 정한 순서대로 놓고, 순서를 정하지 않은 책은 추가한 순서대로 뒤에 놓는다 */
+export const processSortPlanned = (books: BookListItem[]) =>
+  books.toSorted((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
 
 /** 방금 기록한 책이 맨 앞이고, 기록이 없으면 나중에 추가한 책이 앞이다 */
 export const processSortReading = (books: BookListItem[]) =>

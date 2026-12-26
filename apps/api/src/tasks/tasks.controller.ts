@@ -37,6 +37,19 @@ const REPEAT_RULES = [
 // 할 일과 함께 불러올 것
 export const TASK_INCLUDE = { tags: true, goal: true, milestone: true } as const;
 // 중요도끼리 묶고, 그 안에서는 끌어서 정한 순서
+/** 순서를 바꿀 때 보낸 id 목록 */
+export const processOrderIds = (body: unknown) => {
+  const { ids } = (body ?? {}) as { ids?: unknown };
+  if (
+    !Array.isArray(ids) ||
+    ids.length > MAX_ORDER_COUNT ||
+    !ids.every((id): id is string => typeof id === 'string' && UUID.test(id))
+  ) {
+    throw new BadRequestException('순서가 올바르지 않습니다');
+  }
+  return ids;
+};
+
 export const TASK_ORDER = [
   { priority: { sort: 'asc', nulls: 'last' } },
   { sortOrder: { sort: 'asc', nulls: 'last' } },
@@ -180,14 +193,7 @@ export class TasksController {
   @Put('order')
   @HttpCode(204)
   async sortTasks(@Req() req: LoginRequest, @Body() body: unknown) {
-    const { ids } = (body ?? {}) as { ids?: unknown };
-    if (
-      !Array.isArray(ids) ||
-      ids.length > MAX_ORDER_COUNT ||
-      !ids.every((id): id is string => typeof id === 'string' && UUID.test(id))
-    ) {
-      throw new BadRequestException('할 일의 순서가 올바르지 않습니다');
-    }
+    const ids = processOrderIds(body);
     await this.prisma.$transaction(
       ids.map((id, index) =>
         this.prisma.task.updateMany({ where: { id, userId: req.user.id }, data: { sortOrder: index } }),
