@@ -40,6 +40,7 @@ model User {
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
   goals          Goal[]
+  bodyLogs       BodyLog[]
   tasks          Task[]
   tags           Tag[]
   activityEvents ActivityEvent[]
@@ -69,6 +70,10 @@ enum GoalStatus {
 enum GoalMeasure {
   TASKS
   NUMBER
+  WEIGHT
+  MUSCLE
+  FAT_PERCENT
+  WAIST
 }
 
 /// 시작일과 목표일이 있는 프로젝트
@@ -81,9 +86,9 @@ model Goal {
   status      GoalStatus  @default(ACTIVE)
   startOn     DateTime    @db.Date
   dueOn       DateTime    @db.Date
-  /// 진행률을 재는 방식. TASKS는 끝낸 할 일의 비율, NUMBER는 체중 같은 숫자
+  /// 진행률을 재는 방식. TASKS는 끝낸 할 일의 비율, NUMBER는 GoalLog의 숫자, 나머지는 BodyLog의 수치
   measure     GoalMeasure @default(TASKS)
-  /// 아래 셋은 NUMBER일 때만 쓴다
+  /// 단위는 NUMBER일 때, 시작 값과 목표 값은 TASKS가 아닐 때만 쓴다
   unit        String?
   startValue  Float?
   targetValue Float?
@@ -135,6 +140,25 @@ model GoalLog {
   @@unique([goalId, date])
 }
 
+/// 그날 잰 몸의 수치. 프로젝트가 끝나도 이어지도록 프로젝트와 따로 둔다. 재지 않은 것은 비운다
+model BodyLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  /// 체중(kg)
+  weight     Float?
+  /// 골격근량(kg)
+  muscle     Float?
+  /// 체지방률(%)
+  fatPercent Float?
+  /// 허리둘레(cm)
+  waist      Float?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, date])
+}
+
 model Tag {
   id     String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid
@@ -148,9 +172,10 @@ model Tag {
 enum ActivityType {
   TASK
   GOAL_LOG
+  BODY_LOG
 }
 
-/// 집계용 기록. 원본은 refId가 가리키는 할 일이나 목표 기록이다
+/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록이다
 model ActivityEvent {
   id     String       @id @default(uuid()) @db.Uuid
   userId String       @db.Uuid

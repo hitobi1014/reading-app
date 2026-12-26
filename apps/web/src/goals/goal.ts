@@ -7,8 +7,8 @@ export type Goal = {
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
-  /** NUMBER면 할 일 대신 체중 같은 숫자로 진행률을 잰다 */
-  measure: 'TASKS' | 'NUMBER';
+  /** TASKS는 끝낸 할 일, NUMBER는 프로젝트에 적는 숫자, 나머지는 몸 기록의 수치로 진행률을 잰다 */
+  measure: 'TASKS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;
   startValue: number | null;
   targetValue: number | null;
@@ -66,6 +66,8 @@ export const processNumber = (text: string) => {
 
 export const processValueText = (value: number, unit: string | null) =>
   value.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + (unit ?? '');
+
+export const processHasTarget = ({ targetValue }: Goal) => typeof targetValue === 'number';
 
 /** 숫자로 재는 프로젝트의 지금 값과 목표 값 */
 export const processNumberText = ({ currentValue, targetValue, unit }: Goal) =>

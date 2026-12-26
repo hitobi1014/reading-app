@@ -14,6 +14,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Goal, type GoalLog, GoalStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
@@ -43,18 +44,20 @@ const processMeasureInput = (body: unknown, current?: Goal) => {
 
   const measure = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
   if (measure === 'TASKS') return { measure, unit: null, startValue: null, targetValue: null } as const;
-  if (measure !== 'NUMBER') throw new BadRequestException('재는 방식이 올바르지 않습니다');
+  if (measure !== 'NUMBER' && !processIsBodyMeasure(measure)) throw new BadRequestException('재는 방식이 올바르지 않습니다');
 
   const unit = input.unit === undefined ? (current?.unit ?? null) : input.unit;
   if (unit !== null && (typeof unit !== 'string' || unit.length > MAX_UNIT_LENGTH)) {
     throw new BadRequestException(`단위는 ${MAX_UNIT_LENGTH}자까지 쓸 수 있습니다`);
   }
 
+  // 몸의 수치는 단위가 정해져 있다
+  const isNumber = measure === 'NUMBER';
   const startValue = processValue(input.startValue === undefined ? current?.startValue : input.startValue);
   const targetValue = processValue(input.targetValue === undefined ? current?.targetValue : input.targetValue);
   if (startValue === targetValue) throw new BadRequestException('목표 값은 시작 값과 달라야 합니다');
 
-  return { measure, unit: unit?.trim() || null, startValue, targetValue } as const;
+  return { measure, unit: (isNumber && unit?.trim()) || null, startValue, targetValue } as const;
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
@@ -101,7 +104,7 @@ export class GoalsController {
 
   private async processGoals(goals: Goal[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
-    const [tasks, activities, logs] = await Promise.all([
+    const [tasks, activities, logs, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
@@ -111,13 +114,21 @@ export class GoalsController {
         orderBy: { date: 'desc' },
         distinct: ['goalId'],
       }),
+      goals.some(({ measure }) => processIsBodyMeasure(measure))
+        ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } })
+        : [],
     ]);
     const today = processToday();
     return goals.map((goal) => {
       const count = tasks.find(({ goalId }) => goalId === goal.id)?._count;
-      const lastActivityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
-      const { measure, unit, startValue, targetValue } = goal;
-      const currentValue = logs.find(({ goalId }) => goalId === goal.id)?.value ?? startValue;
+      const { measure, startValue, targetValue } = goal;
+      const metric = processIsBodyMeasure(measure) ? BODY_METRICS[measure] : null;
+      const bodyLog = metric && bodyLogs.find((log) => log[metric.field] !== null);
+      const currentValue =
+        (metric ? bodyLog?.[metric.field] : logs.find(({ goalId }) => goalId === goal.id)?.value) ?? startValue;
+      const activityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
+      // 몸 기록은 여러 프로젝트가 함께 쓰므로 활동 기록에 프로젝트가 적혀 있지 않다
+      const lastActivityOn = bodyLog && (!activityOn || bodyLog.date > activityOn) ? bodyLog.date : activityOn;
       const processRatio = () => {
         if (measure === 'TASKS') return count ? count.doneAt / count._all : null;
         return (currentValue! - startValue!) / (targetValue! - startValue!);
@@ -132,10 +143,10 @@ export class GoalsController {
         taskCount: count?._all ?? 0,
         doneCount: count?.doneAt ?? 0,
         measure,
-        unit,
+        unit: metric?.unit ?? goal.unit,
         startValue,
         targetValue,
-        currentValue: measure === 'NUMBER' ? currentValue : null,
+        currentValue: measure === 'TASKS' ? null : currentValue,
         ...processProgress(goal, processRatio(), lastActivityOn, today),
       };
     });

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { BODY_METRICS, type BodyLog, processBodyRequest } from '@/body/body';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -21,7 +22,8 @@ const MAX_MEMO_LENGTH = 5000;
 
 const MEASURES = [
   { value: 'TASKS', label: '끝낸 할 일' },
-  { value: 'NUMBER', label: '숫자' },
+  { value: 'WEIGHT', label: '몸 수치' },
+  { value: 'NUMBER', label: '다른 숫자' },
 ] as const;
 
 const OPTION_CLASS =
@@ -37,11 +39,13 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
   const [startText, setStartText] = useState(goal?.startValue?.toString() ?? '');
   const [targetText, setTargetText] = useState(goal?.targetValue?.toString() ?? '');
   const [unit, setUnit] = useState(goal?.unit ?? '');
+  const [bodyLogs, setBodyLogs] = useState<BodyLog[] | null>(null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingDue, setIsTypingDue] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const isPeriodWrong = dueOn <= startOn;
+  const bodyMetric = BODY_METRICS.find((metric) => metric.measure === measure);
   const startValue = processNumber(startText);
   const targetValue = processNumber(targetText);
   const isMeasured = measure === 'TASKS' || (startValue !== null && targetValue !== null && startValue !== targetValue);
@@ -50,11 +54,29 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
 
   const processMessage = () => {
     if (isPeriodWrong) return '목표일을 시작일보다 뒤로 골라 주세요.';
-    if (measure === 'NUMBER') {
+    if (measure !== 'TASKS') {
       if ((startText && startValue === null) || (targetText && targetValue === null)) return '값은 77.5처럼 숫자로 써 주세요.';
       if (startValue !== null && startValue === targetValue) return '목표 값을 시작 값과 다르게 써 주세요.';
     }
     return message;
+  };
+
+  // 몸 수치를 고르면 마지막으로 잰 값을 시작 값으로 채운다. 불러오지 못하면 직접 쓰면 된다
+  const handleMeasure = async (value: Goal['measure']) => {
+    setMeasure(value);
+    if (value === goal?.measure) {
+      setStartText(goal.startValue?.toString() ?? '');
+      return setTargetText(goal.targetValue?.toString() ?? '');
+    }
+    setStartText('');
+    setTargetText('');
+    const field = BODY_METRICS.find((metric) => metric.measure === value)?.field;
+    if (!field) return;
+    const response = bodyLogs ? null : await processBodyRequest('GET');
+    const logs: BodyLog[] = bodyLogs ?? (response?.ok ? await response.json() : []);
+    setBodyLogs(logs);
+    const latest = logs.find((log) => log[field] !== null)?.[field];
+    if (latest) setStartText(latest.toString());
   };
 
   const processSave = async () => {
@@ -63,7 +85,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
       return setMessage(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있어요. 지금은 ${memo.length}자예요.`);
     }
     setIsSending(true);
-    const number = measure === 'NUMBER' && { unit, startValue, targetValue };
+    const number = measure !== 'TASKS' && { unit, startValue, targetValue };
     const body = { title, memo, status, startOn, dueOn, measure, ...number };
     const response = await processGoalRequest(goal ? 'PATCH' : 'POST', goal && `/${goal.id}`, body);
     if (response?.ok) return onSaved(goal ? goal.id : (await response.json()).id);
@@ -166,7 +188,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
             </div>
           </dl>
           <div className="grid gap-3">
-            <fieldset className="grid grid-cols-2 gap-1">
+            <fieldset className="grid grid-cols-3 gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">진행률을 재는 방법</legend>
               {MEASURES.map(({ value, label }) => (
                 <label key={value} className={OPTION_CLASS}>
@@ -174,21 +196,41 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
                     type="radio"
                     name="goal-measure"
                     className="sr-only"
-                    checked={measure === value}
-                    onChange={() => setMeasure(value)}
+                    checked={measure === value || (value === 'WEIGHT' && !!bodyMetric)}
+                    onChange={() => handleMeasure(value)}
                   />
                   {label}
                 </label>
               ))}
             </fieldset>
-            {measure === 'NUMBER' && (
-              <div className="grid grid-cols-3 gap-2">
+            {bodyMetric && (
+              <fieldset className="grid grid-cols-4 gap-1">
+                <legend className="mb-1 text-sm text-muted-foreground">목표로 할 수치</legend>
+                {BODY_METRICS.map((metric) => (
+                  <label key={metric.measure} className={OPTION_CLASS}>
+                    <input
+                      type="radio"
+                      name="goal-body"
+                      className="sr-only"
+                      checked={metric === bodyMetric}
+                      onChange={() => handleMeasure(metric.measure)}
+                    />
+                    {metric.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {measure !== 'TASKS' && (
+              <div className={`grid gap-2 ${bodyMetric ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 {[
-                  { label: '시작 값', text: startText, placeholder: '80', onChange: setStartText },
-                  { label: '목표 값', text: targetText, placeholder: '72', onChange: setTargetText },
+                  { label: '시작 값', text: startText, placeholder: bodyMetric ? '' : '0', onChange: setStartText },
+                  { label: '목표 값', text: targetText, placeholder: bodyMetric ? '' : '100', onChange: setTargetText },
                 ].map(({ label, text, placeholder, onChange }) => (
                   <label key={label} className="grid gap-1">
-                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {label}
+                      {bodyMetric && ` (${bodyMetric.unit})`}
+                    </span>
                     <Input
                       placeholder={placeholder}
                       inputMode="decimal"
@@ -200,17 +242,19 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
                     />
                   </label>
                 ))}
-                <label className="grid gap-1">
-                  <span className="text-sm text-muted-foreground">단위</span>
-                  <Input
-                    placeholder="kg"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    maxLength={10}
-                    value={unit}
-                    onChange={(event) => setUnit(event.target.value)}
-                  />
-                </label>
+                {!bodyMetric && (
+                  <label className="grid gap-1">
+                    <span className="text-sm text-muted-foreground">단위</span>
+                    <Input
+                      placeholder="만원, 점"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      maxLength={10}
+                      value={unit}
+                      onChange={(event) => setUnit(event.target.value)}
+                    />
+                  </label>
+                )}
               </div>
             )}
           </div>

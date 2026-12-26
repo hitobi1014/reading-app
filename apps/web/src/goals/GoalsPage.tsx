@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
-import { type Goal, processGoalLabel, processGoalRequest, processIsOpen, processLongDate, processNumberText } from './goal';
+import { type Goal, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
@@ -84,8 +85,8 @@ export const GoalsPage = () => {
                         <GoalBar goal={goal} />
                         <span className="flex justify-between gap-3 text-sm text-muted-foreground">
                           <span>
-                            {goal.measure === 'NUMBER' && processNumberText(goal)}
-                            {goal.measure !== 'NUMBER' && goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
+                            {processHasTarget(goal) && processNumberText(goal)}
+                            {!processHasTarget(goal) && goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
                             {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')}
                             , {processLongDate(goal.dueOn)}까지
                           </span>
@@ -99,6 +100,14 @@ export const GoalsPage = () => {
             )}
           </section>
         ))}
+      {goals && (
+        <Link to="/body" className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-4 hover:bg-accent/50">
+          <span>
+            <strong>몸 기록</strong> <span className="text-sm text-muted-foreground">체중, 골격근량, 체지방률, 허리둘레</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
+        </Link>
+      )}
       {isAdding && (
         <GoalDialog onClose={() => setIsAdding(false)} onSaved={(id) => navigate(`/goals/${id}`)} />
       )}

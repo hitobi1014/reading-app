@@ -252,6 +252,7 @@ test('재는 방식에 맞는 값만 받는다', async () => {
   const number = { ...input, measure: 'NUMBER', startValue: 0, targetValue: 100 };
   for (const body of [
     { ...input, measure: 'TIME' },
+    { ...input, measure: 'WEIGHT' },
     { ...input, measure: 'NUMBER' },
     { ...number, targetValue: 0 },
     { ...number, startValue: '0' },
