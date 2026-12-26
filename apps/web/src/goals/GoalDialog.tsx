@@ -108,11 +108,11 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
           )}
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
             <dt>시작일</dt>
-            <dd>
+            <dd className="grid *:justify-start">
               <DatePicker name="시작일" date={startOn} text={processLongDate(startOn)} onChange={(date) => date && setStartOn(date)} />
             </dd>
             <dt>목표일</dt>
-            <dd>
+            <dd className="grid *:justify-start">
               <DatePicker
                 name="목표일"
                 date={dueOn}
