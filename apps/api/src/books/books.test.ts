@@ -406,3 +406,43 @@ test('독서 기록이 있는 날은 독서 습관에 저절로 세고, 습관�
   assert.equal(await processStatus('PUT', '', { ...input, title: '운동' }), 400);
   assert.equal(await processStatus('PUT', '', input), 204);
 });
+
+test('책을 프로젝트에 연결하면 읽은 기록도 그 프로젝트의 활동이 된다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const processGoal = (ownerId: string) =>
+    prisma.goal.create({ data: { userId: ownerId, title: '글쓰기', startOn: new Date(today), dueOn: new Date(today) } });
+  const first = await processGoal(userId);
+  const second = await processGoal(userId);
+  const processEvents = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId }, orderBy: { type: 'asc' } })).map(({ type, goalId }) => [
+      type,
+      goalId,
+    ]);
+
+  const bookId = await processId(cookie, '/books', { ...PAPER, status: 'READING', goalId: first.id });
+  await processId(cookie, `/books/${bookId}/logs`, { date: today, endValue: 10, status: 'FINISHED' });
+  assert.deepEqual(await processEvents(), [
+    ['READING', first.id],
+    ['FINISH', first.id],
+  ]);
+
+  const processPatch = async (body: object) => (await processRequest(cookie, 'PATCH', `/books/${bookId}`, body)).status;
+  assert.equal(await processPatch({ goalId: second.id }), 204);
+  assert.deepEqual(await processEvents(), [
+    ['READING', second.id],
+    ['FINISH', second.id],
+  ]);
+  // 보내지 않으면 그대로 남는다
+  assert.equal(await processPatch({ title: '새 제목' }), 204);
+  const processSaved = async () => (await (await processRequest(cookie, 'GET', `/books/${bookId}`)).json()) as { goal: unknown };
+  assert.deepEqual((await processSaved()).goal, { id: second.id, title: '글쓰기' });
+
+  const other = await processGoal((await processUser()).id);
+  assert.equal(await processPatch({ goalId: other.id }), 400);
+  assert.equal(await processPatch({ goalId: 'wrong' }), 400);
+
+  // 프로젝트를 삭제해도 책과 활동은 남는다
+  await prisma.goal.delete({ where: { id: second.id } });
+  assert.equal((await processSaved()).goal, null);
+  assert.equal((await processEvents()).length, 2);
+});

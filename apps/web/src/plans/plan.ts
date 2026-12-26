@@ -54,6 +54,8 @@ export type YearPlan = {
   /** 무엇이든 기록한 날. 날짜 순서 */
   recordedDays: string[];
   doneGoals: { id: string; title: string; doneOn: string }[];
+  /** 그해에 다 읽은 책 */
+  bookCount: number;
   taskCount: number;
   habitCount: number;
 };

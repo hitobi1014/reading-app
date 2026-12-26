@@ -20,6 +20,7 @@ import {
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
+import { processGoalId } from '../goals/goal-id.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
@@ -122,7 +123,16 @@ const processBookInput = (body: unknown, current?: Book) => {
   };
 };
 
-const processBook = ({ userId: _userId, createdAt: _createdAt, startedOn, finishedOn, ...book }: Book) => ({
+const GOAL_INCLUDE = { goal: { select: { id: true, title: true } } } satisfies Prisma.BookInclude;
+
+const processBook = ({
+  userId: _userId,
+  createdAt: _createdAt,
+  goalId: _goalId,
+  startedOn,
+  finishedOn,
+  ...book
+}: Prisma.BookGetPayload<{ include: typeof GOAL_INCLUDE }>) => ({
   ...book,
   startedOn: startedOn && startedOn.toISOString().slice(0, 10),
   finishedOn: finishedOn && finishedOn.toISOString().slice(0, 10),
@@ -163,7 +173,7 @@ export class BooksController {
   async getBooks(@Req() req: LoginRequest) {
     const where = { userId: req.user.id };
     const [books, logs] = await Promise.all([
-      this.prisma.book.findMany({ where, orderBy: { createdAt: 'asc' } }),
+      this.prisma.book.findMany({ where, include: GOAL_INCLUDE, orderBy: { createdAt: 'asc' } }),
       this.prisma.readingLog.groupBy({ by: ['bookId'], where, _max: { endValue: true, createdAt: true } }),
     ]);
     return books.map((book) => {
@@ -176,7 +186,7 @@ export class BooksController {
   async getBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const saved = await this.prisma.book.findUnique({
       where: { id, userId: req.user.id },
-      include: { logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] } },
+      include: { ...GOAL_INCLUDE, logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] } },
     });
     if (!saved) throw new NotFoundException('책이 없습니다');
     const { logs, ...book } = saved;
@@ -199,6 +209,7 @@ export class BooksController {
     const isbn13 = typeof input.isbn13 === 'string' ? processIsbn13(input.isbn13) : null;
     const data = {
       ...processBookInput(body),
+      goalId: await processGoalId(this.prisma, body, userId),
       userId,
       isbn13,
       coverUrl: processYes24Url(input.coverUrl),
@@ -214,6 +225,7 @@ export class BooksController {
     }
   }
 
+  // 프로젝트를 바꾸면 지금까지 읽은 것도 새 프로젝트의 활동이 된다
   @Patch(':id')
   @HttpCode(204)
   async updateBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -222,6 +234,7 @@ export class BooksController {
     const book = await this.prisma.book.findUnique({ where });
     if (!book) throw new NotFoundException('책이 없습니다');
     const data = processBookInput(body, book);
+    const goalId = await processGoalId(this.prisma, body, userId);
 
     const { _max: last } = await this.prisma.readingLog.aggregate({ where: { bookId: id, userId }, _max: { endValue: true } });
     if (last.endValue !== null) {
@@ -232,7 +245,11 @@ export class BooksController {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.book.update({ where, data });
+      const { goalId: newGoalId, logs } = await tx.book.update({
+        where,
+        data: { ...data, goalId },
+        include: { logs: { select: { id: true } } },
+      });
       const event = { userId, type: 'FINISH' as const, refId: id };
       if (data.status !== 'FINISHED' || !data.finishedOn) {
         await tx.activityEvent.deleteMany({ where: event });
@@ -240,11 +257,17 @@ export class BooksController {
         // 앱을 쓰기 전에 읽은 책은 활동으로 세지 않으려고, 읽는 중이던 책만 남긴다
         await tx.activityEvent.upsert({
           where: { type_refId: { type: 'FINISH', refId: id } },
-          create: { ...event, date: data.finishedOn },
+          create: { ...event, date: data.finishedOn, goalId: newGoalId },
           update: { date: data.finishedOn },
         });
       } else {
         await tx.activityEvent.updateMany({ where: event, data: { date: data.finishedOn } });
+      }
+      if (newGoalId !== book.goalId) {
+        await tx.activityEvent.updateMany({
+          where: { userId, type: { in: ['READING', 'FINISH'] }, refId: { in: [id, ...logs.map((log) => log.id)] } },
+          data: { goalId: newGoalId },
+        });
       }
     });
   }

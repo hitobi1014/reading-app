@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
+import { GoalPicker } from '@/tasks/GoalPicker';
 import { processToday } from '@/tasks/task';
 import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, processNowTime, type SearchItem, TOTAL_UNITS } from './book';
 import { BookCover } from './BookCover';
@@ -37,6 +38,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [startedOn, setStartedOn] = useState(book?.startedOn ?? null);
   const [startedTime, setStartedTime] = useState(book?.startedTime ?? null);
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
+  const [goal, setGoal] = useState(book?.goal ?? null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingFinish, setIsTypingFinish] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -85,6 +87,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
       progressUnit: unit,
       total,
       status,
+      goalId: goal?.id ?? null,
       ...(status !== 'PLANNED' && { startedOn: startShown, startedTime }),
       ...(isFinished && { finishedOn }),
       ...(item && { isbn13: item.isbn13, coverUrl: item.coverUrl, sourceUrl: item.sourceUrl }),
@@ -261,6 +264,10 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               )}
             </dl>
           )}
+          <div className="grid justify-items-start gap-1">
+            <p className="text-sm text-muted-foreground">이 책이 돕는 프로젝트 (선택)</p>
+            <GoalPicker goal={goal} onChange={(picked) => setGoal(picked)} />
+          </div>
           <p role="alert" className="text-destructive empty:hidden">
             {inputMessage || message}
           </p>

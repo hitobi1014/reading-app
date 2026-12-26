@@ -79,6 +79,9 @@ export const YearPage = () => {
                       ))}
                     </li>
                     <li className="flex justify-between gap-3 px-4 py-3">
+                      완독한 책 <strong className="tabular-nums">{plan.bookCount}권</strong>
+                    </li>
+                    <li className="flex justify-between gap-3 px-4 py-3">
                       할 일 <strong className="tabular-nums">{plan.taskCount}개</strong>
                     </li>
                     <li className="flex justify-between gap-3 px-4 py-3">

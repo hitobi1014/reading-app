@@ -71,7 +71,7 @@ export class ReadingLogsController {
     return this.prisma
       .$transaction(async (tx) => {
         const { id } = await tx.readingLog.create({ data: { userId, bookId, ...data } });
-        await tx.activityEvent.create({ data: { userId, type: 'READING', date: data.date, refId: id } });
+        await tx.activityEvent.create({ data: { userId, type: 'READING', date: data.date, refId: id, goalId: book.goalId } });
         await processReadingDay(tx, userId, data.date);
         await tx.book.update({
           where: { id: bookId, userId },
@@ -85,7 +85,7 @@ export class ReadingLogsController {
         if (picked === 'FINISHED') {
           await tx.activityEvent.upsert({
             where: { type_refId: { type: 'FINISH', refId: bookId } },
-            create: { userId, type: 'FINISH', date: data.date, refId: bookId },
+            create: { userId, type: 'FINISH', date: data.date, refId: bookId, goalId: book.goalId },
             update: { date: data.date },
           });
         }
