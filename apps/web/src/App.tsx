@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { BodyPage } from './body/BodyPage';
+import { BookPage } from './books/BookPage';
+import { BookSearchPage } from './books/BookSearchPage';
+import { LibraryPage } from './books/LibraryPage';
 import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
@@ -15,7 +18,6 @@ import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import type { Theme } from './ThemeSettings';
 import { TodayPage } from './TodayPage';
-import { UpcomingPage } from './UpcomingPage';
 
 export type Me = Theme & { nickname: string; role: 'ADMIN' | 'MEMBER' };
 
@@ -135,10 +137,9 @@ export const App = () => {
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
           <Route path="/habits/:id" element={<HabitPage />} />
-          <Route
-            path="/library"
-            element={<UpcomingPage title="서재" text="책을 찾아 담고 읽은 쪽을 남길 수 있게 준비하고 있어요." />}
-          />
+          <Route path="/library" element={<LibraryPage />} />
+          <Route path="/library/add" element={<BookSearchPage />} />
+          <Route path="/library/:id" element={<BookPage />} />
           <Route
             path="/me"
             element={

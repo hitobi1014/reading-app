@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthController } from './auth/auth.controller.js';
 import { BodyController } from './body/body.controller.js';
+import { BooksController } from './books/books.controller.js';
 import { GoalsController } from './goals/goals.controller.js';
 import { HabitsController } from './habits/habits.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -25,6 +26,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     BodyController,
     HabitsController,
     PlansController,
+    BooksController,
   ],
   providers: [PrismaService],
 })

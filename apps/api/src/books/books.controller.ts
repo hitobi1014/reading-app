@@ -1,0 +1,192 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Logger,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
+import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
+import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma.service.js';
+import { processDate, processToday } from '../tasks/task-date.js';
+import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
+
+const MAX_TITLE_LENGTH = 300;
+const MAX_NAME_LENGTH = 300;
+const MAX_QUERY_LENGTH = 100;
+const MAX_TOTAL = 100_000;
+
+/** 책 종류마다 고를 수 있는 기록 단위 */
+const FORMAT_UNITS: Record<BookFormat, ProgressUnit[]> = {
+  PAPER: ['PAGE'],
+  EBOOK: ['PERCENT', 'PAGE'],
+  AUDIOBOOK: ['MINUTE'],
+  WEB_NOVEL: ['EPISODE'],
+};
+
+const processIsFormat = (value: unknown): value is BookFormat => typeof value === 'string' && Object.hasOwn(FORMAT_UNITS, value);
+
+const processIsStatus = (value: unknown): value is BookStatus => Object.values(BookStatus).some((status) => status === value);
+
+const processName = (value: unknown) => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > MAX_NAME_LENGTH) {
+    throw new BadRequestException(`저자와 출판사는 ${MAX_NAME_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return value.trim() || null;
+};
+
+// 상태를 바꾸면 날짜를 자동으로 채우고, 날짜를 함께 보내면 그 날짜를 쓴다
+const processDates = (status: BookStatus, input: { startedOn?: unknown; finishedOn?: unknown }, current?: Book) => {
+  const today = processToday();
+  const processInput = (value: unknown, saved: Date | null | undefined) =>
+    value === undefined ? (saved ?? null) : value === null ? null : processDate(value);
+
+  if (status === 'PLANNED') return { startedOn: null, finishedOn: null };
+  const startedOn = processInput(input.startedOn, current?.startedOn) ?? (status === 'READING' ? today : null);
+  const finishedOn = status === 'FINISHED' ? (processInput(input.finishedOn, current?.finishedOn) ?? today) : null;
+  if ([startedOn, finishedOn].some((date) => date && date > today)) {
+    throw new BadRequestException('아직 오지 않은 날은 고를 수 없습니다');
+  }
+  if (startedOn && finishedOn && finishedOn < startedOn) {
+    throw new BadRequestException('다 읽은 날은 시작한 날보다 앞설 수 없습니다');
+  }
+  return { startedOn, finishedOn };
+};
+
+// 요청에 없는 값은 current에 있던 값을 그대로 쓴다
+const processBookInput = (body: unknown, current?: Book) => {
+  const input = (body ?? {}) as Record<string, unknown>;
+
+  const title = input.title === undefined ? current?.title : input.title;
+  if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE_LENGTH) {
+    throw new BadRequestException(`제목은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
+  }
+
+  const format = input.format === undefined ? current?.format : input.format;
+  if (!processIsFormat(format)) throw new BadRequestException('책 종류가 올바르지 않습니다');
+  const unit = input.progressUnit === undefined ? current?.progressUnit : input.progressUnit;
+  const progressUnit = FORMAT_UNITS[format].find((item) => item === unit);
+  if (!progressUnit) throw new BadRequestException('기록 단위가 책 종류와 맞지 않습니다');
+
+  const total = input.total === undefined ? (current?.total ?? null) : input.total;
+  if (total !== null && (typeof total !== 'number' || !Number.isInteger(total) || total < 1 || total > MAX_TOTAL)) {
+    throw new BadRequestException(`전체 분량은 1부터 ${MAX_TOTAL}까지의 숫자입니다`);
+  }
+
+  const status = input.status === undefined ? current?.status : input.status;
+  if (!processIsStatus(status)) throw new BadRequestException('상태가 올바르지 않습니다');
+
+  return {
+    title: title.trim(),
+    author: input.author === undefined && current ? current.author : processName(input.author),
+    publisher: input.publisher === undefined && current ? current.publisher : processName(input.publisher),
+    format,
+    progressUnit,
+    total,
+    status,
+    ...processDates(status, input, current),
+  };
+};
+
+const processBook = ({ userId: _userId, createdAt: _createdAt, startedOn, finishedOn, ...book }: Book) => ({
+  ...book,
+  startedOn: startedOn && startedOn.toISOString().slice(0, 10),
+  finishedOn: finishedOn && finishedOn.toISOString().slice(0, 10),
+});
+
+@Controller('books')
+@UseGuards(LoginGuard)
+export class BooksController {
+  private readonly logger = new Logger(BooksController.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('search')
+  async searchBooks(@Req() req: LoginRequest, @Query('q') q: unknown, @Query('type') type: unknown) {
+    if (typeof q !== 'string' || !q.trim() || q.length > MAX_QUERY_LENGTH) {
+      throw new BadRequestException(`검색어는 1자부터 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
+    }
+    if (!processIsSearchType(type)) throw new BadRequestException('검색할 종류가 올바르지 않습니다');
+    if (!process.env.YES24_API_KEY) {
+      this.logger.error('YES24_API_KEY가 비어 있어 책을 검색할 수 없습니다');
+      throw new ServiceUnavailableException('책 검색이 아직 설정되지 않았습니다');
+    }
+
+    const items = await processYes24Search(q.trim(), type).catch((error: unknown) => {
+      this.logger.error('YES24 검색 실패', error instanceof Error ? error.stack : error);
+      throw new BadGatewayException('YES24에서 책을 찾지 못했습니다');
+    });
+    const isbns = items.flatMap(({ isbn13 }) => isbn13 ?? []);
+    const books = await this.prisma.book.findMany({ where: { userId: req.user.id, isbn13: { in: isbns } } });
+    return items.map((item) => ({
+      ...item,
+      /** 이미 서재에 있는 책이면 그 책 */
+      bookId: books.find(({ isbn13 }) => isbn13 === item.isbn13)?.id ?? null,
+    }));
+  }
+
+  @Get()
+  async getBooks(@Req() req: LoginRequest) {
+    const books = await this.prisma.book.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'asc' } });
+    return books.map(processBook);
+  }
+
+  @Get(':id')
+  async getBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const book = await this.prisma.book.findUnique({ where: { id, userId: req.user.id } });
+    if (!book) throw new NotFoundException('책이 없습니다');
+    return processBook(book);
+  }
+
+  @Post()
+  async createBook(@Req() req: LoginRequest, @Body() body: unknown) {
+    const userId = req.user.id;
+    const input = (body ?? {}) as { isbn13?: unknown; coverUrl?: unknown; sourceUrl?: unknown };
+    const isbn13 = typeof input.isbn13 === 'string' ? processIsbn13(input.isbn13) : null;
+    const data = {
+      ...processBookInput(body),
+      userId,
+      isbn13,
+      coverUrl: processYes24Url(input.coverUrl),
+      sourceUrl: processYes24Url(input.sourceUrl),
+    };
+    try {
+      const { id } = await this.prisma.book.create({ data });
+      return { id };
+    } catch (error) {
+      if (!isbn13 || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+      const book = await this.prisma.book.findUnique({ where: { userId_isbn13: { userId, isbn13 } } });
+      throw new ConflictException({ message: '이미 서재에 있는 책입니다', id: book?.id });
+    }
+  }
+
+  @Patch(':id')
+  @HttpCode(204)
+  async updateBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const where = { id, userId: req.user.id };
+    const book = await this.prisma.book.findUnique({ where });
+    if (!book) throw new NotFoundException('책이 없습니다');
+    await this.prisma.book.update({ where, data: processBookInput(body, book) });
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async deleteBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const { count } = await this.prisma.book.deleteMany({ where: { id, userId: req.user.id } });
+    if (count === 0) throw new NotFoundException('책이 없습니다');
+  }
+}

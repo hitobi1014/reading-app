@@ -45,6 +45,7 @@ model User {
   plans          Plan[]
   tasks          Task[]
   tags           Tag[]
+  books          Book[]
   activityEvents ActivityEvent[]
 
   @@unique([provider, providerUserId])
@@ -304,4 +305,48 @@ model ActivityEvent {
 
   @@unique([type, refId])
   @@index([userId, date])
+}
+
+enum BookFormat {
+  PAPER
+  EBOOK
+  AUDIOBOOK
+  WEB_NOVEL
+}
+
+enum ProgressUnit {
+  PAGE
+  PERCENT
+  MINUTE
+  EPISODE
+}
+
+enum BookStatus {
+  PLANNED
+  READING
+  FINISHED
+  DROPPED
+}
+
+model Book {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @db.Uuid
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  author       String?
+  publisher    String?
+  isbn13       String?
+  /// YES24의 표지와 상품 페이지 주소. 직접 입력한 책은 비어 있다
+  coverUrl     String?
+  sourceUrl    String?
+  format       BookFormat
+  progressUnit ProgressUnit
+  /// 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차. 모르면 비어 있다
+  total        Int?
+  status       BookStatus
+  startedOn    DateTime?    @db.Date
+  finishedOn   DateTime?    @db.Date
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, isbn13])
 }
