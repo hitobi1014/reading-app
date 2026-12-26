@@ -298,17 +298,19 @@ enum NoteType {
 }
 
 model Note {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bookId    String   @db.Uuid
-  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  type      NoteType
-  content   String
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId      String    @db.Uuid
+  book        Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  type        NoteType
+  content     String
   /// 책의 기록 단위(쪽, %, 분, 화)로 적는다. 적지 않으면 비어 있다
-  position  Float?
-  date      DateTime @db.Date
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  position    Float?
+  date        DateTime  @db.Date
+  /// 오늘의 메모로 마지막에 보여 준 날. 아직 보여 준 적이 없으면 비어 있다
+  lastShownOn DateTime? @db.Date
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([bookId])
   @@index([userId, date])

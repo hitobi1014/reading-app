@@ -15,7 +15,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type Note, NoteType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processToday } from '../tasks/task-date.js';
+import { processToday } from '../tasks/task-date.js';
 import { processIsPosition, processLimit } from './reading-logs.controller.js';
 
 const MAX_CONTENT_LENGTH = 5000;
@@ -52,13 +52,16 @@ export class NotesController {
     if (!book) throw new NotFoundException('책이 없습니다');
     const data = processNoteInput(body, book);
 
-    // 지운 메모를 되돌릴 때는 원래 쓴 날을 함께 보낸다
-    const { date: dateText } = body as { date?: unknown };
-    const date = dateText === undefined ? processToday() : processDate(dateText);
-    if (!date || date > processToday()) throw new BadRequestException('오늘이나 지난 날짜를 골라 주세요');
+    // 지운 메모를 되돌릴 때는 원래 남긴 시각을 함께 보낸다
+    const { createdAt: input } = body as { createdAt?: unknown };
+    const createdAt = input === undefined ? new Date() : new Date(typeof input === 'string' ? input : NaN);
+    if (Number.isNaN(createdAt.getTime()) || createdAt > new Date()) {
+      throw new BadRequestException('메모를 남긴 시각이 올바르지 않습니다');
+    }
+    const date = processToday(createdAt);
 
     return this.prisma.$transaction(async (tx) => {
-      const { id } = await tx.note.create({ data: { ...data, date, userId, bookId } });
+      const { id } = await tx.note.create({ data: { ...data, date, createdAt, userId, bookId } });
       await tx.activityEvent.create({ data: { userId, type: 'NOTE', date, refId: id, goalId: book.goalId } });
       return { id };
     });

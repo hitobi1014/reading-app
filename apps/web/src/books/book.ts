@@ -38,7 +38,7 @@ export type Note = {
   content: string;
   /** 책의 기록 단위로 적은 위치. 적지 않았으면 null */
   position: number | null;
-  date: string;
+  createdAt: string;
 };
 
 export type BookDetail = Book & { logs: ReadingLog[]; notes: Note[] };
