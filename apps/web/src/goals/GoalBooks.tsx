@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
-import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent } from '@/books/book';
+import { BOOK_STATUSES, type BookListItem, processBookRequest, processPendingBook, processPercent } from '@/books/book';
 import { BookCover } from '@/books/BookCover';
 import { ProgressBar } from '@/books/ProgressBar';
 import { LIST_CLASS } from '@/components/list';
@@ -18,7 +18,7 @@ export const GoalBooks = ({ goalId }: Props) => {
   const processLoad = async () => {
     const response = await processBookRequest('GET');
     setIsFailed(!response?.ok);
-    if (response?.ok) setBooks(await response.json());
+    if (response?.ok) setBooks(((await response.json()) as BookListItem[]).map(processPendingBook));
   };
 
   useEffect(() => {

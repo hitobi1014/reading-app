@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../prisma.service.js';
-import { UUID } from '../tasks/tasks.controller.js';
+import { UUID } from '../client-id.js';
 
 /** 요청에 담긴 프로젝트가 내 것인지 확인한다. 보내지 않으면 undefined라서 전에 연결한 프로젝트가 그대로 남는다 */
 export const processGoalId = async (prisma: PrismaService, body: unknown, userId: string) => {

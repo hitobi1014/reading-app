@@ -1,3 +1,4 @@
+import { processRequest } from '@/offline';
 import type { Task } from '@/tasks/task';
 
 export type Milestone = { id: string; title: string; dueOn: string };
@@ -85,8 +86,4 @@ export const processAddMonths = (date: string, months: number) => {
 };
 
 export const processGoalRequest = (method: string, path = '', body?: object) =>
-  fetch(`/api/goals${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  }).catch(() => null);
+  processRequest(method, `/api/goals${path}`, body);

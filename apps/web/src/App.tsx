@@ -18,11 +18,12 @@ import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { StatsPage } from './stats/StatsPage';
 import type { Theme } from './settings/ThemeSettings';
+import { processFlush } from './offline';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import { TodayPage } from './TodayPage';
 
-export type Me = Theme & { nickname: string; role: 'ADMIN' | 'MEMBER' };
+export type Me = Theme & { id: string; nickname: string; role: 'ADMIN' | 'MEMBER' };
 
 const LOGIN_MESSAGE: Record<string, string> = {
   invite_required: '아직 가입하지 않은 계정이에요. 초대 코드를 먼저 확인해 주세요.',
@@ -42,6 +43,9 @@ const CONNECTION_MESSAGE = '서버에 연결하지 못했어요. 잠시 뒤 다�
 // 구글은 카카오톡 안의 브라우저에서 로그인을 막는다
 const isKakaoBrowser = /KAKAOTALK/i.test(navigator.userAgent);
 const externalBrowserUrl = `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`;
+
+/** 오프라인에서 보려고 기기에 남겨 둔 서버의 응답을 지운다. 이름은 vite.config.ts에서 정한다. http 주소에서는 caches가 없다 */
+const processClearCache = async () => window.caches?.delete('api');
 
 export const App = () => {
   const [me, setMe] = useState<Me | null>(null);
@@ -83,7 +87,11 @@ export const App = () => {
     const response = await fetch('/api/me').catch(() => null);
     if (response?.ok) {
       localStorage.removeItem('invite');
-      setMe(await response.json());
+      const loaded: Me = await response.json();
+      // 한 기기에서 다른 사람이 로그인하면 앞사람의 내용이 오프라인에서 보이지 않게 지운다
+      if (localStorage.getItem('userId') !== loaded.id) await processClearCache();
+      localStorage.setItem('userId', loaded.id);
+      setMe(loaded);
     } else if (response?.status !== 401) {
       setMessage(CONNECTION_MESSAGE);
     } else if (invite) {
@@ -107,7 +115,16 @@ export const App = () => {
     }
   }, [me]);
 
+  useEffect(() => {
+    // 화면을 옮기지 않아도 연결되면 바로 못 보낸 기록을 보낸다
+    const handleOnline = () => void processFlush();
+    addEventListener('online', handleOnline);
+    return () => removeEventListener('online', handleOnline);
+  }, []);
+
   const handleLogout = () => {
+    void processClearCache();
+    localStorage.removeItem('userId');
     setMe(null);
     setIsVerified(false);
     setCode('');

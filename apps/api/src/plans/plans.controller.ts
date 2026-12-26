@@ -5,7 +5,8 @@ import { processPercent } from '../goals/goal-progress.js';
 import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processDate, processToday, processWeekStart, SEOUL_OFFSET } from '../tasks/task-date.js';
-import { processTask, TASK_INCLUDE, TASK_ORDER, UUID } from '../tasks/tasks.controller.js';
+import { UUID } from '../client-id.js';
+import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
 
 const MAX_FOCUS_COUNT = 3;
 const MAX_LINE_LENGTH = 200;

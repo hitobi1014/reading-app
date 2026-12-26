@@ -1,4 +1,5 @@
 import type { Milestone } from '@/goals/goal';
+import { processRequest } from '@/offline';
 import { processAddDays, processToday, processWeekday, type Task } from '@/tasks/task';
 
 export type Focus = {
@@ -85,8 +86,4 @@ export const processSummary = ({ startOn, focuses, doneCount, focusDoneCount }: 
 };
 
 export const processPlanRequest = (method: string, path: string, body?: object) =>
-  fetch(`/api/plans/${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  }).catch(() => null);
+  processRequest(method, `/api/plans/${path}`, body);

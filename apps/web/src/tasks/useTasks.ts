@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NoticeContent } from './Notice';
-import { processTaskRequest, type Task } from './task';
+import { processPendingTasks, processSendDone, processTaskRequest, type Task } from './task';
 
 export const useTasks = () => {
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -15,7 +15,7 @@ export const useTasks = () => {
     const loaded: Task[] | null = response?.ok ? await response.json() : null;
     if (request !== lastRequest.current) return;
     setIsFailed(!loaded);
-    if (loaded) setTasks(loaded);
+    if (loaded) setTasks(processPendingTasks(loaded, () => true));
   };
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export const useTasks = () => {
     setTasks((current) => current && current.map((item) => (item.id === task.id ? { ...item, doneAt } : item)));
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
 
-    const response = await processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`);
+    const response = await processSendDone(task, doneAt);
     if (!response?.ok) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
     if (request === lastRequest.current) await processLoad();
   };

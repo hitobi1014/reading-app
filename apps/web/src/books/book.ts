@@ -1,3 +1,5 @@
+import { processPending, processRequest } from '@/offline';
+
 export type Book = {
   id: string;
   title: string;
@@ -144,9 +146,27 @@ export const processSortPlanned = (books: BookListItem[]) =>
 export const processSortReading = (books: BookListItem[]) =>
   books.toReversed().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
 
-export const processBookRequest = (method: string, path = '', body?: object) =>
-  fetch(`/api/books${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  }).catch(() => null);
+export const processBookRequest = (method: string, path = '', body?: object) => processRequest(method, `/api/books${path}`, body);
+
+/** 아직 서버에 보내지 못한 독서 기록, 상태, 메모를 책에 더한다 */
+export const processPendingBook = <T extends Book & { lastLogAt?: string | null; logs?: ReadingLog[]; notes?: Note[] }>(
+  book: T,
+): T =>
+  processPending().reduce((current, { id, method, url, body, createdAt, error }) => {
+    if (error) return current;
+    if (method === 'PATCH' && url === `/api/books/${book.id}`) return { ...current, ...body };
+    if (method !== 'POST') return current;
+    if (url === `/api/books/${book.id}/notes`) {
+      return { ...current, notes: current.notes && [{ ...body, id } as Note, ...current.notes] };
+    }
+    if (url !== `/api/books/${book.id}/logs`) return current;
+    const { status, ...log } = body as Omit<ReadingLog, 'id'> & { status?: Book['status'] };
+    return {
+      ...current,
+      status: status ?? current.status,
+      finishedOn: status === 'FINISHED' ? log.date : current.finishedOn,
+      position: Math.max(current.position, log.endValue),
+      lastLogAt: createdAt,
+      logs: current.logs && [{ ...log, id }, ...current.logs],
+    };
+  }, book);

@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
+import { processClientId } from '../client-id.js';
 import { type Book, Prisma, type ReadingLog } from '../generated/prisma/client.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
@@ -61,6 +62,8 @@ export class ReadingLogsController {
   async createLog(@Req() req: LoginRequest, @Param('bookId', ParseUUIDPipe) bookId: string, @Body() body: unknown) {
     const userId = req.user.id;
     const book = await this.processBook(userId, bookId);
+    const clientId = processClientId(body);
+    if (book.logs.some((log) => log.id === clientId)) return { id: clientId };
     const data = processLogInput(body, book);
 
     // 기록하면서 잠시 중단, 그만 읽기, 완독으로 함께 바꿀 수 있다
@@ -73,7 +76,7 @@ export class ReadingLogsController {
 
     return this.prisma
       .$transaction(async (tx) => {
-        const { id } = await tx.readingLog.create({ data: { userId, bookId, ...data } });
+        const { id } = await tx.readingLog.create({ data: { id: clientId, userId, bookId, ...data } });
         await tx.activityEvent.create({ data: { userId, type: 'READING', date: data.date, refId: id, goalId: book.goalId } });
         await processReadingDay(tx, userId, data.date);
         await tx.book.update({
@@ -94,7 +97,13 @@ export class ReadingLogsController {
         }
         return { id };
       })
-      .catch(processConflict);
+      .catch(async (error: unknown) => {
+        // 같은 기록이 동시에 두 번 왔으면 먼저 저장된 것이 있다
+        if (clientId && (await this.prisma.readingLog.findUnique({ where: { id: clientId, bookId, userId } }))) {
+          return { id: clientId };
+        }
+        return processConflict(error);
+      });
   }
 
   @Patch(':id')

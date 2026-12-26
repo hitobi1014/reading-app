@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -15,7 +16,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { Goal, Milestone, Prisma, Tag, Task } from '../generated/prisma/client.js';
+import { processClientId, processClientTime, UUID } from '../client-id.js';
+import { type Goal, type Milestone, Prisma, type Tag, type Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processNextDate, processToday, SEOUL_OFFSET } from './task-date.js';
 
@@ -25,7 +27,6 @@ const MAX_TAG_COUNT = 10;
 const MAX_ORDER_COUNT = 500;
 // 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
 const TAG_NAME = /^[^\s#]{1,30}$/;
-export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 // WEEKLY:1,3은 매주 월요일과 수요일, WEEKLY/2:1,3은 2주마다 월요일과 수요일이다
 const REPEAT_RULES = [
   /^DAILY(\/([2-9]|[1-9]\d))?$/,
@@ -81,10 +82,7 @@ export const processTask = ({
 });
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
-const processTaskInput = (
-  body: unknown,
-  current: Pick<Task, 'title' | 'description' | 'priority' | 'date' | 'repeatRule'>,
-) => {
+const processTaskInput = (body: unknown, current: Pick<Task, 'title' | 'description' | 'priority' | 'date' | 'repeatRule'>) => {
   const input = (body ?? {}) as {
     title?: unknown;
     description?: unknown;
@@ -177,15 +175,18 @@ export class TasksController {
   async createTask(@Req() req: LoginRequest, @Body() body: unknown) {
     const userId = req.user.id;
     const input = processTaskInput(body, { title: '', description: null, priority: null, date: null, repeatRule: null });
-    const task = await this.prisma.task.create({
-      data: {
-        ...input,
-        ...(await this.processGoalInput(body, userId, { goalId: null, milestoneId: null })),
-        userId,
-        tags: { connectOrCreate: processTagInput(body, userId) },
-      },
-      include: TASK_INCLUDE,
-    });
+    const id = processClientId(body);
+    const goalInput = await this.processGoalInput(body, userId, { goalId: null, milestoneId: null });
+    const tags = { connectOrCreate: processTagInput(body, userId) };
+    const task = await this.prisma.task
+      .create({ data: { ...input, ...goalInput, id, userId, tags }, include: TASK_INCLUDE })
+      .catch(async (error: unknown) => {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+        // 같은 할 일을 다시 보냈으면 먼저 저장된 것이 있다
+        const saved = id && (await this.prisma.task.findUnique({ where: { id, userId }, include: TASK_INCLUDE }));
+        if (!saved) throw new ConflictException('이미 쓰고 있는 고유 번호입니다');
+        return saved;
+      });
     return processTask(task);
   }
 
@@ -195,9 +196,7 @@ export class TasksController {
   async sortTasks(@Req() req: LoginRequest, @Body() body: unknown) {
     const ids = processOrderIds(body);
     await this.prisma.$transaction(
-      ids.map((id, index) =>
-        this.prisma.task.updateMany({ where: { id, userId: req.user.id }, data: { sortOrder: index } }),
-      ),
+      ids.map((id, index) => this.prisma.task.updateMany({ where: { id, userId: req.user.id }, data: { sortOrder: index } })),
     );
   }
 
@@ -224,7 +223,10 @@ export class TasksController {
         include: TASK_INCLUDE,
       }),
       // 이미 끝낸 할 일이면 기록도 새 프로젝트로 옮긴다
-      this.prisma.activityEvent.updateMany({ where: { userId: req.user.id, type: 'TASK', refId: id }, data: { goalId: goalInput.goalId } }),
+      this.prisma.activityEvent.updateMany({
+        where: { userId: req.user.id, type: 'TASK', refId: id },
+        data: { goalId: goalInput.goalId },
+      }),
     ]);
     return processTask(updated);
   }
@@ -242,17 +244,19 @@ export class TasksController {
 
   @Put(':id/done')
   @HttpCode(204)
-  async completeTask(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
+  async completeTask(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     const userId = req.user.id;
+    const doneAt = processClientTime((body as { doneAt?: unknown } | undefined)?.doneAt);
     await this.prisma.$transaction(async (tx) => {
       // 두 번 눌러도 기록과 다음 할 일이 하나만 생기도록, 끝내지 않은 것만 바꾸고 바뀐 수를 본다
-      const { count } = await tx.task.updateMany({ where: { id, userId, doneAt: null }, data: { doneAt: new Date() } });
+      const { count } = await tx.task.updateMany({ where: { id, userId, doneAt: null }, data: { doneAt } });
       const task = await tx.task.findUnique({ where: { id, userId }, include: { next: true, tags: true } });
       if (!task) throw new NotFoundException('할 일이 없습니다');
       if (count === 0) return;
 
-      const today = processToday();
-      await tx.activityEvent.create({ data: { userId, type: 'TASK', date: today, refId: id, goalId: task.goalId } });
+      await tx.activityEvent.create({
+        data: { userId, type: 'TASK', date: processToday(doneAt), refId: id, goalId: task.goalId },
+      });
       if (task.repeatRule && task.date && !task.next) {
         await tx.task.create({
           data: {
@@ -265,7 +269,7 @@ export class TasksController {
             milestoneId: task.milestoneId,
             tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
-            date: processNextDate(task.repeatRule, task.date, today),
+            date: processNextDate(task.repeatRule, task.date, processToday()),
             repeatRule: task.repeatRule,
             previousId: id,
           },

@@ -180,6 +180,19 @@ export const processHabitWeek = (habit: HabitWithLogs, weekStartOn: Date) => {
   };
 };
 
+/** 오늘 할 차례인데 아직 하지 않은 습관인지. 주에 며칠인 습관은 이번 주 목표를 채우면 남지 않은 것으로 본다 */
+export const processIsLeft = (habit: HabitWithLogs, today: Date) => {
+  const { startOn, durationDays, targets } = habit;
+  const { frequency, weekdays, intervalDays, isPaused } = targets[0];
+  const days = (today.getTime() - startOn.getTime()) / DAY;
+  if (isPaused || days < 0 || (durationDays && days >= durationDays)) return false;
+  if (habit.logs.some((log) => log.date.getTime() === today.getTime() && processIsLogDone(habit, log))) return false;
+  if (frequency === 'DAYS') return weekdays.includes(today.getUTCDay() || 7);
+  if (frequency === 'INTERVAL') return days % intervalDays! === 0;
+  const { target, count } = processHabitWeek(habit, processWeekStart(today));
+  return count < target;
+};
+
 @Controller('habits')
 @UseGuards(LoginGuard)
 export class HabitsController {

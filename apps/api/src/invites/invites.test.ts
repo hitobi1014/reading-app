@@ -101,7 +101,9 @@ test('확인된 코드로 가입하고, 같은 코드는 다시 쓸 수 없다',
   const { location, cookie } = await processLogin({ sub: processSub(), name: '지은' }, processCookies(verified));
   assert.equal(location, 'http://localhost:5173/');
   const me = await realFetch(`${baseUrl}/api/me`, { headers: { cookie } });
-  assert.deepEqual(await me.json(), {
+  const { id: userId, ...profile } = (await me.json()) as Record<string, string>;
+  assert.ok(userId);
+  assert.deepEqual(profile, {
     nickname: '지은',
     role: 'MEMBER',
     themeColor: 'GREEN',

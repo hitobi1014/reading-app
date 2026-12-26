@@ -8,6 +8,7 @@ import {
   BOOK_STATUSES,
   type BookListItem,
   processBookRequest,
+  processPendingBook,
   processPercent,
   processSortPlanned,
   processSortReading,
@@ -45,7 +46,7 @@ export const LibraryPage = () => {
   const processLoad = async () => {
     const response = await processBookRequest('GET');
     setIsFailed(!response?.ok);
-    if (response?.ok) setBooks(await response.json());
+    if (response?.ok) setBooks(((await response.json()) as BookListItem[]).map(processPendingBook));
   };
 
   useEffect(() => {

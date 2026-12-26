@@ -52,7 +52,7 @@ test('고른 색과 밝기는 내 계정에만 저장된다', async () => {
   assert.equal((await processUpdate({ themeMode: 'DARK' }, mine.cookie)).status, 200);
 
   const me = await fetch(`${baseUrl}/api/me`, { headers: { cookie: mine.cookie } });
-  assert.deepEqual(await me.json(), { nickname: '지은', role: 'MEMBER', themeColor: 'VIOLET', themeMode: 'DARK' });
+  assert.deepEqual(await me.json(), { id: mine.id, nickname: '지은', role: 'MEMBER', themeColor: 'VIOLET', themeMode: 'DARK' });
   const untouched = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
   assert.equal(untouched.themeColor, 'GREEN');
 });

@@ -12,6 +12,7 @@ import {
   BOOK_STATUSES,
   processBookRequest,
   processLimit,
+  processPendingBook,
   processTimeText,
   type ReadingLog,
   TOTAL_UNITS,
@@ -48,7 +49,7 @@ export const BookPage = () => {
     const isGone = response?.status === 404 || response?.status === 400;
     setIsMissing(isGone);
     setIsFailed(!response?.ok && !isGone);
-    if (response?.ok) setBook(await response.json());
+    if (response?.ok) setBook(processPendingBook((await response.json()) as BookDetail));
   };
 
   useEffect(() => {

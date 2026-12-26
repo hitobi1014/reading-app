@@ -4,6 +4,7 @@ import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShor
 import { HelpButton } from '@/components/HelpButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { processCancel, processSend } from '@/offline';
 import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
 import { GoalPicker } from './GoalPicker';
@@ -87,7 +88,9 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
     }
     setIsSending(true);
     const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null, milestoneId: milestone?.id ?? null };
-    const response = await processTaskRequest(task ? 'PATCH' : 'POST', task && `/${task.id}`, body);
+    const response = task
+      ? await processTaskRequest('PATCH', `/${task.id}`, body)
+      : await processSend('POST', '/api/tasks', { body, label: `할 일 ‘${title}’ 추가`, preview: { goal, milestone } });
     if (response?.ok) return onSaved(processSavedText(await response.json()));
     setMessage(
       response?.status === 404
@@ -104,6 +107,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
   };
 
   const handleDelete = async () => {
+    if (processCancel(task!.id)) return onSaved('할 일을 삭제했어요.');
     setIsSending(true);
     const response = await processTaskRequest('DELETE', `/${task!.id}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다

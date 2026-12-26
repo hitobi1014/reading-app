@@ -12,6 +12,7 @@ import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
 import { LevelLink } from './level/LevelLink';
 import { useLevel } from './level/useLevel';
+import { PendingCard } from './PendingCard';
 import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
@@ -21,7 +22,7 @@ import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
 import { Notice } from './tasks/Notice';
-import { processAddDays, processToday, processWeekday } from './tasks/task';
+import { processAddDays, processIsDoneToday, processToday, processWeekday } from './tasks/task';
 import { TaskList } from './tasks/TaskList';
 import { useTasks } from './tasks/useTasks';
 
@@ -47,7 +48,7 @@ export const TodayPage = () => {
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
-  const todayTasks = tasks?.filter(({ date, doneAt }) => date === today || doneAt) ?? [];
+  const todayTasks = tasks?.filter((task) => task.date === today || processIsDoneToday(task)) ?? [];
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
   const doneHabits = habits?.filter((habit) => processLog(habit, today)?.isDone) ?? [];
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
@@ -81,6 +82,7 @@ export const TodayPage = () => {
             </p>
           )}
         </div>
+        <PendingCard />
         <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
         {level && <LevelLink level={level} />}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}

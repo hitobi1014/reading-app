@@ -1,3 +1,5 @@
+import { processPending, processRequest, processSend } from '@/offline';
+
 export type Task = {
   id: string;
   title: string;
@@ -27,6 +29,9 @@ const seoulFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 const dayFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
 
 export const processToday = () => seoulFormat.format(new Date());
+
+/** 오늘 끝낸 할 일인지 */
+export const processIsDoneToday = ({ doneAt }: Task) => !!doneAt && seoulFormat.format(new Date(doneAt)) === processToday();
 
 export const processAddDays = (date: string, days: number) => {
   const next = new Date(date);
@@ -94,7 +99,11 @@ export const processRepeatText = (repeatRule: string) => {
   const every = interval === 1 ? REPEAT_EVERY[type] : `${interval}${REPEAT_UNITS[type]}마다`;
   if (type === 'DAILY') return every;
   if (value === '1,2,3,4,5') return `${every} 평일`;
-  if (type === 'WEEKLY') return `${every} ${value.split(',').map((weekday) => WEEKDAYS[Number(weekday) - 1]).join(', ')}`;
+  if (type === 'WEEKLY')
+    return `${every} ${value
+      .split(',')
+      .map((weekday) => WEEKDAYS[Number(weekday) - 1])
+      .join(', ')}`;
   return `${every} ${value.replace('-', '월 ')}일`;
 };
 
@@ -134,9 +143,24 @@ export const processSavedText = ({ date }: Task) => {
   return date === processToday() ? '오늘 할 일로 저장했어요.' : `${processDateText(date)} 할 일로 저장했어요.`;
 };
 
-export const processTaskRequest = (method: string, path = '', body?: object) =>
-  fetch(`/api/tasks${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  }).catch(() => null);
+export const processTaskRequest = (method: string, path = '', body?: object) => processRequest(method, `/api/tasks${path}`, body);
+
+/** 할 일을 끝내거나 되돌린다. 인터넷이 없으면 기기에 저장한다 */
+export const processSendDone = (task: Task, doneAt: string | null) =>
+  processSend(doneAt ? 'PUT' : 'DELETE', `/api/tasks/${task.id}/done`, {
+    body: doneAt ? { doneAt } : undefined,
+    label: `할 일 ‘${task.title}’ ${doneAt ? '체크' : '체크 취소'}`,
+  });
+
+/** 아직 서버에 보내지 못한 추가와 체크를 목록에 더한다. 추가한 할 일은 isShown인 것만 넣는다 */
+export const processPendingTasks = (tasks: Task[], isShown: (task: Task) => boolean) =>
+  processPending().reduce((list, { id, method, url, body, preview, error }) => {
+    if (error) return list;
+    if (method === 'POST' && url === '/api/tasks') {
+      const task = { ...body, ...preview, id, doneAt: null } as Task;
+      return isShown(task) && !list.some((item) => item.id === id) ? [...list, task] : list;
+    }
+    return list.map((task) =>
+      url === `/api/tasks/${task.id}/done` ? { ...task, doneAt: method === 'PUT' ? (body!.doneAt as string) : null } : task,
+    );
+  }, tasks);

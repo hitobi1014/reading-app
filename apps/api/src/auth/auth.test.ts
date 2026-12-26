@@ -77,8 +77,10 @@ test('관리자 이메일은 관리자로 가입되고, 다시 로그인해도 �
   assert.equal(first.location, 'http://localhost:5173/');
   assert.match(first.raw.find((cookie) => cookie.startsWith('session='))!, /HttpOnly; SameSite=Lax/);
 
+  const user = await app.get(PrismaService).user.findFirstOrThrow({ where: { providerUserId: sub } });
   const me = await getMe(first.cookie);
   assert.deepEqual(await me.json(), {
+    id: user.id,
     nickname: '민준',
     role: 'ADMIN',
     themeColor: 'GREEN',

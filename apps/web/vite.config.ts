@@ -1,9 +1,46 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['apple-touch-icon.png'],
+      manifest: {
+        id: '/',
+        name: '심야 책방',
+        short_name: '심야 책방',
+        description: '목표, 할 일, 독서를 함께 관리해요',
+        lang: 'ko',
+        theme_color: '#115e59',
+        background_color: '#f2f6f5',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        importScripts: ['/push-sw.js'],
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+        // 구글 로그인처럼 서버로 가는 주소에는 앱 화면을 대신 보여 주지 않는다
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            // 인터넷이 없을 때만 마지막으로 받은 내용을 보여 준다
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /^\/api\/(?!auth|admin|invites|push|books\/search)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'api', expiration: { maxEntries: 200 } },
+          },
+        ],
+      },
+    }),
+  ],
   resolve: { alias: { '@': `${import.meta.dirname}/src` } },
   server: { proxy: { '/api': 'http://localhost:3000' } },
 });

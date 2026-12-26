@@ -10,7 +10,16 @@ import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { processNextDate, processToday } from './task-date.js';
 
-type Task = { id: string; title: string; description: string | null; priority: number | null; tags: string[]; date: string | null; repeatRule: string | null; doneAt: string | null };
+type Task = {
+  id: string;
+  title: string;
+  description: string | null;
+  priority: number | null;
+  tags: string[];
+  date: string | null;
+  repeatRule: string | null;
+  doneAt: string | null;
+};
 
 const createdUserIds: string[] = [];
 let app: NestExpressApplication;
@@ -70,9 +79,15 @@ test('제목만으로 저장되고, 끝내면 활동 기록이 생기며, 취소
 
   // 빠르게 두 번 눌러도 한 번만 기록된다
   const responses = await Promise.all([1, 2].map(() => processRequest(cookie, 'PUT', `/${task.id}/done`)));
-  assert.deepEqual(responses.map(({ status }) => status), [204, 204]);
+  assert.deepEqual(
+    responses.map(({ status }) => status),
+    [204, 204],
+  );
   const events = await prisma.activityEvent.findMany({ where: { userId } });
-  assert.deepEqual(events.map(({ refId, date }) => [refId, processText(date)]), [[task.id, processDays(0)]]);
+  assert.deepEqual(
+    events.map(({ refId, date }) => [refId, processText(date)]),
+    [[task.id, processDays(0)]],
+  );
   assert.ok((await processList(cookie))[0].doneAt);
 
   assert.equal((await processRequest(cookie, 'DELETE', `/${task.id}/done`)).status, 204);
@@ -107,7 +122,10 @@ test('반복 할 일을 끝내면 다음 할 일이 하나 생기고, 취소하�
   await processRequest(cookie, 'PATCH', `/${edited.id}`, { date: processDays(3) });
   await processRequest(cookie, 'DELETE', `/${task.id}/done`);
   await processRequest(cookie, 'PUT', `/${task.id}/done`);
-  assert.deepEqual((await processNext()).map(({ id, date }) => [id, date]), [[edited.id, processDays(3)]]);
+  assert.deepEqual(
+    (await processNext()).map(({ id, date }) => [id, date]),
+    [[edited.id, processDays(3)]],
+  );
 });
 
 test('밀린 반복 할 일을 끝내면 다음 할 일은 오늘 뒤로 생긴다', async () => {
@@ -187,7 +205,12 @@ test('다른 사람의 할 일은 보거나 바꿀 수 없고, 삭제하면 활�
   await processRequest(cookie, 'PUT', `/${task.id}/done`);
 
   assert.deepEqual(await processList(other.cookie), []);
-  for (const [method, path] of [['PATCH', ''], ['DELETE', ''], ['PUT', '/done'], ['DELETE', '/done']]) {
+  for (const [method, path] of [
+    ['PATCH', ''],
+    ['DELETE', ''],
+    ['PUT', '/done'],
+    ['DELETE', '/done'],
+  ]) {
     assert.equal((await processRequest(other.cookie, method, `/${task.id}${path}`, {})).status, 404);
   }
   assert.equal((await processRequest('', 'GET')).status, 401);
@@ -223,7 +246,10 @@ test('설명, 중요도, 태그를 저장하고 고치며, 다음 반복에도 �
 test('중요도 순서로 묶고, 정하지 않은 것은 맨 뒤에 둔다', async () => {
   const { cookie } = await processUser();
   for (const priority of [null, 4, 1, 3, 1]) await processCreate(cookie, { title: '일', priority });
-  assert.deepEqual((await processList(cookie)).map(({ priority }) => priority), [1, 1, 3, 4, null]);
+  assert.deepEqual(
+    (await processList(cookie)).map(({ priority }) => priority),
+    [1, 1, 3, 4, null],
+  );
 });
 
 test('태그 목록에는 내 태그만 하나씩 나온다', async () => {
@@ -276,4 +302,36 @@ test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로
     assert.equal((await processRequest(cookie, 'PUT', '/order', body)).status, 400);
   }
   assert.equal((await processRequest('', 'PUT', '/order', { ids: [] })).status, 401);
+});
+
+test('오프라인에서 추가하고 끝낸 할 일은 여러 번 보내도 한 번만, 실제로 한 날로 저장한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const id = randomUUID();
+  const body = { id, title: '물 주기', date: processDays(-1), repeatRule: 'DAILY', tags: ['집'] };
+  const responses = await Promise.all([1, 2, 3].map(() => processRequest(cookie, 'POST', '', body)));
+  for (const response of responses) {
+    assert.deepEqual([response.status, ((await response.json()) as Task).id], [201, id]);
+  }
+  assert.equal((await processList(cookie)).length, 1);
+  assert.equal((await processRequest(otherCookie, 'POST', '', body)).status, 409);
+
+  const doneAt = `${processDays(-1)}T03:00:00.000Z`;
+  assert.equal((await processRequest(cookie, 'PUT', `/${id}/done`, { doneAt: '어제' })).status, 400);
+  for (let count = 0; count < 2; count++) {
+    assert.equal((await processRequest(cookie, 'PUT', `/${id}/done`, { doneAt })).status, 204);
+  }
+  const saved = await prisma.task.findUniqueOrThrow({ where: { id }, include: { next: true } });
+  assert.equal(saved.doneAt?.toISOString(), doneAt);
+  assert.equal(saved.next?.date?.toISOString().slice(0, 10), processDays(1));
+  const events = await prisma.activityEvent.findMany({ where: { userId, type: 'TASK' } });
+  assert.deepEqual(
+    events.map(({ date }) => date.toISOString().slice(0, 10)),
+    [processDays(-1)],
+  );
+
+  // 기기의 시계가 빠르면 지금 한 것으로 본다
+  const nextId = saved.next!.id;
+  await processRequest(cookie, 'PUT', `/${nextId}/done`, { doneAt: '2999-01-01T00:00:00.000Z' });
+  assert.ok((await prisma.task.findUniqueOrThrow({ where: { id: nextId } })).doneAt! <= new Date());
 });

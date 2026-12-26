@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   HttpCode,
@@ -13,7 +14,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { type Book, type Note, NoteType } from '../generated/prisma/client.js';
+import { processClientId, processClientTime } from '../client-id.js';
+import { type Book, type Note, NoteType, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processToday } from '../tasks/task-date.js';
 import { processIsPosition, processLimit } from './reading-logs.controller.js';
@@ -52,19 +54,23 @@ export class NotesController {
     if (!book) throw new NotFoundException('책이 없습니다');
     const data = processNoteInput(body, book);
 
-    // 지운 메모를 되돌릴 때는 원래 남긴 시각을 함께 보낸다
-    const { createdAt: input } = body as { createdAt?: unknown };
-    const createdAt = input === undefined ? new Date() : new Date(typeof input === 'string' ? input : NaN);
-    if (Number.isNaN(createdAt.getTime()) || createdAt > new Date()) {
-      throw new BadRequestException('메모를 남긴 시각이 올바르지 않습니다');
-    }
+    // 지운 메모를 되돌리거나 오프라인에서 쓴 메모를 올릴 때는 원래 남긴 시각을 함께 보낸다
+    const createdAt = processClientTime((body as { createdAt?: unknown }).createdAt);
     const date = processToday(createdAt);
 
-    return this.prisma.$transaction(async (tx) => {
-      const { id } = await tx.note.create({ data: { ...data, date, createdAt, userId, bookId } });
-      await tx.activityEvent.create({ data: { userId, type: 'NOTE', date, refId: id, goalId: book.goalId } });
-      return { id };
-    });
+    const clientId = processClientId(body);
+    return this.prisma
+      .$transaction(async (tx) => {
+        const { id } = await tx.note.create({ data: { ...data, id: clientId, date, createdAt, userId, bookId } });
+        await tx.activityEvent.create({ data: { userId, type: 'NOTE', date, refId: id, goalId: book.goalId } });
+        return { id };
+      })
+      .catch(async (error: unknown) => {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+        const saved = clientId && (await this.prisma.note.findUnique({ where: { id: clientId, bookId, userId } }));
+        if (!saved) throw new ConflictException('이미 쓰고 있는 고유 번호입니다');
+        return { id: saved.id };
+      });
   }
 
   @Patch(':id')

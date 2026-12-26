@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import { PENDING_TEXT, processSend } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import {
   type Book,
@@ -46,10 +47,18 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
     setIsSending(true);
     setMessage('');
     const body = { type, content, position };
-    const response = await processBookRequest(note ? 'PATCH' : 'POST', `/${book.id}/notes${note ? `/${note.id}` : ''}`, body);
+    const response = note
+      ? await processBookRequest('PATCH', `/${book.id}/notes/${note.id}`, body)
+      : await processSend('POST', `/api/books/${book.id}/notes`, {
+          // 나중에 올려도 쓴 시각이 남게 한다
+          body: { ...body, createdAt: new Date().toISOString() },
+          label: `‘${book.title}’ 메모 “${content.trim().slice(0, 30)}”`,
+        });
     if (response?.ok) {
       onClose();
-      return onChanged({ text: note ? '바꾼 내용을 저장했어요.' : '메모를 남겼어요.' });
+      return onChanged({
+        text: note ? '바꾼 내용을 저장했어요.' : `메모를 남겼어요.${response.status === 202 ? ` ${PENDING_TEXT}` : ''}`,
+      });
     }
     setMessage(
       response?.status === 404

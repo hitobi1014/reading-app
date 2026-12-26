@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { processCancel } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import { type BookDetail, type Note, NOTE_TYPES, POSITION_UNITS, processBookRequest } from './book';
 import { NoteSheet } from './NoteSheet';
@@ -24,6 +25,7 @@ export const Notes = ({ book, onChanged }: Props) => {
   const [writing, setWriting] = useState<{ note?: Note } | null>(null);
 
   const handleDelete = async ({ id: noteId, ...note }: Note) => {
+    if (processCancel(noteId)) return onChanged({ text: '메모를 지웠어요.' });
     const response = await processBookRequest('DELETE', `/${id}/notes/${noteId}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
     if (!response?.ok && response?.status !== 404) {
