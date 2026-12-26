@@ -18,6 +18,7 @@ import {
   processWeekCount,
   processWeekTarget,
 } from './habit';
+import { HabitDeleteButton } from './HabitDeleteButton';
 import { HabitDialog } from './HabitDialog';
 import { useHabits } from './useHabits';
 
@@ -51,9 +52,12 @@ export const HabitPage = () => {
             {isFromToday ? '오늘' : '목표'}
           </Link>
           {habit && (
-            <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
-              수정
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+                수정
+              </Button>
+              <HabitDeleteButton habit={habit} onDeleted={() => navigate(backTo, { replace: true })} />
+            </div>
           )}
         </div>
         {habit && (
@@ -120,7 +124,6 @@ export const HabitPage = () => {
             setNotice({ text });
             void processLoad();
           }}
-          onDeleted={() => navigate(backTo, { replace: true })}
         />
       )}
       {habit && countingDate && (

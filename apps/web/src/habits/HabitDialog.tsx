@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { processLongDate } from '@/goals/goal';
 import { DatePicker } from '@/tasks/DatePicker';
-import { DeleteButton } from '@/tasks/DeleteButton';
 import { processAddDays, processToday, WEEKDAYS } from '@/tasks/task';
 import { DurationPicker } from './DurationPicker';
 import { type Habit, processEndOn, processHabitRequest, processInteger, processPositive } from './habit';
@@ -16,7 +15,6 @@ type Props = {
   habit?: Habit;
   onClose: () => void;
   onSaved: (text: string) => void;
-  onDeleted?: () => void;
 };
 
 const FREQUENCIES = [
@@ -27,7 +25,7 @@ const FREQUENCIES = [
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
-export const HabitDialog = ({ habit, onClose, onSaved, onDeleted }: Props) => {
+export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
   const today = processToday();
   const [title, setTitle] = useState(habit?.title ?? '');
   const [frequency, setFrequency] = useState<Habit['frequency']>(habit?.frequency ?? 'DAYS');
@@ -101,15 +99,6 @@ export const HabitDialog = ({ habit, onClose, onSaved, onDeleted }: Props) => {
     const next = weekdays.includes(day) ? weekdays.filter((item) => item !== day) : [...weekdays, day].sort();
     // 요일은 하나 이상 골라야 한다
     if (next.length) setWeekdays(next);
-  };
-
-  const handleDelete = async () => {
-    setIsSending(true);
-    const response = await processHabitRequest('DELETE', `/${habit!.id}`);
-    // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
-    if (response?.ok || response?.status === 404) return onDeleted?.();
-    setMessage('삭제하지 못했어요. 연결을 확인하고 다시 삭제해 주세요.');
-    setIsSending(false);
   };
 
   return (
@@ -297,19 +286,10 @@ export const HabitDialog = ({ habit, onClose, onSaved, onDeleted }: Props) => {
           <p role="alert" className="text-destructive empty:hidden">
             {processMessage()}
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
-            <Button type="button" className="sm:flex-1" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
-              {habit ? '바꾼 내용 저장' : '습관 추가'}
-              <SaveShortcut />
-            </Button>
-            {habit && (
-              <DeleteButton
-                question="이 습관을 삭제할까요? 지금까지 체크한 기록도 화면에서 사라져요."
-                isDisabled={isSending}
-                onDelete={handleDelete}
-              />
-            )}
-          </div>
+          <Button type="button" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
+            {habit ? '바꾼 내용 저장' : '습관 추가'}
+            <SaveShortcut />
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
