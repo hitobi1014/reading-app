@@ -65,6 +65,23 @@ pnpm-lock.yaml
 pnpm-workspace.yaml
 ```
 
+### 푸시 알림: Cloud Scheduler
+
+`.env.example`의 설명대로 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET`을 만들어 Cloud Run에도 넣습니다. 그다음 [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler)에서 작업을 하나 만듭니다. 결제 계정마다 작업 3개까지 무료입니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 빈도, 시간대 | `0,30 * * * *`, `Asia/Seoul` |
+| 대상 유형, 메서드 | HTTP, POST |
+| URL | `https://<Cloud Run 주소>/api/push/send` |
+| HTTP 헤더 | `x-push-secret`에 `PUSH_SECRET`과 같은 값 |
+
+내 컴퓨터에서는 저절로 오지 않으므로 직접 부릅니다.
+
+```sh
+curl -X POST -H "x-push-secret: <PUSH_SECRET 값>" http://localhost:3000/api/push/send
+```
+
 ### 화면: Vercel
 
 [Vercel](https://vercel.com/new)에서 이 저장소를 가져오고 **Root Directory**를 `apps/web`으로 정합니다. 나머지는 자동으로 채워진 값(Vite)을 그대로 씁니다. 환경변수는 필요 없습니다.
