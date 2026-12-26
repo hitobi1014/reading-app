@@ -43,7 +43,9 @@ export const BookDeleteButton = ({ book, onDeleted }: Props) => {
         <DialogTitle>책을 서재에서 삭제할까요?</DialogTitle>
         <div className="grid min-w-0 gap-4">
           <p className="font-semibold wrap-anywhere">{book.title}</p>
-          <DialogDescription className="text-base">삭제한 책은 되돌릴 수 없어요.</DialogDescription>
+          <DialogDescription className="text-base">
+            {book.position > 0 && '독서 기록도 함께 사라져요. '}삭제한 책은 되돌릴 수 없어요.
+          </DialogDescription>
           <p role="alert" className="text-destructive empty:hidden">
             {message}
           </p>

@@ -46,6 +46,7 @@ model User {
   tasks          Task[]
   tags           Tag[]
   books          Book[]
+  readingLogs    ReadingLog[]
   activityEvents ActivityEvent[]
 
   @@unique([provider, providerUserId])
@@ -290,9 +291,11 @@ enum ActivityType {
   GOAL_LOG
   BODY_LOG
   HABIT_LOG
+  READING
+  FINISH
 }
 
-/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록이다
+/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록, 독서 기록이고, FINISH는 책이다
 model ActivityEvent {
   id     String       @id @default(uuid()) @db.Uuid
   userId String       @db.Uuid
@@ -347,6 +350,25 @@ model Book {
   startedOn    DateTime?    @db.Date
   finishedOn   DateTime?    @db.Date
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  logs         ReadingLog[]
 
   @@unique([userId, isbn13])
+}
+
+/// 한 번 읽은 구간. 같은 책의 구간은 서로 겹치지 않는다
+model ReadingLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId     String   @db.Uuid
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  /// 책의 기록 단위(쪽, %, 분, 화)로 적는다
+  startValue Int
+  endValue   Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  /// 같은 기록이 동시에 두 번 저장되는 것도 막는다
+  @@unique([bookId, startValue])
+  @@index([userId, date])
 }

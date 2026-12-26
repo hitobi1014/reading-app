@@ -67,6 +67,8 @@ type Book = {
   status: string;
   startedOn: string | null;
   finishedOn: string | null;
+  position: number;
+  logs: { id: string; date: string; startValue: number; endValue: number }[];
 };
 
 const PAPER = { title: '클린 코드', format: 'PAPER', progressUnit: 'PAGE', status: 'PLANNED' };
@@ -239,4 +241,103 @@ test('다른 사람의 책은 보거나 고치거나 지울 수 없다', async (
   assert.deepEqual(await (await processRequest(otherCookie, 'GET', '/books')).json(), []);
   assert.equal((await processRequest(cookie, 'DELETE', `/books/${id}`)).status, 204);
   assert.equal((await processRequest(cookie, 'GET', `/books/${id}`)).status, 404);
+});
+
+test('읽은 위치를 기록하면 이어서 시작하고, 읽을 예정이던 책은 읽는 중이 된다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, total: 100 });
+  const processStatus = async (body: object) => (await processRequest(cookie, 'POST', `/books/${id}/logs`, body)).status;
+
+  await processId(cookie, `/books/${id}/logs`, { date: yesterday, endValue: 30 });
+  assert.equal(await processStatus({ date: today, endValue: 45 }), 201);
+  const book = await processBook(cookie, id);
+  assert.deepEqual([book.status, book.startedOn, book.position], ['READING', yesterday, 45]);
+  assert.deepEqual(
+    book.logs.map(({ id: _id, ...log }) => log),
+    [
+      { date: today, startValue: 30, endValue: 45 },
+      { date: yesterday, startValue: 0, endValue: 30 },
+    ],
+  );
+  const [listed] = (await (await processRequest(cookie, 'GET', '/books')).json()) as Book[];
+  assert.equal(listed.position, 45);
+
+  for (const wrong of [
+    { endValue: 45 },
+    { endValue: 101 },
+    { endValue: 50.5 },
+    { endValue: '50' },
+    {},
+    { endValue: 50, date: tomorrow },
+  ]) {
+    assert.equal(await processStatus({ date: today, ...wrong }), 400);
+  }
+  assert.equal(await processStatus({ date: today, startValue: 40, endValue: 50 }), 409);
+  assert.equal(await processStatus({ date: today, startValue: 60, endValue: 70 }), 201);
+
+  // 같은 기록을 동시에 보내도 하나만 남는다
+  const statuses = await Promise.all([1, 2].map(() => processStatus({ date: today, endValue: 80 })));
+  assert.equal(statuses.filter((status) => status === 201).length, 1);
+  assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'READING' } }), 4);
+});
+
+test('기록 단위마다 끝을 넘지 않게 하고, 기록한 뒤에는 단위를 바꾸지 못한다', async () => {
+  const { cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, format: 'EBOOK', progressUnit: 'PERCENT', total: 300 });
+  const processLog = async (endValue: number) =>
+    (await processRequest(cookie, 'POST', `/books/${id}/logs`, { date: today, endValue })).status;
+  const processPatch = async (body: object) => (await processRequest(cookie, 'PATCH', `/books/${id}`, body)).status;
+  assert.equal(await processLog(101), 400);
+  assert.equal(await processLog(100), 201);
+  assert.equal(await processPatch({ progressUnit: 'PAGE' }), 400);
+  assert.equal(await processPatch({ total: 50 }), 204);
+
+  const paperId = await processId(cookie, '/books', PAPER);
+  await processId(cookie, `/books/${paperId}/logs`, { date: today, endValue: 120 });
+  assert.equal((await processRequest(cookie, 'PATCH', `/books/${paperId}`, { total: 119 })).status, 400);
+  assert.equal((await processRequest(cookie, 'PATCH', `/books/${paperId}`, { total: 120, format: 'EBOOK' })).status, 204);
+});
+
+test('기록을 고치고 지우면 활동도 함께 바뀌고, 다른 사람은 할 수 없다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const id = await processId(cookie, '/books', PAPER);
+  const firstId = await processId(cookie, `/books/${id}/logs`, { date: today, endValue: 30 });
+  await processId(cookie, `/books/${id}/logs`, { date: today, endValue: 60 });
+  const path = `/books/${id}/logs/${firstId}`;
+
+  assert.equal((await processRequest(otherCookie, 'POST', `/books/${id}/logs`, { date: today, endValue: 90 })).status, 404);
+  assert.equal((await processRequest(otherCookie, 'PATCH', path, { endValue: 20 })).status, 404);
+  assert.equal((await processRequest(otherCookie, 'DELETE', path)).status, 404);
+
+  assert.equal((await processRequest(cookie, 'PATCH', path, { endValue: 31 })).status, 409);
+  assert.equal((await processRequest(cookie, 'PATCH', path, { startValue: 10, endValue: 25, date: yesterday })).status, 204);
+  const book = await processBook(cookie, id);
+  assert.deepEqual([book.startedOn, book.position, book.logs[1].startValue, book.logs[1].endValue], [yesterday, 60, 10, 25]);
+  const event = await prisma.activityEvent.findFirst({ where: { userId, refId: firstId } });
+  assert.equal(event?.date.toISOString().slice(0, 10), yesterday);
+
+  assert.equal((await processRequest(cookie, 'DELETE', path)).status, 204);
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'FINISHED' });
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 2);
+  assert.equal((await processRequest(cookie, 'DELETE', `/books/${id}`)).status, 204);
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 0);
+});
+
+test('읽는 중이던 책을 완독하면 활동에 남고, 예전에 읽은 책은 남지 않는다', async () => {
+  const { id: userId, cookie } = await processUser();
+  await processId(cookie, '/books', { ...PAPER, status: 'FINISHED', finishedOn: yesterday });
+  const id = await processId(cookie, '/books', { ...PAPER, status: 'READING' });
+  const processDates = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId, type: 'FINISH' } })).map(({ date }) =>
+      date.toISOString().slice(0, 10),
+    );
+  assert.deepEqual(await processDates(), []);
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'FINISHED' });
+  assert.deepEqual(await processDates(), [today]);
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { startedOn: null, finishedOn: yesterday });
+  assert.deepEqual(await processDates(), [yesterday]);
+  await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'READING' });
+  assert.deepEqual(await processDates(), []);
 });

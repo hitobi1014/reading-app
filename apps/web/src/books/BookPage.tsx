@@ -6,15 +6,16 @@ import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, TOTAL_UNITS } from './book';
+import { type Book, type BookDetail, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, TOTAL_UNITS } from './book';
 import { BookCover } from './BookCover';
 import { BookDeleteButton } from './BookDeleteButton';
 import { BookDialog } from './BookDialog';
+import { ReadingCard } from './ReadingCard';
 
 export const BookPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [book, setBook] = useState<Book | null>(null);
+  const [book, setBook] = useState<BookDetail | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -128,6 +129,14 @@ export const BookPage = () => {
                 .join(', ')}
             </p>
           </section>
+          <ReadingCard
+            book={shownBook}
+            onChanged={(content) => {
+              setNotice(content);
+              void processLoad();
+            }}
+            onFinish={() => handleStatus('FINISHED')}
+          />
         </>
       )}
       {isEditing && shownBook && (

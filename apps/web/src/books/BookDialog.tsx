@@ -40,6 +40,8 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
+  // 남긴 기록의 뜻이 달라지지 않게 기록 단위는 그대로 둔다
+  const isUnitFixed = !!book?.position;
   const isTotalWrong = total !== null && !(Number.isInteger(total) && total > 0 && total <= MAX_TOTAL);
   const startShown = startedOn ?? (status === 'READING' ? today : null);
   const isFinished = status === 'FINISHED';
@@ -49,10 +51,18 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
     if ((startShown && startShown > today) || (isFinished && finishedOn > today)) return '오늘까지의 날짜로 골라 주세요.';
     return isFinished && startShown && finishedOn < startShown ? '다 읽은 날을 시작한 날과 같거나 뒤로 골라 주세요.' : '';
   };
-  const inputMessage = isTotalWrong ? '전체 분량은 320처럼 숫자로 써 주세요.' : processDateMessage();
+  const processInputMessage = () => {
+    if (isTotalWrong) return '전체 분량은 320처럼 숫자로 써 주세요.';
+    if (book && total !== null && unit !== 'PERCENT' && total < book.position) {
+      return `이미 ${book.position}${TOTAL_UNITS[unit]}까지 읽었어요. 전체 분량을 그 이상으로 써 주세요.`;
+    }
+    return processDateMessage();
+  };
+  const inputMessage = processInputMessage();
   const canSave = !isSending && !!title.trim() && !inputMessage && !isTypingStart && !isTypingFinish;
 
   const handleFormat = (value: (typeof BOOK_FORMATS)[number]) => {
+    if (isUnitFixed) return setFormat(value.value);
     // 쪽수를 분이나 회차로 잘못 저장하지 않게, 세는 단위가 달라지면 비운다
     if (TOTAL_UNITS[value.unit] !== TOTAL_UNITS[unit]) setTotalText('');
     setFormat(value.value);
@@ -143,7 +153,9 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
           )}
           <fieldset className="grid grid-cols-4 gap-1">
             <legend className="mb-1 text-sm text-muted-foreground">책 종류</legend>
-            {BOOK_FORMATS.map((option) => (
+            {BOOK_FORMATS.filter(
+              ({ value, unit: formatUnit }) => !isUnitFixed || formatUnit === unit || (value === 'EBOOK' && unit === 'PAGE'),
+            ).map((option) => (
               <label key={option.value} className={OPTION_CLASS}>
                 <input
                   type="radio"
@@ -156,7 +168,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               </label>
             ))}
           </fieldset>
-          {format === 'EBOOK' && (
+          {format === 'EBOOK' && !isUnitFixed && (
             <fieldset className="grid grid-cols-2 gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">읽은 위치를 적는 방법</legend>
               {(['PERCENT', 'PAGE'] as const).map((value) => (
