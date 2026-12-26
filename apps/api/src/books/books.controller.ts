@@ -13,6 +13,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   ServiceUnavailableException,
@@ -24,6 +25,7 @@ import { processGoalId } from '../goals/goal-id.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
+import { processOrderIds } from '../tasks/tasks.controller.js';
 import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
 
 const MAX_TITLE_LENGTH = 300;
@@ -223,6 +225,17 @@ export class BooksController {
       const book = await this.prisma.book.findUnique({ where: { userId_isbn13: { userId, isbn13 } } });
       throw new ConflictException({ message: '이미 서재에 있는 책입니다', id: book?.id });
     }
+  }
+
+  // 읽을 예정인 책의 순서. 읽기 시작을 되돌리면 제자리로 가도록 상태가 바뀌어도 지우지 않는다
+  @Put('order')
+  @HttpCode(204)
+  async sortBooks(@Req() req: LoginRequest, @Body() body: unknown) {
+    await this.prisma.$transaction(
+      processOrderIds(body).map((id, index) =>
+        this.prisma.book.updateMany({ where: { id, userId: req.user.id }, data: { sortOrder: index } }),
+      ),
+    );
   }
 
   // 프로젝트를 바꾸면 지금까지 읽은 것도 새 프로젝트의 활동이 된다

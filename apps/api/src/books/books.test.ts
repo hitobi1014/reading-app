@@ -446,3 +446,28 @@ test('책을 프로젝트에 연결하면 읽은 기록도 그 프로젝트의 �
   assert.equal((await processSaved()).goal, null);
   assert.equal((await processEvents()).length, 2);
 });
+
+test('읽을 순서를 바꾸면 내 책에만 저장되고, 상태가 바뀌어도 남는다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const [first, second, third] = [
+    await processId(cookie, '/books', PAPER),
+    await processId(cookie, '/books', PAPER),
+    await processId(cookie, '/books', PAPER),
+  ];
+  const theirs = await processId(other.cookie, '/books', PAPER);
+  const processOrder = async (who: string) =>
+    ((await (await processRequest(who, 'GET', '/books')).json()) as { sortOrder: number | null }[]).map(
+      ({ sortOrder }) => sortOrder,
+    );
+
+  assert.equal((await processRequest(cookie, 'PUT', '/books/order', { ids: [second, theirs, first] })).status, 204);
+  assert.deepEqual(await processOrder(cookie), [2, 0, null]);
+  assert.deepEqual(await processOrder(other.cookie), [null]);
+  assert.equal((await processRequest(cookie, 'PATCH', `/books/${second}`, { status: 'READING' })).status, 204);
+  assert.deepEqual(await processOrder(cookie), [2, 0, null]);
+
+  for (const ids of [undefined, 'x', [third, 'x']]) {
+    assert.equal((await processRequest(cookie, 'PUT', '/books/order', { ids })).status, 400);
+  }
+});

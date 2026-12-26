@@ -3,8 +3,17 @@ import { Link, useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
-import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent, processSortReading } from './book';
+import { Notice, type NoticeContent } from '@/tasks/Notice';
+import {
+  BOOK_STATUSES,
+  type BookListItem,
+  processBookRequest,
+  processPercent,
+  processSortPlanned,
+  processSortReading,
+} from './book';
 import { BookCover } from './BookCover';
+import { PlannedBooks } from './PlannedBooks';
 import { ProgressBar } from './ProgressBar';
 
 // 잠시 중단한 책과 그만 읽은 책은 한 칸에 모으고 책마다 표시한다
@@ -28,6 +37,7 @@ export const LibraryPage = () => {
   const [params, setParams] = useSearchParams();
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
+  const [notice, setNotice] = useState<NoticeContent | null>(null);
   const tab = TABS.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
 
   const processLoad = async () => {
@@ -40,9 +50,21 @@ export const LibraryPage = () => {
     void processLoad();
   }, []);
 
+  const handleReorder = async (ids: string[]) => {
+    setNotice(null);
+    setBooks(
+      (current) =>
+        current && current.map((book) => (ids.includes(book.id) ? { ...book, sortOrder: ids.indexOf(book.id) } : book)),
+    );
+    const response = await processBookRequest('PUT', '/order', { ids });
+    if (response?.ok) return;
+    setNotice({ text: '순서를 저장하지 못했어요. 연결을 확인하고 다시 옮겨 주세요.' });
+    await processLoad();
+  };
+
   const tabBooks = books?.filter((book) => processTab(book) === tab) ?? [];
-  // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다
-  const shown = tab === 'PLANNED' ? tabBooks : processSortReading(tabBooks);
+  // 읽을 예정은 정한 순서대로, 나머지는 최근 것부터 보여 준다
+  const shown = tab === 'PLANNED' ? processSortPlanned(tabBooks) : processSortReading(tabBooks);
   if (tab === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
 
   return (
@@ -74,7 +96,8 @@ export const LibraryPage = () => {
               </label>
             ))}
           </fieldset>
-          {shown.length > 0 ? (
+          {tab === 'PLANNED' && shown.length > 0 && <PlannedBooks books={shown} onReorder={handleReorder} />}
+          {tab !== 'PLANNED' && shown.length > 0 && (
             <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-x-5">
               {shown.map((book) => (
                 <li key={book.id}>
@@ -99,12 +122,12 @@ export const LibraryPage = () => {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-muted-foreground">{EMPTY_TEXT[tab]}</p>
           )}
+          {shown.length === 0 && <p className="text-muted-foreground">{EMPTY_TEXT[tab]}</p>}
           {books.some(({ sourceUrl }) => sourceUrl) && <p className="text-sm text-muted-foreground">책 정보 제공: YES24</p>}
         </>
       )}
+      <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
   );
 };
