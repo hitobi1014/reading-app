@@ -563,3 +563,34 @@ test('오늘의 메모는 어제까지 쓴 메모를 돌아가며 하루에 하�
   assert.equal((await processTodayNote())?.content, '둘째');
   assert.equal(await processTodayNote((await processUser()).cookie), null);
 });
+
+test('완독 후기는 0.5점 단위로 저장되고 다시 읽는 중으로 되돌려도 남는다', async () => {
+  const { cookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, status: 'READING' });
+  const processPatch = async (body: object) => (await processRequest(cookie, 'PATCH', `/books/${id}`, body)).status;
+  const processSaved = async () => {
+    const book = (await (await processRequest(cookie, 'GET', `/books/${id}`)).json()) as Record<string, unknown>;
+    return [book.status, book.rating, book.shortReview, book.longReview];
+  };
+
+  assert.equal(await processPatch({ status: 'FINISHED' }), 204);
+  assert.deepEqual(await processSaved(), ['FINISHED', null, null, null]);
+  assert.equal(await processPatch({ rating: 3.5, shortReview: ' 오래 남을 책 ', longReview: '첫 줄\n둘째 줄' }), 204);
+  assert.equal(await processPatch({ status: 'READING' }), 204);
+  assert.deepEqual(await processSaved(), ['READING', 3.5, '오래 남을 책', '첫 줄\n둘째 줄']);
+  assert.equal(await processPatch({ rating: null, longReview: ' ' }), 204);
+  assert.deepEqual(await processSaved(), ['READING', null, '오래 남을 책', null]);
+
+  for (const body of [
+    { rating: 0.5 },
+    { rating: 5.5 },
+    { rating: 3.3 },
+    { rating: '4' },
+    { shortReview: 'a'.repeat(101) },
+    { longReview: 'a'.repeat(10_001) },
+  ]) {
+    assert.equal(await processPatch(body), 400);
+  }
+  const other = await processUser();
+  assert.equal((await processRequest(other.cookie, 'PATCH', `/books/${id}`, { rating: 1 })).status, 404);
+});

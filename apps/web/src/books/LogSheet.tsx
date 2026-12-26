@@ -24,6 +24,8 @@ type Props = {
   onClose: () => void;
   /** 저장한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
   onChanged: (notice: NoticeContent) => void;
+  /** 완독으로 저장한 뒤에 onChanged 대신 부른다. 후기 창을 열어야 한다 */
+  onFinished: (notice: NoticeContent) => void;
 };
 
 const ACTIONS = [
@@ -32,7 +34,7 @@ const ACTIONS = [
   { status: 'FINISHED', label: '완독했어요!', notice: '완독했어요!', Icon: BookCheck },
 ] as const;
 
-export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
+export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) => {
   const today = processToday();
   const [endText, setEndText] = useState(log?.endValue.toString() ?? '');
   const [date, setDate] = useState(log?.date ?? today);
@@ -77,7 +79,10 @@ export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
     if (response?.ok) {
       const logId: string | undefined = value !== null && !log ? (await response.json()).id : undefined;
       onClose();
-      return onChanged({ text: notice, onUndo: log ? undefined : () => handleUndo(logId) });
+      return (status === 'FINISHED' ? onFinished : onChanged)({
+        text: notice,
+        onUndo: log ? undefined : () => handleUndo(logId),
+      });
     }
     setMessage(
       response?.status === 404 || response?.status === 409

@@ -17,6 +17,9 @@
 :root {
   color-scheme: light dark;
   --destructive: light-dark(#b3261e, #f39382);
+  /* 달 별점 */
+  --moon: light-dark(#f5bd45, #ffc36b);
+  --moon-line: light-dark(#a86e00, #ffc36b);
   --beam: light-dark(#ffffff6b, #ffc36b33);
   --p1: light-dark(#b3261e, #f39382);
   --p2: light-dark(#9a4b00, #f0a868);
@@ -134,6 +137,8 @@
   --color-apron: var(--apron);
   --color-apron-pocket: var(--apron-pocket);
   --color-veil: var(--veil);
+  --color-moon: var(--moon);
+  --color-moon-line: var(--moon-line);
   --color-beam: var(--beam);
   --color-p1: var(--p1);
   --color-p2: var(--p2);
