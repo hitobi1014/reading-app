@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { BodyLogs } from './BodyLogs';
 
-/** 프로젝트가 없어도 몸의 수치를 꾸준히 적는 곳 */
+/** 프로젝트가 없어도 체성분을 꾸준히 적는 곳 */
 export const BodyPage = () => {
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
