@@ -12,6 +12,8 @@ export const BookSpine = ({ title, coverUrl, total, progressUnit }: Book) => {
   // 책등 이미지의 주소는 표지와 상품 번호가 같다
   const goodsId = coverUrl?.match(/^https:\/\/image\.yes24\.com\/goods\/(\d+)\//i)?.[1];
   const hash = [...title].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7);
+  // 영어 제목은 눕혀야 읽기 쉽고, 한글에 섞인 숫자와 영어는 한글처럼 세운다
+  const isEnglish = /[a-z]/i.test(title) && !/[가-힣]/.test(title);
   const pages = total ? total * PAGE_RATES[progressUnit] : 300;
 
   return (
@@ -22,7 +24,11 @@ export const BookSpine = ({ title, coverUrl, total, progressUnit }: Book) => {
           alt=""
           // 책등이 등록되지 않은 책은 대체 이미지가 온다. 책등처럼 좁고 긴 이미지만 쓴다
           onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setIsReal(naturalWidth < naturalHeight * 0.4)}
-          className={isReal ? 'h-full w-auto min-w-7 rounded-[2px]' : 'absolute size-px opacity-0'}
+          className={
+            isReal
+              ? 'h-full w-auto max-w-none rounded-[2px] outline -outline-offset-1 outline-foreground/15'
+              : 'absolute size-px opacity-0'
+          }
         />
       )}
       {!isReal && (
@@ -30,7 +36,11 @@ export const BookSpine = ({ title, coverUrl, total, progressUnit }: Book) => {
           className={`flex items-center justify-center rounded-[2px] border border-white/20 py-2 text-white ${HEIGHTS[hash % HEIGHTS.length]}`}
           style={{ width: Math.min(64, Math.max(28, pages / 10)), backgroundColor: COLORS[hash % COLORS.length] }}
         >
-          <span className="max-h-full truncate text-sm font-semibold [writing-mode:vertical-rl]">{title}</span>
+          <span
+            className={`max-h-full truncate text-sm font-semibold [writing-mode:vertical-rl] ${isEnglish ? '' : '[text-orientation:upright] [word-spacing:-0.6em]'}`}
+          >
+            {title}
+          </span>
         </span>
       )}
     </span>

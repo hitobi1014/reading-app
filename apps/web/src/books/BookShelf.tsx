@@ -62,9 +62,9 @@ export const BookShelf = ({ books, onChanged }: Props) => {
               </div>
             )}
             {/* 책이 여러 줄로 넘어가도 줄마다 선반이 이어지게 배경으로 그린다 */}
-            <ul className="flex flex-wrap gap-x-0.5 bg-[repeating-linear-gradient(to_bottom,transparent_0_11rem,var(--shelf)_11rem_11.5rem,transparent_11.5rem_13rem)] px-2">
+            <ul className="flex flex-wrap gap-x-0.5 bg-[repeating-linear-gradient(to_bottom,transparent_0_15rem,var(--shelf)_15rem_15.5rem,transparent_15.5rem_17rem)] px-2">
               {yearBooks.map((book) => (
-                <li key={book.id} className="mb-8 h-44">
+                <li key={book.id} className="mb-8 h-60">
                   <Link
                     to={`/library/${book.id}`}
                     onClick={() => scrollTo(0, 0)}
