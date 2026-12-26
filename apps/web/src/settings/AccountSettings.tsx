@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import type { Me } from '@/App';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+type Props = { me: Me; onLogout: () => void };
+
+export const AccountSettings = ({ me, onLogout }: Props) => {
+  const [message, setMessage] = useState('');
+
+  const handleLogout = async () => {
+    const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    if (response?.ok) onLogout();
+    else setMessage('로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>계정</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold wrap-anywhere">{me.nickname}</p>
+            <p className="text-sm text-muted-foreground">Google 계정으로 로그인했어요.</p>
+          </div>
+          <Button type="button" variant="outline" onClick={handleLogout}>
+            로그아웃
+          </Button>
+        </div>
+        <p role="alert" className="text-destructive empty:hidden">
+          {message}
+        </p>
+      </CardContent>
+    </Card>
+  );
+};

@@ -14,9 +14,10 @@ import { CalendarPage } from './plans/CalendarPage';
 import { MonthPage } from './plans/MonthPage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
+import { SettingsPage } from './settings/SettingsPage';
+import type { Theme } from './settings/ThemeSettings';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
-import type { Theme } from './ThemeSettings';
 import { TodayPage } from './TodayPage';
 
 export type Me = Theme & { nickname: string; role: 'ADMIN' | 'MEMBER' };
@@ -144,15 +145,16 @@ export const App = () => {
           <Route path="/library/add" element={<BookSearchPage />} />
           <Route path="/library/:id" element={<BookPage />} />
           <Route
-            path="/me"
+            path="/settings"
             element={
-              <MePage
+              <SettingsPage
                 me={me}
                 onThemeChange={(change) => setMe((current) => current && { ...current, ...change })}
                 onLogout={handleLogout}
               />
             }
           />
+          <Route path="/me" element={<MePage me={me} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>
