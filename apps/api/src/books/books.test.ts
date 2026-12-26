@@ -519,3 +519,40 @@ test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다'
   assert.equal((await processRequest(cookie, 'DELETE', `/books/${bookId}`)).status, 204);
   assert.deepEqual(await processEvents(), []);
 });
+
+test('오늘의 메모는 어제까지 쓴 메모를 돌아가며 하루에 하나씩 보여 준다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const bookId = await processId(cookie, '/books', PAPER);
+  const processTodayNote = async (user = cookie) => {
+    const response = await processRequest(user, 'GET', '/books/today-note');
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { note: { content: string; book: { id: string } } | null }).note;
+  };
+  const processNote = (content: string, date: string) =>
+    processId(cookie, `/books/${bookId}/notes`, { type: 'QUOTE', content, date });
+  // 날이 바뀐 것처럼 보여 준 날을 하루씩 당긴다
+  const processNextDay = () =>
+    prisma.$executeRaw`UPDATE "Note" SET "lastShownOn" = "lastShownOn" - 1 WHERE "userId" = ${userId}::uuid`;
+
+  await processNote('오늘 쓴 메모', today);
+  assert.equal(await processTodayNote(), null);
+  await processNote('둘째', yesterday);
+  const firstId = await processNote('첫째', '2026-01-01');
+
+  // 화면을 동시에 여러 번 열어도 같은 메모다
+  const opened = await Promise.all([processTodayNote(), processTodayNote(), processTodayNote()]);
+  assert.deepEqual(
+    opened.map((note) => [note?.content, note?.book.id]),
+    Array(3).fill(['첫째', bookId]),
+  );
+  assert.equal((await processTodayNote())?.content, '첫째');
+  await processNextDay();
+  assert.equal((await processTodayNote())?.content, '둘째');
+  await processNextDay();
+  assert.equal((await processTodayNote())?.content, '첫째');
+
+  // 보여 주던 메모를 지우면 다음 메모로 넘어간다
+  assert.equal((await processRequest(cookie, 'DELETE', `/books/${bookId}/notes/${firstId}`)).status, 204);
+  assert.equal((await processTodayNote())?.content, '둘째');
+  assert.equal(await processTodayNote((await processUser()).cookie), null);
+});

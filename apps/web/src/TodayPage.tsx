@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { OPTION_CLASS } from '@/components/option';
 import { ReadingBooks } from './books/ReadingBooks';
+import { TodayNote } from './books/TodayNote';
 import { BookshopScene } from './BookshopScene';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
@@ -106,6 +107,7 @@ export const TodayPage = () => {
             void processLoadHabits();
           }}
         />
+        <TodayNote />
         <section className="grid gap-3">
           <div className="flex min-h-12 items-center justify-between gap-3">
             <h2 className="text-xl">꾸준히</h2>

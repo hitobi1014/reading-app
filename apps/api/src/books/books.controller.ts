@@ -184,6 +184,27 @@ export class BooksController {
     });
   }
 
+  @Get('today-note')
+  async findTodayNote(@Req() req: LoginRequest) {
+    const userId = req.user.id;
+    const today = processToday();
+    // 보여 준 적 없는 메모를 오래된 것부터, 모두 보여 줬으면 보여 준 지 가장 오래된 것부터
+    const notes = await this.prisma.note.findMany({
+      where: { userId, date: { lt: today } },
+      orderBy: [{ lastShownOn: { sort: 'asc', nulls: 'first' } }, { date: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, lastShownOn: true },
+    });
+    const picked = notes.find(({ lastShownOn }) => lastShownOn?.getTime() === today.getTime()) ?? notes[0];
+    if (!picked) return { note: null };
+
+    const { book, type, content, position, date } = await this.prisma.note.update({
+      where: { id: picked.id, userId },
+      data: { lastShownOn: today },
+      include: { book: { select: { id: true, title: true, progressUnit: true } } },
+    });
+    return { note: { book, type, content, position, date: date.toISOString().slice(0, 10) } };
+  }
+
   @Get(':id')
   async getBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const saved = await this.prisma.book.findUnique({
