@@ -8,6 +8,9 @@ import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
 import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
+import { FocusList } from './plans/FocusList';
+import { processThisWeek } from './plans/plan';
+import { useWeekPlan } from './plans/useWeekPlan';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
@@ -31,6 +34,8 @@ export const TodayPage = () => {
     processLoad: processLoadHabits,
     handleLog,
   } = useHabits(setNotice);
+  // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
+  const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = useWeekPlan(processThisWeek(), [tasks, habits]);
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
   const [isSorting, setIsSorting] = useState(false);
@@ -147,6 +152,17 @@ export const TodayPage = () => {
           )}
           {habits?.length === 0 && (
             <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>
+          )}
+        </section>
+        <section className="grid gap-3">
+          <h2 className="text-xl">이번 주에 집중할 목표</h2>
+          <LoadState name="집중할 목표를" isLoaded={!!plan} isFailed={isPlanFailed} onRetry={processLoadPlan} />
+          {!!plan?.focuses.length && <FocusList focuses={plan.focuses} back={{ to: '/', label: '오늘' }} />}
+          {plan && (
+            <Link to="/plan" className="flex min-h-12 items-center justify-between text-muted-foreground">
+              {plan.focuses.length ? '주간 플랜 보기' : '플랜에서 먼저 챙길 목표를 골라 보세요'}
+              <ChevronRight aria-hidden="true" />
+            </Link>
           )}
         </section>
       </div>

@@ -1,0 +1,32 @@
+import { useEffect, useRef, useState } from 'react';
+import { processPlanRequest, type WeekPlan } from './plan';
+
+/** changes가 바뀌면 다시 불러온다 */
+export const useWeekPlan = (startOn: string, changes: unknown[] = []) => {
+  const [plan, setPlan] = useState<WeekPlan | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  // 주를 빠르게 넘기거나 여러 개를 체크할 때 마지막 요청의 결과만 반영한다
+  const lastRequest = useRef(0);
+
+  const processLoad = async () => {
+    const request = ++lastRequest.current;
+    const response = await processPlanRequest('GET', startOn);
+    const loaded: WeekPlan | null = response?.ok ? await response.json() : null;
+    if (request !== lastRequest.current) return;
+    setIsFailed(!loaded);
+    if (loaded) setPlan(loaded);
+  };
+
+  useEffect(() => {
+    void processLoad();
+    // 앱을 다시 열었을 때 다른 기기에서 고쳤을 수 있다
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') void processLoad();
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => document.removeEventListener('visibilitychange', handleVisible);
+  }, [startOn, ...changes]);
+
+  // 다른 주로 넘긴 직후에는 전에 보던 주를 보여 주지 않는다
+  return { plan: plan?.startOn === startOn ? plan : null, setPlan, isFailed, lastRequest, processLoad };
+};

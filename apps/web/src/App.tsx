@@ -7,6 +7,7 @@ import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
+import { PlanPage } from './plans/PlanPage';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import type { Theme } from './ThemeSettings';
@@ -123,10 +124,7 @@ export const App = () => {
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/tasks" element={<TasksPage />} />
-          <Route
-            path="/plan"
-            element={<UpcomingPage title="플랜" text="주간, 월간, 연간 플랜을 이곳에서 세울 수 있게 준비하고 있어요." canAddTask />}
-          />
+          <Route path="/plan" element={<PlanPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
