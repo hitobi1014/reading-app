@@ -22,7 +22,7 @@ const MAX_MEMO_LENGTH = 5000;
 
 const MEASURES = [
   { value: 'TASKS', label: '끝낸 할 일' },
-  { value: 'WEIGHT', label: '몸 수치' },
+  { value: 'WEIGHT', label: '체성분' },
   { value: 'NUMBER', label: '다른 숫자' },
 ] as const;
 
@@ -61,7 +61,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
     return message;
   };
 
-  // 몸 수치를 고르면 마지막으로 잰 값을 시작 값으로 채운다. 불러오지 못하면 직접 쓰면 된다
+  // 체성분을 고르면 마지막으로 잰 값을 시작 값으로 채운다. 불러오지 못하면 직접 쓰면 된다
   const handleMeasure = async (value: Goal['measure']) => {
     setMeasure(value);
     if (value === goal?.measure) {

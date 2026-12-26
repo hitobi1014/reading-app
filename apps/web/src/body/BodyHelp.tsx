@@ -8,7 +8,7 @@ const TERMS = [
 ];
 
 export const BodyHelp = () => (
-  <HelpButton name="몸 기록">
+  <HelpButton name="체성분">
     <p>잰 것만 써도 돼요. 같은 시간과 상태에서 재면 변화를 더 정확히 볼 수 있어요.</p>
     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
       {TERMS.map(({ name, text }) => (

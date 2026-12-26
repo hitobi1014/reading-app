@@ -81,7 +81,7 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
     if (response?.ok) await processLoad(logDate);
     setIsSending(false);
     onChanged({
-      text: response?.ok ? '몸 기록을 저장했어요.' : '기록하지 못했어요. 연결을 확인하고 다시 저장해 주세요.',
+      text: response?.ok ? '체성분을 저장했어요.' : '기록하지 못했어요. 연결을 확인하고 다시 저장해 주세요.',
     });
   };
 
@@ -98,7 +98,7 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
     if (isDeleted) await processLoad(log.date);
     onChanged(
       isDeleted
-        ? { text: '몸 기록을 지웠어요.', onUndo: () => processSave(log.date, log) }
+        ? { text: '체성분 기록을 지웠어요.', onUndo: () => processSave(log.date, log) }
         : { text: '지우지 못했어요. 연결을 확인하고 다시 눌러 주세요.' },
     );
   };
@@ -125,10 +125,10 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
   return (
     <section ref={section} className="grid scroll-mt-4 gap-3">
       <div className="flex items-center">
-        <h2 className="text-xl">몸 기록</h2>
+        <h2 className="text-xl">체성분</h2>
         <BodyHelp />
       </div>
-      <LoadState name="몸 기록을" isLoaded={!!logs} isFailed={isFailed} onRetry={() => processLoad(date)} />
+      <LoadState name="체성분을" isLoaded={!!logs} isFailed={isFailed} onRetry={() => processLoad(date)} />
       {logs && (
         <>
           <form onSubmit={handleSubmit} className="grid gap-3 rounded-md border bg-card p-4">
@@ -172,7 +172,7 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
               {processMessage()}
             </p>
             <Button type="submit" disabled={!canSave}>
-              {saved ? '바꾼 수치 저장' : '몸 기록 저장'}
+              {saved ? '바꾼 수치 저장' : '체성분 저장'}
             </Button>
           </form>
           {summaries.length > 0 && (

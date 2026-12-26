@@ -7,7 +7,7 @@ export type Goal = {
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
-  /** TASKS는 끝낸 할 일, NUMBER는 프로젝트에 적는 숫자, 나머지는 몸 기록의 수치로 진행률을 잰다 */
+  /** TASKS는 끝낸 할 일, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
   measure: 'TASKS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;
   startValue: number | null;

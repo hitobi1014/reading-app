@@ -103,7 +103,7 @@ export const GoalsPage = () => {
       {goals && (
         <Link to="/body" className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-4 hover:bg-accent/50">
           <span>
-            <strong>몸 기록</strong> <span className="text-sm text-muted-foreground">체중, 골격근량, 체지방률, 허리둘레</span>
+            <strong>체성분</strong> <span className="text-sm text-muted-foreground">체중, 골격근량, 체지방률, 허리둘레</span>
           </span>
           <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
         </Link>
