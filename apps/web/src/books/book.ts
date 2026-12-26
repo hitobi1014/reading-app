@@ -15,6 +15,8 @@ export type Book = {
   /** 읽기 시작한 시각. 23:54. 모르면 null */
   startedTime: string | null;
   finishedOn: string | null;
+  /** 이 책이 돕는 프로젝트 */
+  goal: { id: string; title: string } | null;
   /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
   position: number;
 };

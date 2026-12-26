@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
@@ -133,6 +133,18 @@ export const BookPage = () => {
                 </p>
               )}
               {shownBook.finishedOn && <p className="text-muted-foreground">{processLongDate(shownBook.finishedOn)}에 완독</p>}
+              {shownBook.goal && (
+                <Link
+                  to={`/goals/${shownBook.goal.id}`}
+                  state={{ back: { to: `/library/${id}`, label: '책' } }}
+                  onClick={() => scrollTo(0, 0)}
+                  className="flex min-h-12 items-center gap-2 justify-self-start"
+                >
+                  <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                  <span className="sr-only">연결한 프로젝트</span>
+                  <span className="min-w-0 wrap-anywhere underline underline-offset-4">{shownBook.goal.title}</span>
+                </Link>
+              )}
             </div>
             {shownBook.status === 'PLANNED' && (
               <Button type="button" onClick={() => setIsStarting(true)}>

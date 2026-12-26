@@ -16,8 +16,8 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { processTitle, processValue } from '../goals/goals.controller.js';
+import { processGoalId } from '../goals/goal-id.js';
 import { PrismaService } from '../prisma.service.js';
-import { UUID } from '../tasks/tasks.controller.js';
 import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
 
 const MAX_DURATION_DAYS = 3650;
@@ -185,18 +185,6 @@ export const processHabitWeek = (habit: HabitWithLogs, weekStartOn: Date) => {
 export class HabitsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  // 보내지 않으면 undefined라서 전에 연결한 프로젝트가 그대로 남는다
-  private async processGoalId(body: unknown, userId: string) {
-    const { goalId } = (body ?? {}) as Record<string, unknown>;
-    if (goalId === undefined || goalId === null) return goalId;
-    const goal =
-      typeof goalId === 'string' && UUID.test(goalId)
-        ? await this.prisma.goal.findUnique({ where: { id: goalId, userId } })
-        : null;
-    if (!goal) throw new BadRequestException('프로젝트가 없습니다');
-    return goal.id;
-  }
-
   @Get()
   async getHabits(@Req() req: LoginRequest) {
     const today = processToday();
@@ -221,7 +209,7 @@ export class HabitsController {
   @Post()
   async createHabit(@Req() req: LoginRequest, @Body() body: unknown) {
     const { habit, target } = processHabitInput(body);
-    const goalId = await this.processGoalId(body, req.user.id);
+    const goalId = await processGoalId(this.prisma, body, req.user.id);
     const weekStartOn = processWeekStart(processToday());
     const { id } = await this.prisma.habit.create({
       data: { ...habit, goalId, userId: req.user.id, targets: { create: { ...target, weekStartOn } } },
@@ -240,7 +228,7 @@ export class HabitsController {
     if (saved.isReading && (habit.title !== saved.title || habit.durationDays || target.dailyAmount)) {
       throw new BadRequestException('독서 습관은 빈도와 프로젝트만 바꿀 수 있습니다');
     }
-    const goalId = await this.processGoalId(body, req.user.id);
+    const goalId = await processGoalId(this.prisma, body, req.user.id);
     const weekStartOn = processWeekStart(processToday());
     await this.prisma.$transaction([
       this.prisma.habit.update({

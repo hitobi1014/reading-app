@@ -331,6 +331,7 @@ test('한 해에 기록한 날과 끝낸 것을 보고, 올해의 목표와 다�
       focuses: { id: string; dueOn: string | null; doneOn: string | null; count: number }[];
       recordedDays: string[];
       doneGoals: { id: string; doneOn: string }[];
+      bookCount: number;
       taskCount: number;
       habitCount: number;
     };
@@ -351,7 +352,18 @@ test('한 해에 기록한 날과 끝낸 것을 보고, 올해의 목표와 다�
     data: { userId, type: 'TASK', refId: task.id, goalId, date: new Date(`${year - 1}-01-01`) },
   });
 
+  // 다 읽은 날이 그해인 책만 센다
+  const book = { userId, title: '책', format: 'PAPER', progressUnit: 'PAGE' } as const;
+  await prisma.book.createMany({
+    data: [
+      { ...book, status: 'FINISHED', finishedOn: new Date(`${year - 1}-12-31`) },
+      { ...book, status: 'FINISHED', finishedOn: new Date(`${year}-01-01`) },
+      { ...book, status: 'READING' },
+    ],
+  });
+
   const last = await processYear(year - 1);
+  assert.equal(last.bookCount, 1);
   assert.deepEqual(last.recordedDays, [`${year - 1}-01-01`, `${year - 1}-12-31`]);
   assert.deepEqual([last.taskCount, last.habitCount, last.doneGoals.length], [1, 2, 0]);
 

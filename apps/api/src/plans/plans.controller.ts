@@ -310,10 +310,11 @@ export class PlansController {
     const userId = req.user.id;
     const startOn = processYearStart(startOnText);
     const period = { gte: startOn, lt: new Date(Date.UTC(startOn.getUTCFullYear() + 1, 0, 1)) };
-    const [plan, goals, recordedDays, { habits, doneEvents }] = await Promise.all([
+    const [plan, goals, recordedDays, bookCount, { habits, doneEvents }] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'YEAR', startOn } } }),
       this.prisma.goal.findMany({ where: { userId }, orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
       this.prisma.activityEvent.groupBy({ by: ['date'], where: { userId, date: period }, orderBy: { date: 'asc' } }),
+      this.prisma.book.count({ where: { userId, status: 'FINISHED', finishedOn: period } }),
       this.processDone(userId, period),
     ]);
 
@@ -334,11 +335,13 @@ export class PlansController {
       startOn: startOnText,
       resolution: plan?.resolution ?? null,
       focuses,
-      /** 할 일, 습관, 숫자, 체성분 중 무엇이든 기록한 날 */
+      /** 할 일, 습관, 독서, 숫자, 체성분 중 무엇이든 기록한 날 */
       recordedDays: recordedDays.map(({ date }) => processDateText(date)),
       doneGoals: goals.flatMap(({ id, title, doneOn }) =>
         doneOn && doneOn >= period.gte && doneOn < period.lt ? { id, title, doneOn: processDateText(doneOn) } : [],
       ),
+      /** 올해 다 읽은 책 */
+      bookCount,
       taskCount,
       habitCount: doneEvents.length - taskCount,
     };

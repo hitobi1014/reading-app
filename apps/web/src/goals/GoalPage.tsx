@@ -23,6 +23,7 @@ import {
   processLongDate,
   processNumberText,
 } from './goal';
+import { GoalBooks } from './GoalBooks';
 import { GoalBar } from './GoalBar';
 import { GoalDeleteButton } from './GoalDeleteButton';
 import { GoalDialog } from './GoalDialog';
@@ -248,6 +249,7 @@ export const GoalPage = () => {
                   )}
                 </CardContent>
               </Card>
+              <GoalBooks key={goal.id} goalId={goal.id} />
               {goal.memo && (
                 <Card>
                   <CardHeader>
