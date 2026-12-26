@@ -87,11 +87,6 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
       <div className="grid min-w-0 gap-1">
         <PopoverAnchor asChild>
           <div className="flex h-12 min-w-0 rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-aria-invalid:border-destructive">
-            <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" className="h-full w-11 shrink-0" aria-label={`${name} 달력 열기`}>
-                <CalendarDays aria-hidden="true" className={date ? 'text-primary' : ''} />
-              </Button>
-            </PopoverTrigger>
             <input
               aria-label={name}
               aria-invalid={isWrong || undefined}
@@ -113,8 +108,13 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
                 handleTypeEnd();
               }}
               onKeyDown={handleKeyDown}
-              className="w-28 min-w-0 flex-1 bg-transparent pr-3 outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground"
+              className="w-28 min-w-0 flex-1 bg-transparent pl-3 outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground"
             />
+            <PopoverTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" className="h-full w-11 shrink-0" aria-label={`${name} 달력 열기`}>
+                <CalendarDays aria-hidden="true" className={date ? 'text-primary' : ''} />
+              </Button>
+            </PopoverTrigger>
           </div>
         </PopoverAnchor>
         {isWrong && (
@@ -123,7 +123,7 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
           </p>
         )}
       </div>
-      <PopoverContent align="start" className="w-88 max-w-[calc(100vw-1rem)]">
+      <PopoverContent align="start" className="w-82 max-w-[calc(100vw-1rem)] pointer-fine:w-75">
         <div className="grid grid-cols-2 border-b pb-2">
           {(shortcuts ?? [
             { label: '오늘', value: today },
