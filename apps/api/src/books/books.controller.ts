@@ -197,12 +197,12 @@ export class BooksController {
     const picked = notes.find(({ lastShownOn }) => lastShownOn?.getTime() === today.getTime()) ?? notes[0];
     if (!picked) return { note: null };
 
-    const { book, type, content, position, date } = await this.prisma.note.update({
+    const { book, type, content, position } = await this.prisma.note.update({
       where: { id: picked.id, userId },
       data: { lastShownOn: today },
       include: { book: { select: { id: true, title: true, progressUnit: true } } },
     });
-    return { note: { book, type, content, position, date: date.toISOString().slice(0, 10) } };
+    return { note: { book, type, content, position } };
   }
 
   @Get(':id')
@@ -212,7 +212,7 @@ export class BooksController {
       include: {
         ...GOAL_INCLUDE,
         logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] },
-        notes: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
+        notes: { orderBy: { createdAt: 'desc' } },
       },
     });
     if (!saved) throw new NotFoundException('책이 없습니다');
@@ -226,12 +226,13 @@ export class BooksController {
         startValue,
         endValue,
       })),
-      notes: notes.map(({ id, type, content, position, date }) => ({
+      notes: notes.map(({ id, type, content, position, date, createdAt }) => ({
         id,
         type,
         content,
         position,
         date: date.toISOString().slice(0, 10),
+        createdAt,
       })),
     };
   }

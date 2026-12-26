@@ -4,7 +4,7 @@ import { LIST_CLASS } from '@/components/list';
 import { LoadState } from '@/tasks/LoadState';
 import { type Book, type Note, POSITION_UNITS, processBookRequest } from './book';
 
-type ShownNote = Omit<Note, 'id'> & { book: Pick<Book, 'id' | 'title' | 'progressUnit'> };
+type ShownNote = Omit<Note, 'id' | 'createdAt'> & { book: Pick<Book, 'id' | 'title' | 'progressUnit'> };
 
 /** 전에 남긴 메모를 하루에 하나씩 다시 보여 준다. 보여 줄 메모가 없으면 자리를 차지하지 않는다 */
 export const TodayNote = () => {

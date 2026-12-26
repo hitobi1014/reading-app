@@ -486,9 +486,9 @@ test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다'
     ]);
 
   const id = await processId(cookie, path, { type: 'QUOTE', content: ' 새는 알에서\n나오려고 투쟁한다 ', position: 123 });
-  assert.deepEqual(await processNotes(), [
-    { id, type: 'QUOTE', content: '새는 알에서\n나오려고 투쟁한다', position: 123, date: today },
-  ]);
+  const [{ createdAt, ...created }] = await processNotes();
+  assert.deepEqual(created, { id, type: 'QUOTE', content: '새는 알에서\n나오려고 투쟁한다', position: 123, date: today });
+  assert.ok(Math.abs(Date.now() - new Date(createdAt as string).getTime()) < 60_000);
   assert.equal((await processRequest(cookie, 'PATCH', `/books/${bookId}`, { goalId: goal.id })).status, 204);
   assert.deepEqual(await processEvents(), [[goal.id, today]]);
   // 위치를 적은 메모가 있으면 쪽수를 %로 바꾸지 못한다
@@ -503,7 +503,8 @@ test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다'
     { type: 'QUOTE', content: 'a'.repeat(5001) },
     { type: 'WRONG', content: '글' },
     { type: 'QUOTE', content: '글', position: 301 },
-    { type: 'QUOTE', content: '글', date: '2999-01-01' },
+    { type: 'QUOTE', content: '글', createdAt: '2999-01-01T00:00:00.000Z' },
+    { type: 'QUOTE', content: '글', createdAt: '어제' },
   ]) {
     assert.equal((await processRequest(cookie, 'POST', path, body)).status, 400);
   }
@@ -514,7 +515,13 @@ test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다'
 
   assert.equal((await processRequest(cookie, 'DELETE', `${path}/${id}`)).status, 204);
   assert.deepEqual([await processNotes(), await processEvents()], [[], []]);
-  await processId(cookie, path, { type: 'QUOTE', content: '되돌린 메모', date: yesterday });
+  // 되돌린 메모는 원래 남긴 시각을 지킨다. 서울의 0시 30분은 UTC로 전날이다
+  const restoredAt = new Date(new Date(yesterday).getTime() - 8.5 * 60 * 60 * 1000).toISOString();
+  await processId(cookie, path, { type: 'QUOTE', content: '되돌린 메모', createdAt: restoredAt });
+  assert.deepEqual(
+    (await processNotes()).map((note) => [note.date, note.createdAt]),
+    [[yesterday, restoredAt]],
+  );
   assert.deepEqual(await processEvents(), [[goal.id, yesterday]]);
   assert.equal((await processRequest(cookie, 'DELETE', `/books/${bookId}`)).status, 204);
   assert.deepEqual(await processEvents(), []);
@@ -529,7 +536,7 @@ test('오늘의 메모는 어제까지 쓴 메모를 돌아가며 하루에 하�
     return ((await response.json()) as { note: { content: string; book: { id: string } } | null }).note;
   };
   const processNote = (content: string, date: string) =>
-    processId(cookie, `/books/${bookId}/notes`, { type: 'QUOTE', content, date });
+    processId(cookie, `/books/${bookId}/notes`, { type: 'QUOTE', content, createdAt: `${date}T00:00:00.000+09:00` });
   // 날이 바뀐 것처럼 보여 준 날을 하루씩 당긴다
   const processNextDay = () =>
     prisma.$executeRaw`UPDATE "Note" SET "lastShownOn" = "lastShownOn" - 1 WHERE "userId" = ${userId}::uuid`;

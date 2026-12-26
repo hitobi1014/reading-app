@@ -3,7 +3,6 @@ import { Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { processLongDate } from '@/goals/goal';
 import type { NoticeContent } from '@/tasks/Notice';
 import { type BookDetail, type Note, NOTE_TYPES, POSITION_UNITS, processBookRequest } from './book';
 import { NoteSheet } from './NoteSheet';
@@ -13,6 +12,8 @@ type Props = {
   /** 메모를 바꾸려고 한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
   onChanged: (notice: NoticeContent) => void;
 };
+
+const timeFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' });
 
 const RECENT_COUNT = 5;
 
@@ -68,7 +69,7 @@ export const Notes = ({ book, onChanged }: Props) => {
                         {POSITION_UNITS[progressUnit]}
                       </span>
                     )}
-                    <span>{processLongDate(note.date)}</span>
+                    <span>{timeFormat.format(new Date(note.createdAt))}</span>
                   </span>
                 </button>
                 <Button
