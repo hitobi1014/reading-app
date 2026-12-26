@@ -17,6 +17,7 @@ import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { processTitle, processValue } from '../goals/goals.controller.js';
 import { PrismaService } from '../prisma.service.js';
+import { UUID } from '../tasks/tasks.controller.js';
 import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
 
 const MAX_DURATION_DAYS = 3650;
@@ -84,6 +85,7 @@ const processNote = (value: unknown) => {
 };
 
 const HABIT_INCLUDE = {
+  goal: { select: { id: true, title: true } },
   targets: { orderBy: { weekStartOn: 'desc' } },
   logs: { orderBy: { date: 'asc' } },
 } satisfies Prisma.HabitInclude;
@@ -124,7 +126,7 @@ const processStreakWeeks = (habit: HabitWithLogs, doneDates: string[]) => {
 };
 
 const processHabit = (habit: HabitWithLogs) => {
-  const { id, title, startOn, durationDays, unit, step, targets } = habit;
+  const { id, title, startOn, durationDays, unit, step, goal, targets } = habit;
   const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount, isPaused } = targets[0];
   const logs = habit.logs.map(({ date, amount, note }) => {
     // 그 주에 쓰던 하루 목표로 판단한다. 습관을 만들기 전의 주에는 처음 목표를 쓴다
@@ -145,6 +147,7 @@ const processHabit = (habit: HabitWithLogs) => {
     dailyAmount,
     unit,
     step,
+    goal,
     isPaused,
     weekTarget: processWeekTarget(habit, processWeekStart(processToday()).getTime()),
     streakWeeks: processStreakWeeks(habit, doneDates),
@@ -157,6 +160,18 @@ const processHabit = (habit: HabitWithLogs) => {
 @UseGuards(LoginGuard)
 export class HabitsController {
   constructor(private readonly prisma: PrismaService) {}
+
+  // 보내지 않으면 undefined라서 전에 연결한 프로젝트가 그대로 남는다
+  private async processGoalId(body: unknown, userId: string) {
+    const { goalId } = (body ?? {}) as Record<string, unknown>;
+    if (goalId === undefined || goalId === null) return goalId;
+    const goal =
+      typeof goalId === 'string' && UUID.test(goalId)
+        ? await this.prisma.goal.findUnique({ where: { id: goalId, userId } })
+        : null;
+    if (!goal) throw new BadRequestException('프로젝트가 없습니다');
+    return goal.id;
+  }
 
   @Get()
   async getHabits(@Req() req: LoginRequest) {
@@ -182,14 +197,15 @@ export class HabitsController {
   @Post()
   async createHabit(@Req() req: LoginRequest, @Body() body: unknown) {
     const { habit, target } = processHabitInput(body);
+    const goalId = await this.processGoalId(body, req.user.id);
     const weekStartOn = processWeekStart(processToday());
     const { id } = await this.prisma.habit.create({
-      data: { ...habit, userId: req.user.id, targets: { create: { ...target, weekStartOn } } },
+      data: { ...habit, goalId, userId: req.user.id, targets: { create: { ...target, weekStartOn } } },
     });
     return { id };
   }
 
-  // 바꾼 빈도와 하루 목표는 이번 주부터 적용한다
+  // 바꾼 빈도와 하루 목표는 이번 주부터 적용한다. 프로젝트를 바꾸면 지금까지 한 것도 새 프로젝트의 활동이 된다
   @Put(':id')
   @HttpCode(204)
   async updateHabit(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -197,20 +213,28 @@ export class HabitsController {
     const { habit, target } = processHabitInput(body);
     const saved = await this.prisma.habit.findUnique({ where, include: HABIT_INCLUDE });
     if (!saved) throw new NotFoundException('습관이 없습니다');
+    const goalId = await this.processGoalId(body, req.user.id);
     const weekStartOn = processWeekStart(processToday());
-    await this.prisma.habit.update({
-      where,
-      data: {
-        ...habit,
-        targets: {
-          upsert: {
-            where: { habitId_weekStartOn: { habitId: id, weekStartOn } },
-            create: { ...target, weekStartOn, isPaused: saved.targets[0].isPaused },
-            update: target,
+    await this.prisma.$transaction([
+      this.prisma.habit.update({
+        where,
+        data: {
+          ...habit,
+          goalId,
+          targets: {
+            upsert: {
+              where: { habitId_weekStartOn: { habitId: id, weekStartOn } },
+              create: { ...target, weekStartOn, isPaused: saved.targets[0].isPaused },
+              update: target,
+            },
           },
         },
-      },
-    });
+      }),
+      this.prisma.activityEvent.updateMany({
+        where: { userId: req.user.id, type: 'HABIT_LOG', refId: { in: saved.logs.map((log) => log.id) } },
+        data: { goalId },
+      }),
+    ]);
   }
 
   // 이번 주부터 쉬거나 다시 시작한다
@@ -271,7 +295,7 @@ export class HabitsController {
       });
       await tx.activityEvent.upsert({
         where: { type_refId: { type: 'HABIT_LOG', refId: log.id } },
-        create: { userId, type: 'HABIT_LOG', date, refId: log.id },
+        create: { userId, type: 'HABIT_LOG', date, refId: log.id, goalId: habit.goalId },
         update: {},
       });
     });

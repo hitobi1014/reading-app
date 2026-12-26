@@ -3,11 +3,15 @@ import { ChevronLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
 import { Button } from '@/components/ui/button';
+import { AddHabitButton } from '@/habits/AddHabitButton';
+import { processIsEnded } from '@/habits/habit';
+import { HabitList } from '@/habits/HabitList';
+import { useHabits } from '@/habits/useHabits';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processTaskRequest, type Task } from '@/tasks/task';
+import { processTaskRequest, processToday, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import { type GoalDetail, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
@@ -25,6 +29,7 @@ export const GoalPage = () => {
   const [isMissing, setIsMissing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
 
@@ -73,6 +78,7 @@ export const GoalPage = () => {
     void processLoad();
   };
 
+  const goalHabits = habits?.filter((habit) => habit.goal?.id === id && !processIsEnded(habit)) ?? [];
   const label = goal && processGoalLabel(goal);
   const open = goal?.tasks.filter(({ doneAt }) => !doneAt) ?? [];
   const done = goal?.tasks.filter(({ doneAt }) => doneAt) ?? [];
@@ -161,6 +167,40 @@ export const GoalPage = () => {
               <LazyDescriptionField key={goal.memo} name="메모와 링크" description={goal.memo} />
             </section>
           )}
+          <section className="grid gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl">꾸준히</h2>
+              {habits && (
+                <AddHabitButton
+                  defaultGoal={goal}
+                  onSaved={(text) => {
+                    setNotice({ text });
+                    void processLoadHabits();
+                  }}
+                />
+              )}
+            </div>
+            <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
+            {goalHabits.length > 0 && (
+              <>
+                <HabitList
+                  habits={goalHabits}
+                  back={{ to: `/goals/${id}`, label: '프로젝트' }}
+                  date={processToday()}
+                  onLog={async (...log) => {
+                    await handleLog(...log);
+                    await processLoad();
+                  }}
+                />
+                <p className="text-sm text-muted-foreground">습관은 진행률에 넣지 않아요.</p>
+              </>
+            )}
+            {habits && !goalHabits.length && (
+              <p className="text-muted-foreground">
+                이 프로젝트를 돕는 습관을 추가해 보세요. 이미 있는 습관은 습관 화면의 ‘수정’에서 연결할 수 있어요.
+              </p>
+            )}
+          </section>
           <Milestones goal={goal} onCheck={handleCheck} onSaved={handleSaved} />
           <section className="grid gap-3">
             <div className="flex items-center justify-between gap-3">

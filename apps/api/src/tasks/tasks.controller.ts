@@ -25,7 +25,7 @@ const MAX_TAG_COUNT = 10;
 const MAX_ORDER_COUNT = 500;
 // 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
 const TAG_NAME = /^[^\s#]{1,30}$/;
-const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 // WEEKLY:1,3은 매주 월요일과 수요일, WEEKLY/2:1,3은 2주마다 월요일과 수요일이다
 const REPEAT_RULES = [
   /^DAILY(\/([2-9]|[1-9]\d))?$/,

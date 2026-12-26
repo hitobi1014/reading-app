@@ -96,6 +96,7 @@ model Goal {
   tasks       Task[]
   logs        GoalLog[]
   milestones  Milestone[]
+  habits      Habit[]
   createdAt   DateTime    @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
@@ -207,6 +208,9 @@ model Habit {
   /// 하루에 채울 양의 단위와, 한 번 누를 때 더할 양
   unit         String?
   step         Float         @default(1)
+  /// 이 습관이 돕는 프로젝트
+  goalId       String?       @db.Uuid
+  goal         Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
   targets      HabitTarget[]
   logs         HabitLog[]
   createdAt    DateTime      @default(now()) @db.Timestamptz(3)

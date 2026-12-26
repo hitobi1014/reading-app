@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { processLongDate } from '@/goals/goal';
 import { DatePicker } from '@/tasks/DatePicker';
+import { GoalPicker } from '@/tasks/GoalPicker';
 import { processAddDays, processToday, WEEKDAYS } from '@/tasks/task';
 import { DurationPicker } from './DurationPicker';
 import { type Habit, processEndOn, processHabitRequest, processInteger, processPositive } from './habit';
@@ -13,6 +14,8 @@ import { type Habit, processEndOn, processHabitRequest, processInteger, processP
 type Props = {
   /** 없으면 새 습관을 추가한다 */
   habit?: Habit;
+  /** 새 습관에 미리 연결해 둘 프로젝트 */
+  defaultGoal?: Habit['goal'];
   onClose: () => void;
   onSaved: (text: string) => void;
 };
@@ -25,7 +28,7 @@ const FREQUENCIES = [
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
-export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
+export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Props) => {
   const today = processToday();
   const [title, setTitle] = useState(habit?.title ?? '');
   const [frequency, setFrequency] = useState<Habit['frequency']>(habit?.frequency ?? 'DAYS');
@@ -40,6 +43,7 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [durationText, setDurationText] = useState(habit?.durationDays?.toString() ?? '');
   const [isCustomDuration, setIsCustomDuration] = useState(!['', '1', '7', '30', '365'].includes(durationText));
+  const [goal, setGoal] = useState(habit ? habit.goal : defaultGoal);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -75,6 +79,7 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
       intervalDays,
       startOn,
       durationDays: isForever ? null : durationDays,
+      goalId: goal?.id ?? null,
       ...(hasAmount && { dailyAmount, unit, step }),
     });
     if (response?.ok) {
@@ -281,6 +286,10 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
               {isForever && '끝나는 날 없이 계속해요.'}
               {endOn && `쉬는 날도 넣어 세요. ${processLongDate(endOn)}까지예요.`}
             </p>
+          </div>
+          <div className="grid justify-items-start gap-1">
+            <p className="text-sm text-muted-foreground">이 습관이 돕는 프로젝트(선택)</p>
+            <GoalPicker goal={goal} onChange={(picked) => setGoal(picked)} />
           </div>
           {habit && <p className="text-sm text-muted-foreground">바꾼 빈도와 하루 목표는 이번 주부터 적용돼요.</p>}
           <p role="alert" className="text-destructive empty:hidden">

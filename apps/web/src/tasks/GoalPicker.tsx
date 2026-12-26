@@ -7,7 +7,8 @@ import type { Task } from './task';
 
 type Props = {
   goal: Task['goal'];
-  milestone: Task['milestone'];
+  /** 빼면 중간 목표는 고르지 않고 프로젝트만 고른다 */
+  milestone?: Task['milestone'];
   onChange: (goal: Task['goal'], milestone: Task['milestone']) => void;
 };
 
@@ -18,7 +19,7 @@ export const GoalPicker = ({ goal, milestone, onChange }: Props) => {
   // 프로젝트 바로 아래에 그 프로젝트의 중간 목표를 늘어놓는다
   const options = (goals ?? [])
     .filter((item) => processIsOpen(item) || item.id === goal?.id)
-    .flatMap((item) => [{ goal: item, milestone: null }, ...item.milestones.map((child) => ({ goal: item, milestone: child }))]);
+    .flatMap((item) => [{ goal: item, milestone: null }, ...(milestone === undefined ? [] : item.milestones).map((child) => ({ goal: item, milestone: child }))]);
   const label = goal && (milestone ? `${goal.title} > ${milestone.title}` : goal.title);
 
   const handleOpen = async (value: boolean) => {
