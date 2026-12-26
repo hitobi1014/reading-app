@@ -22,8 +22,11 @@ type Habit = {
   dailyAmount: number | null;
   unit: string | null;
   step: number;
+  isPaused: boolean;
+  weekTarget: number;
+  streakWeeks: number;
   doneCount: number;
-  logs: { date: string; amount: number | null; isDone: boolean }[];
+  logs: { date: string; amount: number | null; note: string | null; isDone: boolean }[];
 };
 
 const createdUserIds: string[] = [];
@@ -84,8 +87,8 @@ test('하루에 한 번만 세고, 오지 않은 날은 막으며, 취소하면 
   const [habit] = await processHabits(cookie);
   assert.deepEqual([habit.title, habit.weeklyCount, habit.doneCount], ['기타 연습', 3, 2]);
   assert.deepEqual(habit.logs, [
-    { date: processDays(-1), amount: null, isDone: true },
-    { date: processDays(0), amount: null, isDone: true },
+    { date: processDays(-1), amount: null, note: null, isDone: true },
+    { date: processDays(0), amount: null, note: null, isDone: true },
   ]);
   assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'HABIT_LOG' } }), 2);
   assert.equal((await processCheck('PUT', 1)).status, 400);
@@ -113,8 +116,8 @@ test('시작일부터 지난 날도 기록하고, 습관 하나를 열면 모든
   const habit = (await (await processRequest(cookie, 'GET', `/habits/${id}`)).json()) as Habit;
   assert.equal(habit.doneCount, 1);
   assert.deepEqual(habit.logs, [
-    { date: processDays(-20), amount: 8, isDone: true },
-    { date: processDays(-15), amount: 3, isDone: false },
+    { date: processDays(-20), amount: 8, note: null, isDone: true },
+    { date: processDays(-15), amount: 3, note: null, isDone: false },
   ]);
   // 목록에는 이번 주와 어제의 기록만 보내지만 한 날은 모두 센다
   const [listed] = await processHabits(cookie);
@@ -206,6 +209,94 @@ test('시작일 전과 목표 일수가 지난 뒤에는 기록할 수 없다', 
   assert.equal(await processStatus({ startOn: processDays(-6), durationDays: 7 }, 0), 204);
   assert.equal(await processStatus({ startOn: processDays(-7), durationDays: 7 }, 0), 400);
   assert.equal(await processStatus({ startOn: processDays(-7), durationDays: 7 }, -1), 204);
+});
+
+test('한 줄 메모는 양만 바꿔도 남고, 비우면 지운다', async () => {
+  const { cookie } = await processUser();
+  const id = await processCreate(cookie, { dailyAmount: 8 });
+  const processSave = (body: object) => processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`, body);
+  const processSavedNote = async () => (await processHabits(cookie))[0].logs[0].note;
+
+  assert.equal((await processSave({ amount: 1, note: ' 등 운동 ' })).status, 204);
+  assert.equal((await processSave({ amount: 2 })).status, 204);
+  assert.equal(await processSavedNote(), '등 운동');
+  assert.equal((await processSave({ amount: 2, note: '' })).status, 204);
+  assert.equal(await processSavedNote(), null);
+  for (const note of [1, '가'.repeat(101)]) assert.equal((await processSave({ amount: 2, note })).status, 400);
+});
+
+// 이번 주를 0으로, 그 주의 며칠째인지까지 정한 날짜
+const processWeekDay = (week: number, day = 0) =>
+  new Date(processWeekStart(processToday()).getTime() + (week * 7 + day) * 24 * 60 * 60 * 1000);
+
+const processWeekHabit = async (cookie: string, weekDays: [week: number, days: number][], change: object = {}) => {
+  const startOn = processWeekDay(-6).toISOString().slice(0, 10);
+  const id = await processCreate(cookie, { startOn, weeklyCount: 2, ...change });
+  await prisma.habitTarget.updateMany({ where: { habitId: id }, data: { weekStartOn: processWeekDay(-6) } });
+  await prisma.habitLog.createMany({
+    data: weekDays.flatMap(([week, days]) =>
+      Array.from({ length: days }, (_, day) => ({ habitId: id, date: processWeekDay(week, day) })),
+    ),
+  });
+  return id;
+};
+
+const processStreak = async (cookie: string, id: string) =>
+  ((await (await processRequest(cookie, 'GET', `/habits/${id}`)).json()) as Habit).streakWeeks;
+
+test('이어진 주는 주간 목표를 채운 주를 세고, 이번 주를 못 채웠으면 지난주까지 센다', async () => {
+  const { cookie } = await processUser();
+  assert.equal(await processStreak(cookie, await processWeekHabit(cookie, [[-1, 2], [-2, 3], [-3, 1], [-4, 2]])), 2);
+  assert.equal(await processStreak(cookie, await processWeekHabit(cookie, [[-1, 1], [-2, 2]])), 0);
+  assert.equal(await processStreak(cookie, await processWeekHabit(cookie, [])), 0);
+
+  // 이번 주는 월요일 하루만 하면 되는 습관
+  const monday = { frequency: 'DAYS', weekdays: [1] };
+  assert.equal(await processStreak(cookie, await processWeekHabit(cookie, [[0, 1], [-1, 1]], monday)), 2);
+  // 일요일에 시작한 주는 하루만 하면 된다
+  const startOn = processWeekDay(-2, 6).toISOString().slice(0, 10);
+  const id = await processWeekHabit(cookie, [[-1, 7]], { frequency: 'DAYS', weekdays: [1, 2, 3, 4, 5, 6, 7], startOn });
+  assert.equal(await processStreak(cookie, id), 1);
+  await prisma.habitLog.create({ data: { habitId: id, date: new Date(startOn) } });
+  assert.equal(await processStreak(cookie, id), 2);
+  // 3주마다 하면 할 날이 없는 주는 건너뛴다
+  const interval = { frequency: 'INTERVAL', intervalDays: 21 };
+  assert.equal(await processStreak(cookie, await processWeekHabit(cookie, [[-3, 1], [-6, 1]], interval)), 2);
+});
+
+test('쉬는 주는 이어진 주에 세지도 끊지도 않고, 다시 시작한 첫 주는 못 채워도 끊기지 않는다', async () => {
+  const { cookie } = await processUser();
+  const id = await processWeekHabit(cookie, [[-5, 2], [-4, 2], [-3, 2], [-1, 1]]);
+  assert.equal(await processStreak(cookie, id), 0);
+  const [{ id: targetId, ...target }] = await prisma.habitTarget.findMany({ where: { habitId: id } });
+  assert.ok(targetId);
+  await prisma.habitTarget.createMany({
+    data: [
+      { ...target, weekStartOn: processWeekDay(-3), isPaused: true },
+      { ...target, weekStartOn: processWeekDay(-1), isPaused: false },
+    ],
+  });
+  assert.equal(await processStreak(cookie, id), 2);
+});
+
+test('이번 주부터 쉬고, 고쳐도 쉬는 중이며, 다시 시작할 수 있다', async () => {
+  const { cookie } = await processUser();
+  const id = await processWeekHabit(cookie, [[-1, 2]]);
+  const processPause = (isPaused: unknown) => processRequest(cookie, 'PUT', `/habits/${id}/paused`, { isPaused });
+  const processState = async () => {
+    const [{ isPaused, weeklyCount, streakWeeks }] = await processHabits(cookie);
+    return [isPaused, weeklyCount, streakWeeks];
+  };
+  assert.deepEqual(await processState(), [false, 2, 1]);
+  assert.equal((await processPause(true)).status, 204);
+  assert.deepEqual(await processState(), [true, 2, 1]);
+  const change = processInput({ startOn: processWeekDay(-6).toISOString().slice(0, 10) });
+  assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}`, change)).status, 204);
+  assert.deepEqual(await processState(), [true, 3, 1]);
+  assert.equal((await processPause(false)).status, 204);
+  assert.deepEqual(await processState(), [false, 3, 1]);
+  assert.equal((await processPause('yes')).status, 400);
+  assert.equal((await processRequest((await processUser()).cookie, 'PUT', `/habits/${id}/paused`, { isPaused: true })).status, 404);
 });
 
 test('다른 사람의 습관은 보거나 바꿀 수 없다', async () => {

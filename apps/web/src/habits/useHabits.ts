@@ -7,7 +7,6 @@ import {
   processHabitRequest,
   processLog,
   processWeekCount,
-  processWeekTarget,
 } from './habit';
 
 /** id를 주면 그 습관 하나만 모든 기록과 함께 불러온다 */
@@ -40,8 +39,8 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void, id?
     return () => document.removeEventListener('visibilitychange', handleVisible);
   }, []);
 
-  /** 그날의 기록을 바꾼다. amount는 한 양 전체, 한 번 체크로 끝나는 습관이면 null. log가 없으면 기록을 지운다 */
-  const handleLog = async (habit: Habit, date: string, log?: { amount: number | null }) => {
+  /** 그날의 기록을 바꾼다. amount는 한 양 전체, 한 번 체크로 끝나는 습관이면 null. note를 빼면 전에 쓴 메모를 그대로 둔다. log가 없으면 기록을 지운다 */
+  const handleLog = async (habit: Habit, date: string, log?: { amount: number | null; note?: string | null }) => {
     const request = ++lastRequest.current;
     const before = processLog(habit, date);
     const others = habit.logs.filter((item) => item.date !== date);
@@ -49,14 +48,14 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void, id?
     const isDone = !!log && (log.amount === null || habit.dailyAmount === null || log.amount >= habit.dailyAmount);
     const changed = {
       ...habit,
-      logs: log ? [...others, { date, amount: log.amount, isDone }] : others,
+      logs: log ? [...others, { date, amount: log.amount, note: log.note ?? before?.note ?? null, isDone }] : others,
       doneCount: habit.doneCount + Number(isDone) - Number(!!before?.isDone),
     };
     setHabits((current) => current && current.map((item) => (item.id === habit.id ? changed : item)));
 
     const processText = () => {
       const count = processWeekCount(changed);
-      if (count === processWeekTarget(changed) && count > processWeekCount(habit)) return '이번 주 목표를 채웠어요.';
+      if (count === changed.weekTarget && count > processWeekCount(habit)) return '이번 주 목표를 채웠어요.';
       if (!log?.amount || habit.dailyAmount === null) return '기록했어요.';
       return isDone
         ? '하루 목표를 채웠어요.'
@@ -69,7 +68,7 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void, id?
 
     const path = `/${habit.id}/logs/${date}`;
     const sent = queue.current.then(() =>
-      log ? processHabitRequest('PUT', path, { amount: log.amount }) : processHabitRequest('DELETE', path),
+      log ? processHabitRequest('PUT', path, { amount: log.amount, note: log.note }) : processHabitRequest('DELETE', path),
     );
     queue.current = sent;
     const response = await sent;
