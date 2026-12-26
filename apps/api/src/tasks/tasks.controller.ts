@@ -17,7 +17,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import type { Goal, Milestone, Prisma, Tag, Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processNextDate, processToday } from './task-date.js';
+import { processDate, processNextDate, processToday, SEOUL_OFFSET } from './task-date.js';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 2000;
@@ -33,7 +33,6 @@ const REPEAT_RULES = [
   /^MONTHLY(\/([2-9]|[1-9]\d))?:([1-9]|[12]\d|3[01])$/,
   /^YEARLY(\/([2-9]|[1-9]\d))?:([1-9]|1[0-2])-([1-9]|[12]\d|3[01])$/,
 ];
-const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
 // 할 일과 함께 불러올 것
 export const TASK_INCLUDE = { tags: true, goal: true, milestone: true } as const;

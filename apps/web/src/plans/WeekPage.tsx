@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,20 +17,19 @@ import {
 import { TaskList } from '@/tasks/TaskList';
 import { FocusDialog } from './FocusDialog';
 import { FocusList } from './FocusList';
-import { MAX_FOCUS_COUNT, processMonday, processSummary, processThisWeek } from './plan';
+import { MAX_FOCUS_COUNT, processMonday, processMonthDay, processSummary, processThisWeek } from './plan';
 import { PlaceTasksDialog } from './PlaceTasksDialog';
+import { PlanHeader } from './PlanHeader';
 import { ReviewDialog } from './ReviewDialog';
-import { useWeekPlan } from './useWeekPlan';
+import { usePlan } from './usePlan';
 
-const processMonthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
-
-export const PlanPage = () => {
+export const WeekPage = () => {
   const [params, setParams] = useSearchParams();
   const today = processToday();
   const thisWeek = processThisWeek();
   // 주소를 직접 고쳐 월요일이 아닌 날을 넣어도 그 주를 보여 준다
   const startOn = processMonday(processTypedDate(params.get('week') ?? '') ?? today);
-  const { plan, setPlan, isFailed, lastRequest, processLoad } = useWeekPlan(startOn);
+  const { plan, setPlan, isFailed, lastRequest, processLoad } = usePlan('week', startOn);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
@@ -66,39 +64,12 @@ export const PlanPage = () => {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3">
-        <h1 className="text-3xl">주간 플랜</h1>
-        <div className="flex items-center">
-          {startOn !== thisWeek && (
-            <Button type="button" variant="ghost" className="text-primary" onClick={() => handleMove(thisWeek)}>
-              이번 주
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-12"
-            aria-label="이전 주"
-            onClick={() => handleMove(processAddDays(startOn, -7))}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <strong aria-live="polite" className="tabular-nums">
-            {processMonthDay(startOn)} ~ {endText}
-          </strong>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-12"
-            aria-label="다음 주"
-            onClick={() => handleMove(processAddDays(startOn, 7))}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
+      <PlanHeader
+        unit="주"
+        text={`${processMonthDay(startOn)} ~ ${endText}`}
+        isCurrent={startOn === thisWeek}
+        onMove={(step) => handleMove(step ? processAddDays(startOn, step * 7) : thisWeek)}
+      />
       <LoadState name="플랜을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
       {plan && startOn <= thisWeek && <p className="text-xl font-semibold">{processSummary(plan)}</p>}
       {plan && (
@@ -194,7 +165,15 @@ export const PlanPage = () => {
           </Card>
         </div>
       )}
-      {isPicking && plan && <FocusDialog plan={plan} onClose={() => setIsPicking(false)} onSaved={handleSaved} />}
+      {isPicking && plan && (
+        <FocusDialog
+          path={`week/${startOn}`}
+          title="집중할 목표 고르기"
+          focuses={plan.focuses}
+          onClose={() => setIsPicking(false)}
+          onSaved={handleSaved}
+        />
+      )}
       {isReviewing && plan && <ReviewDialog plan={plan} onClose={() => setIsReviewing(false)} onSaved={handleSaved} />}
       {isPlacing && <PlaceTasksDialog days={openDays} onClose={() => setIsPlacing(false)} onSaved={handleSaved} />}
       <Notice notice={notice} onClose={() => setNotice(null)} />

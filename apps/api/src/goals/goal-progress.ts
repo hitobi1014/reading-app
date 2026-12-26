@@ -1,7 +1,7 @@
 import type { Goal } from '../generated/prisma/client.js';
 import { DAY } from '../tasks/task-date.js';
 
-const processPercent = (ratio: number) => Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+export const processPercent = (ratio: number) => Math.round(Math.min(1, Math.max(0, ratio)) * 100);
 
 /**
  * 진행률과 잘 가고 있는지의 판단. 저장하지 않고 볼 때마다 계산한다.
