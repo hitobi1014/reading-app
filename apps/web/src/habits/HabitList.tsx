@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronRight, Plus } from 'lucide-react';
 import { Link } from 'react-router';
+import { LIST_CLASS } from '@/components/list';
 import { processLongDate, processValueText } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
 import {
@@ -41,7 +42,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
 
   return (
     <>
-      <ul className="divide-y rounded-md border bg-card">
+      <ul className={LIST_CLASS}>
         {habits.map((habit) => {
           const { id, title, dailyAmount, unit, step, isPaused, weekTarget } = habit;
           const count = processWeekCount(habit);

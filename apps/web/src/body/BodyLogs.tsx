@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type Goal, processLongDate, processNumber, processValueText } from '@/goals/goal';
@@ -138,7 +139,10 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
       <LoadState name="체성분을" isLoaded={!!logs} isFailed={isFailed} onRetry={() => processLoad(date)} />
       {logs && (
         <>
-          <form onSubmit={handleSubmit} className="grid gap-3 rounded-md border bg-card p-4">
+          <form
+            onSubmit={handleSubmit}
+            className="grid gap-3 rounded-md border bg-card p-4 in-data-[slot=card]:border-0 in-data-[slot=card]:p-0"
+          >
             <DatePicker
               name="잰 날짜"
               date={date}
@@ -190,7 +194,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
             </div>
           )}
           {logs.length > 0 && (
-            <ul className="divide-y rounded-md border bg-card">
+            <ul className={LIST_CLASS}>
               {logs.slice(0, isAllShown ? undefined : RECENT_COUNT).map((log) => (
                 <li key={log.date} className="flex items-center pr-1">
                   <button

@@ -11,6 +11,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { LIST_CLASS } from '@/components/list';
 import type { Task } from './task';
 import { TaskDialog } from './TaskDialog';
 import { TaskRow } from './TaskRow';
@@ -82,7 +83,7 @@ export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onS
           },
         }}
       >
-        <ul className="divide-y rounded-md border bg-card">
+        <ul className={LIST_CLASS}>
           {[...groups].map(([key, group]) => (
             <SortableContext key={key} id={key} items={group} strategy={verticalListSortingStrategy}>
               {group.map((task) => (
