@@ -21,13 +21,13 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processToday } from '../tasks/task-date.js';
+import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
 
 const MAX_TITLE_LENGTH = 300;
 const MAX_NAME_LENGTH = 300;
 const MAX_QUERY_LENGTH = 100;
-const MAX_TOTAL = 100_000;
+export const MAX_TOTAL = 100_000;
 
 /** 책 종류마다 고를 수 있는 기록 단위 */
 const FORMAT_UNITS: Record<BookFormat, ProgressUnit[]> = {
@@ -39,7 +39,8 @@ const FORMAT_UNITS: Record<BookFormat, ProgressUnit[]> = {
 
 const processIsFormat = (value: unknown): value is BookFormat => typeof value === 'string' && Object.hasOwn(FORMAT_UNITS, value);
 
-const processIsStatus = (value: unknown): value is BookStatus => Object.values(BookStatus).some((status) => status === value);
+export const processIsStatus = (value: unknown): value is BookStatus =>
+  Object.values(BookStatus).some((status) => status === value);
 
 const processName = (value: unknown) => {
   if (value === undefined || value === null) return null;
@@ -49,13 +50,31 @@ const processName = (value: unknown) => {
   return value.trim() || null;
 };
 
+const processStartedTime = (startedOn: Date | null, input: { startedOn?: unknown; startedTime?: unknown }, current?: Book) => {
+  if (!startedOn) return null;
+  if (input.startedTime === undefined) {
+    if (current?.startedOn?.getTime() === startedOn.getTime()) return current.startedTime;
+    // 날짜 없이 읽기 시작하면 지금 시작한 것이고, 날짜만 골랐으면 시각은 알 수 없다
+    return input.startedOn === undefined ? new Date(Date.now() + SEOUL_OFFSET).toISOString().slice(11, 16) : null;
+  }
+  if (input.startedTime === null) return null;
+  if (typeof input.startedTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startedTime)) {
+    throw new BadRequestException('시작한 시각은 23:54처럼 써야 합니다');
+  }
+  return input.startedTime;
+};
+
 // 상태를 바꾸면 날짜를 자동으로 채우고, 날짜를 함께 보내면 그 날짜를 쓴다
-const processDates = (status: BookStatus, input: { startedOn?: unknown; finishedOn?: unknown }, current?: Book) => {
+const processDates = (
+  status: BookStatus,
+  input: { startedOn?: unknown; startedTime?: unknown; finishedOn?: unknown },
+  current?: Book,
+) => {
   const today = processToday();
   const processInput = (value: unknown, saved: Date | null | undefined) =>
     value === undefined ? (saved ?? null) : value === null ? null : processDate(value);
 
-  if (status === 'PLANNED') return { startedOn: null, finishedOn: null };
+  if (status === 'PLANNED') return { startedOn: null, startedTime: null, finishedOn: null };
   const startedOn = processInput(input.startedOn, current?.startedOn) ?? (status === 'READING' ? today : null);
   const finishedOn = status === 'FINISHED' ? (processInput(input.finishedOn, current?.finishedOn) ?? today) : null;
   if ([startedOn, finishedOn].some((date) => date && date > today)) {
@@ -64,7 +83,7 @@ const processDates = (status: BookStatus, input: { startedOn?: unknown; finished
   if (startedOn && finishedOn && finishedOn < startedOn) {
     throw new BadRequestException('다 읽은 날은 시작한 날보다 앞설 수 없습니다');
   }
-  return { startedOn, finishedOn };
+  return { startedOn, startedTime: processStartedTime(startedOn, input, current), finishedOn };
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
@@ -141,15 +160,35 @@ export class BooksController {
 
   @Get()
   async getBooks(@Req() req: LoginRequest) {
-    const books = await this.prisma.book.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'asc' } });
-    return books.map(processBook);
+    const where = { userId: req.user.id };
+    const [books, logs] = await Promise.all([
+      this.prisma.book.findMany({ where, orderBy: { createdAt: 'asc' } }),
+      this.prisma.readingLog.groupBy({ by: ['bookId'], where, _max: { endValue: true, createdAt: true } }),
+    ]);
+    return books.map((book) => {
+      const last = logs.find(({ bookId }) => bookId === book.id)?._max;
+      return { ...processBook(book), position: last?.endValue ?? 0, lastLogAt: last?.createdAt ?? null };
+    });
   }
 
   @Get(':id')
   async getBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
-    const book = await this.prisma.book.findUnique({ where: { id, userId: req.user.id } });
-    if (!book) throw new NotFoundException('책이 없습니다');
-    return processBook(book);
+    const saved = await this.prisma.book.findUnique({
+      where: { id, userId: req.user.id },
+      include: { logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] } },
+    });
+    if (!saved) throw new NotFoundException('책이 없습니다');
+    const { logs, ...book } = saved;
+    return {
+      ...processBook(book),
+      position: Math.max(0, ...logs.map(({ endValue }) => endValue)),
+      logs: logs.map(({ id, date, startValue, endValue }) => ({
+        id,
+        date: date.toISOString().slice(0, 10),
+        startValue,
+        endValue,
+      })),
+    };
   }
 
   @Post()
@@ -177,16 +216,49 @@ export class BooksController {
   @Patch(':id')
   @HttpCode(204)
   async updateBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const where = { id, userId: req.user.id };
+    const userId = req.user.id;
+    const where = { id, userId };
     const book = await this.prisma.book.findUnique({ where });
     if (!book) throw new NotFoundException('책이 없습니다');
-    await this.prisma.book.update({ where, data: processBookInput(body, book) });
+    const data = processBookInput(body, book);
+
+    const { _max: last } = await this.prisma.readingLog.aggregate({ where: { bookId: id, userId }, _max: { endValue: true } });
+    if (last.endValue !== null) {
+      if (data.progressUnit !== book.progressUnit) throw new BadRequestException('기록을 남긴 책은 기록 단위를 바꿀 수 없습니다');
+      if (data.progressUnit !== 'PERCENT' && data.total !== null && data.total < last.endValue) {
+        throw new BadRequestException('전체 분량은 읽은 위치보다 작을 수 없습니다');
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.book.update({ where, data });
+      const event = { userId, type: 'FINISH' as const, refId: id };
+      if (data.status !== 'FINISHED' || !data.finishedOn) {
+        await tx.activityEvent.deleteMany({ where: event });
+      } else if (book.status === 'READING') {
+        // 앱을 쓰기 전에 읽은 책은 활동으로 세지 않으려고, 읽는 중이던 책만 남긴다
+        await tx.activityEvent.upsert({
+          where: { type_refId: { type: 'FINISH', refId: id } },
+          create: { ...event, date: data.finishedOn },
+          update: { date: data.finishedOn },
+        });
+      } else {
+        await tx.activityEvent.updateMany({ where: event, data: { date: data.finishedOn } });
+      }
+    });
   }
 
   @Delete(':id')
   @HttpCode(204)
   async deleteBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
-    const { count } = await this.prisma.book.deleteMany({ where: { id, userId: req.user.id } });
-    if (count === 0) throw new NotFoundException('책이 없습니다');
+    const userId = req.user.id;
+    await this.prisma.$transaction(async (tx) => {
+      const logs = await tx.readingLog.findMany({ where: { bookId: id, userId }, select: { id: true } });
+      await tx.activityEvent.deleteMany({
+        where: { userId, type: { in: ['READING', 'FINISH'] }, refId: { in: [id, ...logs.map((log) => log.id)] } },
+      });
+      const { count } = await tx.book.deleteMany({ where: { id, userId } });
+      if (count === 0) throw new NotFoundException('책이 없습니다');
+    });
   }
 }

@@ -5,8 +5,9 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
 import { processToday } from '@/tasks/task';
-import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, type SearchItem, TOTAL_UNITS } from './book';
+import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, processNowTime, type SearchItem, TOTAL_UNITS } from './book';
 import { BookCover } from './BookCover';
+import { TimeInput } from './TimeInput';
 
 type Props = {
   /** 고칠 책. 없으면 새로 추가한다 */
@@ -34,12 +35,15 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [totalText, setTotalText] = useState((book?.total ?? item?.total)?.toString() ?? '');
   const [status, setStatus] = useState<Book['status']>(book?.status ?? 'PLANNED');
   const [startedOn, setStartedOn] = useState(book?.startedOn ?? null);
+  const [startedTime, setStartedTime] = useState(book?.startedTime ?? null);
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingFinish, setIsTypingFinish] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
+  // 남긴 기록의 뜻이 달라지지 않게 기록 단위는 그대로 둔다
+  const isUnitFixed = !!book?.position;
   const isTotalWrong = total !== null && !(Number.isInteger(total) && total > 0 && total <= MAX_TOTAL);
   const startShown = startedOn ?? (status === 'READING' ? today : null);
   const isFinished = status === 'FINISHED';
@@ -47,12 +51,22 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const processDateMessage = () => {
     if (status === 'PLANNED') return '';
     if ((startShown && startShown > today) || (isFinished && finishedOn > today)) return '오늘까지의 날짜로 골라 주세요.';
+    if (startShown === today && startedTime && startedTime > processNowTime())
+      return '아직 오지 않은 시각이에요. 지금보다 앞선 시각을 골라 주세요.';
     return isFinished && startShown && finishedOn < startShown ? '다 읽은 날을 시작한 날과 같거나 뒤로 골라 주세요.' : '';
   };
-  const inputMessage = isTotalWrong ? '전체 분량은 320처럼 숫자로 써 주세요.' : processDateMessage();
+  const processInputMessage = () => {
+    if (isTotalWrong) return '전체 분량은 320처럼 숫자로 써 주세요.';
+    if (book && total !== null && unit !== 'PERCENT' && total < book.position) {
+      return `이미 ${book.position}${TOTAL_UNITS[unit]}까지 읽었어요. 전체 분량을 그 이상으로 써 주세요.`;
+    }
+    return processDateMessage();
+  };
+  const inputMessage = processInputMessage();
   const canSave = !isSending && !!title.trim() && !inputMessage && !isTypingStart && !isTypingFinish;
 
   const handleFormat = (value: (typeof BOOK_FORMATS)[number]) => {
+    if (isUnitFixed) return setFormat(value.value);
     // 쪽수를 분이나 회차로 잘못 저장하지 않게, 세는 단위가 달라지면 비운다
     if (TOTAL_UNITS[value.unit] !== TOTAL_UNITS[unit]) setTotalText('');
     setFormat(value.value);
@@ -71,7 +85,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
       progressUnit: unit,
       total,
       status,
-      ...(status !== 'PLANNED' && { startedOn: startShown }),
+      ...(status !== 'PLANNED' && { startedOn: startShown, startedTime }),
       ...(isFinished && { finishedOn }),
       ...(item && { isbn13: item.isbn13, coverUrl: item.coverUrl, sourceUrl: item.sourceUrl }),
     };
@@ -143,7 +157,9 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
           )}
           <fieldset className="grid grid-cols-4 gap-1">
             <legend className="mb-1 text-sm text-muted-foreground">책 종류</legend>
-            {BOOK_FORMATS.map((option) => (
+            {BOOK_FORMATS.filter(
+              ({ value, unit: formatUnit }) => !isUnitFixed || formatUnit === unit || (value === 'EBOOK' && unit === 'PAGE'),
+            ).map((option) => (
               <label key={option.value} className={OPTION_CLASS}>
                 <input
                   type="radio"
@@ -156,7 +172,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               </label>
             ))}
           </fieldset>
-          {format === 'EBOOK' && (
+          {format === 'EBOOK' && !isUnitFixed && (
             <fieldset className="grid grid-cols-2 gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">읽은 위치를 적는 방법</legend>
               {(['PERCENT', 'PAGE'] as const).map((value) => (
@@ -187,7 +203,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               {TOTAL_UNITS[unit]}
             </span>
           </label>
-          <fieldset className="grid grid-cols-4 gap-1">
+          <fieldset className="grid grid-cols-3 gap-1">
             <legend className="mb-1 text-sm text-muted-foreground">상태</legend>
             {BOOK_STATUSES.map(({ value, label }) => (
               <label key={value} className={OPTION_CLASS}>
@@ -196,7 +212,11 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
                   name="book-status"
                   className="sr-only"
                   checked={status === value}
-                  onChange={() => setStatus(value)}
+                  onChange={() => {
+                    setStatus(value);
+                    // 지금 읽기 시작한 책이면 시각도 지금으로 채운다
+                    if (value === 'READING' && !startedOn) setStartedTime(processNowTime());
+                  }}
                 />
                 {label}
               </label>
@@ -216,6 +236,12 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
                     onChange={setStartedOn}
                     onTyping={setIsTypingStart}
                   />
+                </dd>
+              </div>
+              <div className="grid content-start gap-1">
+                <dt className="text-sm text-muted-foreground">시각 (선택)</dt>
+                <dd>
+                  <TimeInput time={startedTime} onChange={setStartedTime} />
                 </dd>
               </div>
               {isFinished && (

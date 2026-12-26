@@ -1,0 +1,177 @@
+import { type FormEvent, useState } from 'react';
+import { BookCheck, BookX, CirclePause } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { DatePicker } from '@/tasks/DatePicker';
+import type { NoticeContent } from '@/tasks/Notice';
+import { processToday } from '@/tasks/task';
+import {
+  type BookDetail,
+  POSITION_UNITS,
+  processBookRequest,
+  processIsPositionText,
+  processLimit,
+  processPositionError,
+  type ReadingLog,
+} from './book';
+
+type Props = {
+  book: BookDetail;
+  /** 고칠 기록. 없으면 지금까지 읽은 위치를 오늘 기록으로 새로 적는다 */
+  log?: ReadingLog;
+  onClose: () => void;
+  /** 저장한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
+  onChanged: (notice: NoticeContent) => void;
+};
+
+const ACTIONS = [
+  { status: 'DROPPED', label: '그만 읽기', notice: '그만 읽은 책으로 옮겼어요.', Icon: BookX },
+  { status: 'PAUSED', label: '잠시 중단', notice: '잠시 중단했어요. 언제든 이어 읽을 수 있어요.', Icon: CirclePause },
+  { status: 'FINISHED', label: '완독했어요!', notice: '완독했어요!', Icon: BookCheck },
+] as const;
+
+export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
+  const today = processToday();
+  const [endText, setEndText] = useState(log?.endValue.toString() ?? '');
+  const [date, setDate] = useState(log?.date ?? today);
+  const [isTypingDate, setIsTypingDate] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const unit = POSITION_UNITS[book.progressUnit];
+  const limit = processLimit(book);
+  const start = log?.startValue ?? book.position;
+  const end = endText ? Number(endText) : null;
+
+  const processEndError = (value: number) => {
+    const error = processPositionError(book, start, value);
+    if (error) return error;
+    const overlap = book.logs.find((item) => item.id !== log?.id && item.startValue < value && item.endValue > start);
+    return overlap ? `${overlap.startValue}~${overlap.endValue}${unit} 기록과 겹쳐요. 겹치지 않게 써 주세요.` : '';
+  };
+  const endError = end === null ? '' : processEndError(end);
+  const isFuture = date > today;
+
+  const handleUndo = async (logId?: string) => {
+    const { status, startedOn, startedTime, finishedOn } = book;
+    const response = await processBookRequest('PATCH', `/${book.id}`, { status, startedOn, startedTime, finishedOn });
+    const isUndone = response?.ok && (!logId || (await processBookRequest('DELETE', `/${book.id}/logs/${logId}`))?.ok);
+    onChanged({ text: isUndone ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });
+  };
+
+  const processSave = async (notice: string, value: number | null, status?: BookDetail['status']) => {
+    setIsSending(true);
+    setMessage('');
+    // 쓴 위치가 없으면 상태만 바꾼다
+    const response =
+      value === null
+        ? await processBookRequest('PATCH', `/${book.id}`, { status })
+        : await processBookRequest(log ? 'PATCH' : 'POST', `/${book.id}/logs${log ? `/${log.id}` : ''}`, {
+            date,
+            startValue: start,
+            endValue: value,
+            status,
+          });
+    if (response?.ok) {
+      const logId: string | undefined = value !== null && !log ? (await response.json()).id : undefined;
+      onClose();
+      return onChanged({ text: notice, onUndo: log ? undefined : () => handleUndo(logId) });
+    }
+    setMessage(
+      response?.status === 404 || response?.status === 409
+        ? '다른 기기에서 기록이 바뀌었어요. 창을 닫고 새로고침해 주세요.'
+        : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.',
+    );
+    setIsSending(false);
+  };
+
+  const canSave = end !== null && !endError && !isFuture && !isTypingDate && !isSending;
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (canSave) void processSave(log ? '바꾼 내용을 저장했어요.' : `${end}${unit}까지 기록했어요.`, end);
+  };
+
+  const handleAction = ({ status, notice }: (typeof ACTIONS)[number]) => {
+    // 완독이면 남은 곳까지 모두 읽은 것으로 기록한다
+    if (status === 'FINISHED' && limit) return processSave(notice, limit > book.position ? limit : null, status);
+    return processSave(notice, end, status);
+  };
+
+  return (
+    <Sheet open onOpenChange={onClose}>
+      <SheetContent aria-describedby={undefined}>
+        <SheetTitle>{log ? '독서 기록 수정' : '어디까지 읽었나요?'}</SheetTitle>
+        {!log && (
+          <div className="grid grid-cols-3 gap-2">
+            {ACTIONS.map((action) => (
+              <Button
+                key={action.status}
+                type="button"
+                variant="outline"
+                disabled={isSending || (!!endError && !(action.status === 'FINISHED' && limit))}
+                onClick={() => handleAction(action)}
+                className={`h-20 flex-col gap-1.5 px-1 has-[>svg]:px-1 ${action.status === 'FINISHED' ? 'border-primary font-semibold text-primary' : ''}`}
+              >
+                <action.Icon aria-hidden="true" className="size-7" />
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        )}
+        <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
+          <div className="grid gap-2">
+            <label className="flex items-center gap-2 text-xl">
+              <span className="sr-only">읽은 위치</span>
+              <Input
+                autoFocus
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={start.toString()}
+                aria-invalid={!!endError || undefined}
+                value={endText}
+                onChange={(event) => processIsPositionText(event.target.value) && setEndText(event.target.value)}
+                className="h-16 min-w-0 flex-1 text-3xl font-semibold tabular-nums"
+              />
+              {unit}
+              {limit && book.progressUnit !== 'PERCENT' && (
+                <span className="text-base text-muted-foreground">
+                  / {limit}
+                  {unit}
+                </span>
+              )}
+            </label>
+            <p role="alert" className="text-sm text-destructive empty:hidden">
+              {endError}
+            </p>
+          </div>
+          {log && (
+            <div className="grid gap-1">
+              <span className="text-sm text-muted-foreground">읽은 날</span>
+              <DatePicker
+                name="읽은 날"
+                date={date}
+                text={date}
+                shortcuts={[]}
+                onChange={(picked) => picked && setDate(picked)}
+                onTyping={setIsTypingDate}
+              />
+            </div>
+          )}
+          <p role="alert" className="text-destructive empty:hidden">
+            {isFuture ? '오늘이나 지난 날짜를 골라 주세요.' : message}
+          </p>
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <Button type="button" variant="outline" onClick={onClose}>
+              닫기
+            </Button>
+            <Button type="submit" disabled={!canSave}>
+              {log ? '바꾼 내용 저장' : '기록 저장'}
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+};

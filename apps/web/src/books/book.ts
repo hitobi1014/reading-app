@@ -10,10 +10,25 @@ export type Book = {
   progressUnit: 'PAGE' | 'PERCENT' | 'MINUTE' | 'EPISODE';
   /** 전체 분량. PAGE와 PERCENT는 쪽수, MINUTE는 분, EPISODE는 회차 */
   total: number | null;
-  status: 'PLANNED' | 'READING' | 'FINISHED' | 'DROPPED';
+  status: 'PLANNED' | 'READING' | 'PAUSED' | 'FINISHED' | 'DROPPED';
   startedOn: string | null;
+  /** 읽기 시작한 시각. 23:54. 모르면 null */
+  startedTime: string | null;
   finishedOn: string | null;
+  /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
+  position: number;
 };
+
+export type ReadingLog = {
+  id: string;
+  date: string;
+  startValue: number;
+  endValue: number;
+};
+
+export type BookListItem = Book & { lastLogAt: string | null };
+
+export type BookDetail = Book & { logs: ReadingLog[] };
 
 export type SearchItem = Pick<Book, 'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'total'> & {
   publishedOn: string | null;
@@ -25,7 +40,8 @@ export const BOOK_STATUSES = [
   { value: 'READING', label: '읽는 중' },
   { value: 'PLANNED', label: '읽을 예정' },
   { value: 'FINISHED', label: '완독' },
-  { value: 'DROPPED', label: '중단' },
+  { value: 'PAUSED', label: '잠시 중단' },
+  { value: 'DROPPED', label: '그만 읽음' },
 ] as const;
 
 export const BOOK_FORMATS = [
@@ -37,6 +53,39 @@ export const BOOK_FORMATS = [
 
 /** 전체 분량을 세는 단위 */
 export const TOTAL_UNITS = { PAGE: '쪽', PERCENT: '쪽', MINUTE: '분', EPISODE: '화' };
+
+/** 읽은 위치를 적는 단위 */
+export const POSITION_UNITS = { ...TOTAL_UNITS, PERCENT: '%' };
+
+/** 끝까지 읽었을 때의 위치. 전체 분량을 모르면 null */
+export const processLimit = ({ progressUnit, total }: Book) => (progressUnit === 'PERCENT' ? 100 : total);
+
+export const processPercent = (book: Book) => {
+  const limit = processLimit(book);
+  return limit && Math.floor((book.position / limit) * 100);
+};
+
+/** 위치 칸에 쓸 수 있는 글자인지. 숫자와 소수 두 자리까지만 받는다 */
+export const processIsPositionText = (text: string) => /^\d{0,6}(\.\d{0,2})?$/.test(text);
+
+const seoulTimeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+
+/** 지금 시각. 23:54 */
+export const processNowTime = () => seoulTimeFormat.format(new Date());
+
+/** 23:54를 오후 11:54로 쓴다 */
+export const processTimeText = (time: string) => {
+  const hour = Number(time.slice(0, 2));
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${time.slice(2)}`;
+};
+
+/** 위치를 저장할 수 없는 이유. 괜찮으면 빈 글자 */
+export const processPositionError = (book: Book, start: number, end: number) => {
+  const unit = POSITION_UNITS[book.progressUnit];
+  const limit = processLimit(book);
+  if (limit && end > limit) return `${limit}${unit}까지 쓸 수 있어요.`;
+  return end <= start ? `${start}${unit}보다 뒤를 써 주세요.` : '';
+};
 
 export const processBookRequest = (method: string, path = '', body?: object) =>
   fetch(`/api/books${path}`, {
