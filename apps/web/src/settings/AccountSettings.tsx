@@ -92,8 +92,7 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
             description={
               <>
                 할 일, 프로젝트, 습관, 책과 메모, 배지까지 모두 사라지고 되돌릴 수 없어요. 남겨 두고 싶으면 먼저 기록을 내려받아
-                주세요.
-                {me.role === 'MEMBER' && ' 다시 가입하려면 새 초대 코드가 필요해요.'}
+                주세요. 서버의 백업에서는 30일 안에 지워져요. {me.role === 'MEMBER' && '다시 가입하려면 새 초대 코드가 필요해요.'}
               </>
             }
             onDelete={handleDelete}

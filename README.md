@@ -86,6 +86,32 @@ pnpm-workspace.yaml
 curl -X POST -H "x-push-secret: <PUSH_SECRET 값>" http://localhost:3000/api/push/send
 ```
 
+### DB 백업: Cloud Run 작업과 Cloud Storage
+
+매일 새벽 4시에 DB 전체를 서울 리전의 비공개 버킷 `<프로젝트 ID>-backup`에 저장하고, 30일이 지난 파일은 지웁니다. 처음 한 번 [Cloud Shell](https://shell.cloud.google.com)에서 앱의 Cloud Run이 있는 프로젝트를 고르고 실행합니다. 물어보면 `DATABASE_URL`을 붙여 넣습니다.
+
+```sh
+gcloud config set project <프로젝트 ID>
+git clone https://github.com/hitobi1014/reading-app.git && cd reading-app
+bash scripts/backup/setup.sh
+```
+
+첫 백업까지 해 보고 버킷의 파일 목록을 보여 줍니다. DB 비밀번호를 바꾸면 다시 실행합니다. Cloud Scheduler 작업을 하나 더 쓰므로 푸시 알림과 합쳐 2개입니다(3개까지 무료).
+
+**백업이 되살아나는지 확인하기.** 최근 백업을 임시로 띄운 빈 DB에 복원하고, 테이블마다 행의 수를 지금 DB와 나란히 로그에 남깁니다. 운영 DB는 읽기만 합니다. 결과는 [Cloud Run 작업](https://console.cloud.google.com/run/jobs)의 `db-backup` > 로그에서 봅니다. 백업이 실패해도 알림은 오지 않으므로 한 달에 한 번은 실행합니다.
+
+```sh
+bash scripts/backup/check.sh
+```
+
+**실제로 되살리기.** Supabase에서 빈 프로젝트를 새로 만들고, 그 프로젝트의 Session pooler 주소(끝의 옵션은 `?sslmode=require`만)로 복원합니다. 그다음 Cloud Run의 `DATABASE_URL`을 새 주소로 바꾸고 `setup.sh`를 새 주소로 다시 실행합니다.
+
+```sh
+gcloud run jobs execute db-backup --region=asia-northeast3 --wait \
+  --update-env-vars="^@@^TARGET=<새 DB 주소>" \
+  --args='^@@^-c@@pg_restore --exit-on-error --schema=public --no-owner --dbname="$TARGET" /backup/<날짜>.dump'
+```
+
 ### 화면: Vercel
 
 [Vercel](https://vercel.com/new)에서 이 저장소를 가져오고 **Root Directory**를 `apps/web`으로 정합니다. 나머지는 자동으로 채워진 값(Vite)을 그대로 씁니다. 환경변수는 필요 없습니다.
