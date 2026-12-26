@@ -12,6 +12,7 @@ import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
 import { LevelLink } from './level/LevelLink';
 import { useLevel } from './level/useLevel';
+import { PendingCard } from './PendingCard';
 import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
@@ -81,6 +82,7 @@ export const TodayPage = () => {
             </p>
           )}
         </div>
+        <PendingCard />
         <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
         {level && <LevelLink level={level} />}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
