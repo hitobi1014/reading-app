@@ -10,12 +10,13 @@ import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
 import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
+import { ReviewLink } from './plans/ReviewLink';
 import { useWeekPlan } from './plans/useWeekPlan';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
 import { Notice } from './tasks/Notice';
-import { processAddDays, processToday } from './tasks/task';
+import { processAddDays, processToday, processWeekday } from './tasks/task';
 import { TaskList } from './tasks/TaskList';
 import { useTasks } from './tasks/useTasks';
 
@@ -75,6 +76,7 @@ export const TodayPage = () => {
             </p>
           )}
         </div>
+        {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
         <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
         {late.length > 0 && (
           <section className="grid gap-3">

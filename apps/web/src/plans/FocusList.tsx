@@ -9,8 +9,9 @@ type Props = {
   back: { to: string; label: string };
 };
 
-const processText = ({ type, taskCount, doneCount, habits }: Focus) => {
-  if (type === 'HABIT') return habits[0].target ? `${habits[0].count}/${habits[0].target}일` : `${habits[0].count}일, 이 주에는 쉬어요`;
+export const processFocusText = ({ type, taskCount, doneCount, habits }: Focus) => {
+  if (type === 'HABIT')
+    return habits[0].target ? `${habits[0].count}/${habits[0].target}일` : `${habits[0].count}일, 이 주에는 쉬어요`;
   return (
     [
       ...(taskCount ? [`할 일 ${doneCount}/${taskCount}개`] : []),
@@ -36,7 +37,7 @@ export const FocusList = ({ focuses, back }: Props) => (
           >
             <span className="grid min-w-0 flex-1 gap-1">
               <span className="wrap-anywhere">{title}</span>
-              <span className="text-sm text-muted-foreground wrap-anywhere">{processText(focus)}</span>
+              <span className="text-sm text-muted-foreground wrap-anywhere">{processFocusText(focus)}</span>
               {total > 0 && (
                 <span aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded-sm bg-muted">
                   <span className="block h-full bg-primary transition-[width]" style={{ width: `${(done / total) * 100}%` }} />

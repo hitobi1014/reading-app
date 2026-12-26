@@ -126,15 +126,25 @@ const processStreakWeeks = (habit: HabitWithLogs, doneDates: string[]) => {
   return streak;
 };
 
+// 그 주에 쓰던 하루 목표로 판단한다. 습관을 만들기 전의 주에는 처음 목표를 쓴다
+const processIsLogDone = ({ targets }: HabitWithLogs, { date, amount }: HabitWithLogs['logs'][number]) => {
+  const { dailyAmount } = targets.find(({ weekStartOn }) => weekStartOn <= date) ?? targets.at(-1)!;
+  return amount === null || dailyAmount === null || amount >= dailyAmount;
+};
+
+/** 하루 목표를 덜 채운 기록 */
+export const processUndoneLogIds = (habit: HabitWithLogs) =>
+  habit.logs.filter((log) => !processIsLogDone(habit, log)).map(({ id }) => id);
+
 const processHabit = (habit: HabitWithLogs) => {
   const { id, title, startOn, durationDays, unit, step, goal, targets } = habit;
   const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount, isPaused } = targets[0];
-  const logs = habit.logs.map(({ date, amount, note }) => {
-    // 그 주에 쓰던 하루 목표로 판단한다. 습관을 만들기 전의 주에는 처음 목표를 쓴다
-    const target = targets.find(({ weekStartOn }) => weekStartOn <= date) ?? targets.at(-1)!;
-    const isDone = amount === null || target.dailyAmount === null || amount >= target.dailyAmount;
-    return { date: date.toISOString().slice(0, 10), amount, note, isDone };
-  });
+  const logs = habit.logs.map((log) => ({
+    date: log.date.toISOString().slice(0, 10),
+    amount: log.amount,
+    note: log.note,
+    isDone: processIsLogDone(habit, log),
+  }));
   const doneDates = logs.filter(({ isDone }) => isDone).map(({ date }) => date);
   return {
     id,

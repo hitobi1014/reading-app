@@ -21,6 +21,12 @@ type Week = {
     habits: { title: string; target: number; count: number }[];
   }[];
   tasks: { title: string }[];
+  doneCount: number;
+  focusDoneCount: number;
+  others: { title: string; count: number }[];
+  good: string | null;
+  change: string | null;
+  isReviewed: boolean;
 };
 
 const createdUserIds: string[] = [];
@@ -76,7 +82,17 @@ const processGoal = (cookie: string, title: string) =>
 
 test('고른 순서대로 그 주의 할 일과 습관을 센다', async () => {
   const { cookie } = await processUser();
-  assert.deepEqual(await processWeek(cookie), { startOn: processDay(0), focuses: [], tasks: [] });
+  assert.deepEqual(await processWeek(cookie), {
+    startOn: processDay(0),
+    focuses: [],
+    tasks: [],
+    doneCount: 0,
+    focusDoneCount: 0,
+    others: [],
+    good: null,
+    change: null,
+    isReviewed: false,
+  });
 
   const goalId = await processGoal(cookie, '벌크업');
   const processHabit = (body: object) =>
@@ -96,15 +112,37 @@ test('고른 순서대로 그 주의 할 일과 습관을 센다', async () => {
 
   assert.equal((await processRequest(cookie, 'PUT', path, { focusIds: [guitarId, goalId] })).status, 204);
   const week = await processWeek(cookie);
-  assert.deepEqual(week.tasks.map(({ title }) => title), ['0', '6', '프로젝트 없음']);
+  assert.deepEqual(
+    week.tasks.map(({ title }) => title),
+    ['0', '6', '프로젝트 없음'],
+  );
   assert.deepEqual(week.focuses, [
-    { id: guitarId, type: 'HABIT', title: '기타', taskCount: 0, doneCount: 0, habits: [{ id: guitarId, title: '기타', target: 3, count: 0 }] },
-    { id: goalId, type: 'GOAL', title: '벌크업', taskCount: 2, doneCount: 1, habits: [{ id: gymId, title: '헬스', target: 3, count: 2 }] },
+    {
+      id: guitarId,
+      type: 'HABIT',
+      title: '기타',
+      taskCount: 0,
+      doneCount: 0,
+      habits: [{ id: guitarId, title: '기타', target: 3, count: 0 }],
+      isOngoing: true,
+    },
+    {
+      id: goalId,
+      type: 'GOAL',
+      title: '벌크업',
+      taskCount: 2,
+      doneCount: 1,
+      habits: [{ id: gymId, title: '헬스', target: 3, count: 2 }],
+      isOngoing: true,
+    },
   ]);
 
   // 지운 목표는 건너뛰고, 다시 고르면 바뀐다
   assert.equal((await processRequest(cookie, 'DELETE', `/goals/${goalId}`)).status, 204);
-  assert.deepEqual((await processWeek(cookie)).focuses.map(({ id }) => id), [guitarId]);
+  assert.deepEqual(
+    (await processWeek(cookie)).focuses.map(({ id }) => id),
+    [guitarId],
+  );
   assert.equal((await processRequest(cookie, 'PUT', path, { focusIds: [] })).status, 204);
   assert.deepEqual((await processWeek(cookie)).focuses, []);
 });
@@ -127,4 +165,74 @@ test('목표는 3개까지, 내 것만 고르고 월요일이 아니면 거절�
   assert.equal((await processWeek(cookie)).focuses.length, 3);
   assert.deepEqual((await processWeek(other.cookie)).focuses, []);
   assert.equal((await processRequest('', 'GET', path)).status, 401);
+});
+
+test('한 일이 집중할 목표로 얼마나 이어졌는지 세고, 돌아보며 다음 주 목표를 정한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const goalId = await processGoal(cookie, '이직');
+  const otherId = await processGoal(cookie, '이사');
+  const processHabit = (body: object) =>
+    processId(cookie, '/habits', { startOn: processDay(-7), frequency: 'WEEKLY', weeklyCount: 3, ...body });
+  const guitarId = await processHabit({ title: '기타' });
+  const waterId = await processHabit({ title: '물', dailyAmount: 8 });
+  const gymId = await processHabit({ title: '헬스', goalId });
+  for (const [title, taskGoalId] of [
+    ['가', goalId],
+    ['나', otherId],
+    ['다', otherId],
+    ['라', null],
+  ]) {
+    const id = await processId(cookie, '/tasks', { title, goalId: taskGoalId });
+    assert.equal((await processRequest(cookie, 'PUT', `/tasks/${id}/done`)).status, 204);
+  }
+  // 할 일은 오늘 끝낸 것으로 남으므로 지난주로 옮긴다
+  await prisma.activityEvent.updateMany({ where: { userId }, data: { date: new Date(processDay(3)) } });
+  const processLog = async (id: string, index: number, amount?: number) =>
+    assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDay(index)}`, { amount })).status, 204);
+  for (const index of [-1, 0, 1]) await processLog(guitarId, index);
+  await processLog(gymId, 2);
+  // 덜 채운 날은 세지 않는다
+  await processLog(waterId, 2, 3);
+  await processLog(waterId, 3, 8);
+
+  assert.equal((await processRequest(cookie, 'PUT', path, { focusIds: [goalId, guitarId] })).status, 204);
+  const week = await processWeek(cookie);
+  // 가, 헬스 하루, 기타 이틀이 집중할 목표로 이어졌다
+  assert.deepEqual([week.doneCount, week.focusDoneCount], [8, 4]);
+  assert.deepEqual(week.others.map(({ title, count }) => `${title} ${count}`).sort(), [
+    '물 1',
+    '이사 2',
+    '프로젝트 없는 할 일 1',
+  ]);
+  assert.equal(week.others[0].title, '이사');
+
+  const processReview = async (body: object, reviewPath = path) =>
+    (await processRequest(cookie, 'PUT', `${reviewPath}/review`, body)).status;
+  const nextPath = `/plans/week/${processDay(7)}`;
+  const processNext = async () =>
+    ((await (await processRequest(cookie, 'GET', nextPath)).json()) as Week).focuses.map(({ id }) => id);
+
+  // 다음 주 목표가 잘못되면 돌아보기도 저장하지 않는다
+  assert.equal(await processReview({ good: '꾸준했다', nextFocusIds: [userId] }), 400);
+  assert.equal(await processReview({ good: 'ㄱ'.repeat(201) }), 400);
+  assert.equal((await processWeek(cookie)).isReviewed, false);
+
+  assert.equal(await processReview({ good: ' 꾸준했다 ', change: '', nextFocusIds: [guitarId] }), 204);
+  const reviewed = await processWeek(cookie);
+  assert.deepEqual([reviewed.good, reviewed.change, reviewed.isReviewed], ['꾸준했다', null, true]);
+  assert.equal(reviewed.focuses.length, 2);
+  assert.deepEqual(await processNext(), [guitarId]);
+
+  // 다음 주 목표를 보내지 않으면 그대로 둔다
+  assert.equal(await processReview({ change: '일찍 자기' }), 204);
+  assert.deepEqual(await processNext(), [guitarId]);
+
+  // 지운 목표로 한 일도 한 일로 남는다
+  assert.equal((await processRequest(cookie, 'DELETE', `/goals/${otherId}`)).status, 204);
+  const deleted = await processWeek(cookie);
+  assert.equal(deleted.doneCount, 8);
+  assert.equal(deleted.others.find(({ title }) => title === '삭제한 목표')?.count, 2);
+
+  // 아직 일요일이 오지 않은 주는 돌아볼 수 없다
+  assert.equal(await processReview({}, `/plans/week/${processDay(14)}`), 400);
 });

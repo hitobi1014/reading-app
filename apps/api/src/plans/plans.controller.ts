@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { HABIT_INCLUDE, processHabitWeek } from '../habits/habits.controller.js';
+import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
-import { DAY, processDate, processWeekStart } from '../tasks/task-date.js';
+import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER, UUID } from '../tasks/tasks.controller.js';
 
 const MAX_FOCUS_COUNT = 3;
+const MAX_LINE_LENGTH = 200;
 
 const processMonday = (value: string) => {
   const date = processDate(value);
@@ -13,30 +14,65 @@ const processMonday = (value: string) => {
   return date;
 };
 
+const processLine = (value: unknown) => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > MAX_LINE_LENGTH) {
+    throw new BadRequestException(`돌아보기는 ${MAX_LINE_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return value.trim() || null;
+};
+
 @Controller('plans')
 @UseGuards(LoginGuard)
 export class PlansController {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async processFocusIds(focusIds: unknown, userId: string) {
+    if (
+      !Array.isArray(focusIds) ||
+      focusIds.length > MAX_FOCUS_COUNT ||
+      new Set(focusIds).size !== focusIds.length ||
+      !focusIds.every((id): id is string => typeof id === 'string' && UUID.test(id))
+    ) {
+      throw new BadRequestException(`집중할 목표는 ${MAX_FOCUS_COUNT}개까지 고를 수 있습니다`);
+    }
+    const where = { userId, id: { in: focusIds } };
+    const [goalCount, habitCount] = await Promise.all([this.prisma.goal.count({ where }), this.prisma.habit.count({ where })]);
+    if (goalCount + habitCount !== focusIds.length) throw new BadRequestException('목표가 없습니다');
+    return focusIds;
+  }
+
   @Get('week/:startOn')
   async getWeek(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
     const userId = req.user.id;
     const startOn = processMonday(startOnText);
-    const [plan, tasks, goals, habits] = await Promise.all([
+    const nextStartOn = new Date(startOn.getTime() + 7 * DAY);
+    const period = { gte: startOn, lt: nextStartOn };
+    const [plan, tasks, goals, habits, events] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'WEEK', startOn } } }),
       this.prisma.task.findMany({
-        where: { userId, date: { gte: startOn, lt: new Date(startOn.getTime() + 7 * DAY) } },
+        where: { userId, date: period },
         include: TASK_INCLUDE,
         orderBy: TASK_ORDER,
       }),
       this.prisma.goal.findMany({ where: { userId } }),
       this.prisma.habit.findMany({ where: { userId }, include: HABIT_INCLUDE, orderBy: { createdAt: 'asc' } }),
+      this.prisma.activityEvent.findMany({ where: { userId, date: period, type: { in: ['TASK', 'HABIT_LOG'] } } }),
     ]);
 
     // 프로젝트는 그 주의 할 일과 연결한 습관으로, 습관은 그 주에 한 날로 얼마나 했는지 본다
     const focuses = (plan?.focusIds ?? []).flatMap((id) => {
       const habit = habits.find((item) => item.id === id);
-      if (habit) return { id, type: 'HABIT', title: habit.title, taskCount: 0, doneCount: 0, habits: [processHabitWeek(habit, startOn)] };
+      if (habit)
+        return {
+          id,
+          type: 'HABIT',
+          title: habit.title,
+          taskCount: 0,
+          doneCount: 0,
+          habits: [processHabitWeek(habit, startOn)],
+          isOngoing: processHabitWeek(habit, nextStartOn).target > 0,
+        };
       const goal = goals.find((item) => item.id === id);
       if (!goal) return [];
       const goalTasks = tasks.filter(({ goalId }) => goalId === id);
@@ -50,9 +86,39 @@ export class PlansController {
           .filter(({ goalId }) => goalId === id)
           .map((item) => processHabitWeek(item, startOn))
           .filter(({ target }) => target > 0),
+        isOngoing: goal.status === 'ACTIVE',
       };
     });
-    return { startOn: startOnText, focuses, tasks: tasks.map(processTask) };
+
+    // 한 일은 끝낸 할 일과 습관을 한 날이다. 하루 목표를 덜 채운 날은 세지 않는다
+    const undoneIds = habits.flatMap(processUndoneLogIds);
+    const others = new Map<string, number>();
+    let focusDoneCount = 0;
+    const doneEvents = events.filter(({ refId }) => !undoneIds.includes(refId));
+    for (const { type, refId, goalId } of doneEvents) {
+      const habit = habits.find(({ logs }) => logs.some(({ id }) => id === refId));
+      if (focuses.some(({ id }) => id === goalId || id === habit?.id)) {
+        focusDoneCount += 1;
+        continue;
+      }
+      const isDeleted = goalId || type === 'HABIT_LOG';
+      const title =
+        goals.find(({ id }) => id === goalId)?.title ?? habit?.title ?? (isDeleted ? '삭제한 목표' : '프로젝트 없는 할 일');
+      others.set(title, (others.get(title) ?? 0) + 1);
+    }
+
+    return {
+      startOn: startOnText,
+      focuses,
+      tasks: tasks.map(processTask),
+      doneCount: doneEvents.length,
+      focusDoneCount,
+      /** 집중할 목표가 아닌 곳에 한 일 */
+      others: [...others].map(([title, count]) => ({ title, count })).sort((a, b) => b.count - a.count),
+      good: plan?.good ?? null,
+      change: plan?.change ?? null,
+      isReviewed: !!plan?.reviewedAt,
+    };
   }
 
   @Put('week/:startOn')
@@ -60,23 +126,39 @@ export class PlansController {
   async saveWeek(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
     const userId = req.user.id;
     const startOn = processMonday(startOnText);
-    const { focusIds } = (body ?? {}) as { focusIds?: unknown };
-    if (
-      !Array.isArray(focusIds) ||
-      focusIds.length > MAX_FOCUS_COUNT ||
-      new Set(focusIds).size !== focusIds.length ||
-      !focusIds.every((id): id is string => typeof id === 'string' && UUID.test(id))
-    ) {
-      throw new BadRequestException(`집중할 목표는 ${MAX_FOCUS_COUNT}개까지 고를 수 있습니다`);
-    }
-    const where = { userId, id: { in: focusIds } };
-    const [goalCount, habitCount] = await Promise.all([this.prisma.goal.count({ where }), this.prisma.habit.count({ where })]);
-    if (goalCount + habitCount !== focusIds.length) throw new BadRequestException('목표가 없습니다');
-
+    const focusIds = await this.processFocusIds((body as { focusIds?: unknown } | undefined)?.focusIds, userId);
     await this.prisma.plan.upsert({
       where: { userId_period_startOn: { userId, period: 'WEEK', startOn } },
       create: { userId, period: 'WEEK', startOn, focusIds },
       update: { focusIds },
+    });
+  }
+
+  // 돌아보기를 마치면서 다음 주에 집중할 목표도 함께 정한다. 보내지 않으면 다음 주는 그대로 둔다
+  @Put('week/:startOn/review')
+  @HttpCode(204)
+  async saveReview(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
+    const userId = req.user.id;
+    const startOn = processMonday(startOnText);
+    if (startOn.getTime() + 6 * DAY > processToday().getTime())
+      throw new BadRequestException('돌아보기는 일요일부터 할 수 있습니다');
+    const input = (body ?? {}) as { good?: unknown; change?: unknown; nextFocusIds?: unknown };
+    const review = { good: processLine(input.good), change: processLine(input.change), reviewedAt: new Date() };
+    const nextFocusIds = input.nextFocusIds === undefined ? undefined : await this.processFocusIds(input.nextFocusIds, userId);
+    const nextStartOn = new Date(startOn.getTime() + 7 * DAY);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.plan.upsert({
+        where: { userId_period_startOn: { userId, period: 'WEEK', startOn } },
+        create: { userId, period: 'WEEK', startOn, focusIds: [], ...review },
+        update: review,
+      });
+      if (!nextFocusIds) return;
+      await tx.plan.upsert({
+        where: { userId_period_startOn: { userId, period: 'WEEK', startOn: nextStartOn } },
+        create: { userId, period: 'WEEK', startOn: nextStartOn, focusIds: nextFocusIds },
+        update: { focusIds: nextFocusIds },
+      });
     });
   }
 }
