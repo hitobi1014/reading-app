@@ -4,8 +4,12 @@ import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShor
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { processLongDate } from '@/goals/goal';
+import { DatePicker } from '@/tasks/DatePicker';
 import { DeleteButton } from '@/tasks/DeleteButton';
-import { type Habit, processHabitRequest } from './habit';
+import { processAddDays, processToday, WEEKDAYS } from '@/tasks/task';
+import { DurationPicker } from './DurationPicker';
+import { type Habit, processEndOn, processHabitRequest, processInteger, processPositive } from './habit';
 
 type Props = {
   /** 없으면 새 습관을 추가한다 */
@@ -14,17 +18,66 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
+const FREQUENCIES = [
+  { value: 'DAYS', label: '매일' },
+  { value: 'WEEKLY', label: '주간' },
+  { value: 'INTERVAL', label: '반복' },
+] as const;
+
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+
 export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
+  const today = processToday();
   const [title, setTitle] = useState(habit?.title ?? '');
-  const [weeklyCount, setWeeklyCount] = useState(habit ? habit.weeklyCount : 3);
+  const [frequency, setFrequency] = useState<Habit['frequency']>(habit?.frequency ?? 'DAYS');
+  const [weekdays, setWeekdays] = useState(habit?.weekdays.length ? habit.weekdays : ALL_DAYS);
+  const [weeklyCount, setWeeklyCount] = useState(habit?.weeklyCount ?? 3);
+  const [intervalText, setIntervalText] = useState(habit?.intervalDays?.toString() ?? '2');
+  const [hasAmount, setHasAmount] = useState(typeof habit?.dailyAmount === 'number');
+  const [amountText, setAmountText] = useState(habit?.dailyAmount?.toString() ?? '');
+  const [unit, setUnit] = useState(habit?.unit ?? '');
+  const [stepText, setStepText] = useState(habit?.step.toString() ?? '1');
+  const [startOn, setStartOn] = useState(habit?.startOn ?? today);
+  const [isTypingStart, setIsTypingStart] = useState(false);
+  const [durationText, setDurationText] = useState(habit?.durationDays?.toString() ?? '');
+  const [isCustomDuration, setIsCustomDuration] = useState(!['', '1', '7', '30', '365'].includes(durationText));
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
-  const canSave = !isSending && !!title.trim();
+
+  const intervalDays = processInteger(intervalText, 2, 365);
+  const dailyAmount = processPositive(amountText);
+  const step = processPositive(stepText);
+  const durationDays = processInteger(durationText, 1, 3650);
+  const isForever = !durationText && !isCustomDuration;
+  const endOn = processEndOn({ startOn, durationDays });
+
+  const isIntervalWrong = frequency === 'INTERVAL' && !intervalDays;
+  const isAmountWrong = hasAmount && (!dailyAmount || !step);
+  const isDurationWrong = !isForever && !durationDays;
+  const canSave =
+    !isSending && !isTypingStart && !!title.trim() && !isIntervalWrong && !isAmountWrong && !isDurationWrong;
+
+  // 아직 쓰지 않은 칸은 틀렸다고 하지 않는다
+  const processMessage = () => {
+    if (isIntervalWrong && intervalText) return '반복 간격은 2부터 365까지의 숫자로 써 주세요.';
+    if (hasAmount && ((amountText && !dailyAmount) || (stepText && !step))) return '양은 8이나 0.5처럼 0보다 큰 숫자로 써 주세요.';
+    if (isDurationWrong && durationText) return '목표 일수는 1부터 3650까지의 숫자로 써 주세요.';
+    return message;
+  };
 
   const processSave = async () => {
     if (!canSave) return;
     setIsSending(true);
-    const response = await processHabitRequest(habit ? 'PATCH' : 'POST', habit && `/${habit.id}`, { title, weeklyCount });
+    const response = await processHabitRequest(habit ? 'PUT' : 'POST', habit && `/${habit.id}`, {
+      title,
+      frequency,
+      weekdays,
+      weeklyCount,
+      intervalDays,
+      startOn,
+      durationDays: isForever ? null : durationDays,
+      ...(hasAmount && { dailyAmount, unit, step }),
+    });
     if (response?.ok) return onSaved(habit ? '바꾼 내용을 저장했어요.' : '습관을 추가했어요.');
     setMessage(
       response?.status === 404
@@ -38,6 +91,12 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
     if (!processIsSaveKey(event)) return;
     event.preventDefault();
     void processSave();
+  };
+
+  const handleWeekday = (day: number) => {
+    const next = weekdays.includes(day) ? weekdays.filter((item) => item !== day) : [...weekdays, day].sort();
+    // 요일은 하나 이상 골라야 한다
+    if (next.length) setWeekdays(next);
   };
 
   const handleDelete = async () => {
@@ -62,7 +121,7 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
         }}
       >
         <DialogTitle>{habit ? '습관 수정' : '습관 추가'}</DialogTitle>
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 gap-5">
           <Input
             aria-label="습관이나 취미 이름"
             placeholder="물 마시기, 기타 연습"
@@ -73,27 +132,166 @@ export const HabitDialog = ({ habit, onClose, onSaved }: Props) => {
             className="text-lg font-semibold"
           />
           <div className="grid gap-2">
-            <fieldset className="grid grid-cols-4 gap-1">
-              <legend className="mb-1 text-sm text-muted-foreground">일주일에 몇 번 할까요?</legend>
-              {[1, 2, 3, 4, 5, 6, 7, null].map((value) => (
+            <fieldset className="grid grid-cols-3 gap-1">
+              <legend className="mb-1 text-sm text-muted-foreground">빈도</legend>
+              {FREQUENCIES.map(({ value, label }) => (
                 <label key={value} className={OPTION_CLASS}>
                   <input
                     type="radio"
-                    name="habit-count"
+                    name="habit-frequency"
                     className="sr-only"
-                    checked={weeklyCount === value}
-                    onChange={() => setWeeklyCount(value)}
+                    checked={frequency === value}
+                    onChange={() => setFrequency(value)}
                   />
-                  {value ? `${value}회` : '안 정함'}
+                  {label}
                 </label>
               ))}
             </fieldset>
+            {frequency === 'DAYS' && (
+              <>
+                <fieldset className="grid grid-cols-7 gap-1">
+                  <legend className="sr-only">할 요일</legend>
+                  {WEEKDAYS.map((label, index) => (
+                    <label key={label} className={OPTION_CLASS}>
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={weekdays.includes(index + 1)}
+                        onChange={() => handleWeekday(index + 1)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="text-sm text-muted-foreground">쉬는 요일은 눌러서 빼 주세요.</p>
+              </>
+            )}
+            {frequency === 'WEEKLY' && (
+              <>
+                <fieldset className="grid grid-cols-7 gap-1">
+                  <legend className="sr-only">한 주에 할 날의 수</legend>
+                  {ALL_DAYS.map((count) => (
+                    <label key={count} className={OPTION_CLASS}>
+                      <input
+                        type="radio"
+                        name="habit-count"
+                        className="sr-only"
+                        checked={weeklyCount === count}
+                        onChange={() => setWeeklyCount(count)}
+                      />
+                      {count}
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="text-sm text-muted-foreground">요일과 상관없이 한 주에 {weeklyCount}일 하면 돼요.</p>
+              </>
+            )}
+            {frequency === 'INTERVAL' && (
+              <>
+                <label className="flex items-center gap-2">
+                  <Input
+                    aria-label="며칠마다 할지"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={3}
+                    value={intervalText}
+                    onChange={(event) => setIntervalText(event.target.value)}
+                    className="w-20 text-center tabular-nums"
+                  />
+                  일마다
+                </label>
+                {intervalDays && (
+                  <p className="text-sm text-muted-foreground">
+                    시작일에 하고, 다음은 {processLongDate(processAddDays(startOn, intervalDays))}이에요.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <fieldset className="grid grid-cols-2 gap-1">
+              <legend className="mb-1 text-sm text-muted-foreground">하루 목표</legend>
+              {[
+                { value: false, label: '한 번 체크' },
+                { value: true, label: '양 채우기' },
+              ].map(({ value, label }) => (
+                <label key={label} className={OPTION_CLASS}>
+                  <input
+                    type="radio"
+                    name="habit-amount"
+                    className="sr-only"
+                    checked={hasAmount === value}
+                    onChange={() => setHasAmount(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            {hasAmount && (
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: '채울 양', text: amountText, placeholder: '8', onChange: setAmountText },
+                  { label: '단위', text: unit, placeholder: '잔', onChange: setUnit },
+                  { label: '누를 때마다', text: stepText, placeholder: '1', onChange: setStepText },
+                ].map(({ label, text, placeholder, onChange }) => (
+                  <label key={label} className="grid gap-1">
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <Input
+                      placeholder={placeholder}
+                      inputMode={label === '단위' ? 'text' : 'decimal'}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      maxLength={10}
+                      value={text}
+                      onChange={(event) => onChange(event.target.value)}
+                      className="tabular-nums"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
             <p className="text-sm text-muted-foreground">
-              하루에 여러 번 해도 1회로 세요.{habit && ' 바꾼 횟수는 이번 주부터 적용돼요.'}
+              {hasAmount
+                ? '다 채운 날만 한 날로 세고, 덜 채운 양도 기록에 남아요.'
+                : '오늘 화면에서 한 번 누르면 끝나요.'}
             </p>
           </div>
+          <div className="grid gap-2">
+            <div className="flex flex-wrap gap-x-2 gap-y-4">
+              <div className="grid content-start gap-1">
+                <p className="text-sm text-muted-foreground">시작일</p>
+                <DatePicker
+                  name="시작일"
+                  date={startOn}
+                  text={startOn}
+                  shortcuts={[
+                    { label: '오늘', value: today },
+                    { label: '내일', value: processAddDays(today, 1) },
+                  ]}
+                  onChange={(date) => date && setStartOn(date)}
+                  onTyping={setIsTypingStart}
+                />
+              </div>
+              <div className="grid content-start gap-1">
+                <p className="text-sm text-muted-foreground">목표 일수</p>
+                <DurationPicker
+                  text={durationText}
+                  isCustom={isCustomDuration}
+                  onChange={(text, isCustom) => {
+                    setDurationText(text);
+                    setIsCustomDuration(isCustom);
+                  }}
+                />
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {isForever && '끝나는 날 없이 계속해요.'}
+              {endOn && `쉬는 날도 넣어 세요. ${processLongDate(endOn)}까지예요.`}
+            </p>
+          </div>
+          {habit && <p className="text-sm text-muted-foreground">바꾼 빈도와 하루 목표는 이번 주부터 적용돼요.</p>}
           <p role="alert" className="text-destructive empty:hidden">
-            {message}
+            {processMessage()}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
             <Button type="button" className="sm:flex-1" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>

@@ -29,7 +29,7 @@ const MAX_VALUE = 1_000_000_000;
 
 const processIsStatus = (value: unknown): value is GoalStatus => Object.values(GoalStatus).some((status) => status === value);
 
-const processValue = (value: unknown) => {
+export const processValue = (value: unknown) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_VALUE) {
     throw new BadRequestException('숫자가 올바르지 않습니다');
   }

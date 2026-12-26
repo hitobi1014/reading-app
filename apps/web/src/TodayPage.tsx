@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { OPTION_CLASS } from '@/components/option';
 import { BookshopScene } from './BookshopScene';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
+import { processIsActive, processIsDone, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
@@ -28,16 +29,22 @@ export const TodayPage = () => {
     habits,
     isFailed: isHabitFailed,
     processLoad: processLoadHabits,
-    handleCheck: handleHabitCheck,
+    handleLog,
   } = useHabits(setNotice);
   const [isYesterday, setIsYesterday] = useState(false);
+  const [isRestShown, setIsRestShown] = useState(false);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter(({ date, doneAt }) => date === today || doneAt) ?? [];
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
-  const doneHabits = habits?.filter(({ dates }) => dates.includes(today)) ?? [];
+  const doneHabits = habits?.filter((habit) => processIsDone(habit, processLog(habit, today))) ?? [];
+  const habitDate = isYesterday ? processAddDays(today, -1) : today;
+  const activeHabits = habits?.filter((habit) => processIsActive(habit, habitDate)) ?? [];
+  // 쉬는 날에 한 것도 보여 준다
+  const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
+  const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const doneCount = todayTasks.filter(({ doneAt }) => doneAt).length + doneHabits.length;
 
   const handleSaved = (text: string) => {
@@ -91,10 +98,7 @@ export const TodayPage = () => {
         </section>
         <section className="grid gap-3">
           <div className="flex min-h-12 items-center justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <h2 className="text-xl">꾸준히</h2>
-              {!!habits?.length && <span className="text-sm text-muted-foreground">이번 주 횟수</span>}
-            </div>
+            <h2 className="text-xl">꾸준히</h2>
             {!!habits?.length && (
               <fieldset className="flex gap-1">
                 <legend className="sr-only">체크할 날</legend>
@@ -118,13 +122,28 @@ export const TodayPage = () => {
             {habits?.length === 0 && <AddHabitButton onSaved={handleHabitSaved} />}
           </div>
           <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-          {!!habits?.length && (
-            <HabitList
-              habits={habits}
-              date={isYesterday ? processAddDays(today, -1) : today}
-              onCheck={handleHabitCheck}
-              onSaved={handleHabitSaved}
-            />
+          {dueHabits.length > 0 && (
+            <HabitList habits={dueHabits} date={habitDate} onLog={handleLog} onSaved={handleHabitSaved} />
+          )}
+          {!!habits?.length && !dueHabits.length && (
+            <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
+          )}
+          {restHabits.length > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                className="-mx-3 justify-between px-3 text-muted-foreground has-[>svg]:px-3"
+                aria-expanded={isRestShown}
+                onClick={() => setIsRestShown(!isRestShown)}
+              >
+                {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
+                <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
+              </Button>
+              {isRestShown && (
+                <HabitList habits={restHabits} date={habitDate} onLog={handleLog} onSaved={handleHabitSaved} />
+              )}
+            </>
           )}
           {habits?.length === 0 && (
             <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>

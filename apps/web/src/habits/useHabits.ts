@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NoticeContent } from '@/tasks/Notice';
-import { type Habit, processHabitRequest, processWeekCount } from './habit';
+import {
+  type Habit,
+  processAmountText,
+  processHabitRequest,
+  processIsDone,
+  processLog,
+  processWeekCount,
+  processWeekTarget,
+} from './habit';
 
 export const useHabits = (setNotice: (notice: NoticeContent | null) => void) => {
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
+  // 한 습관의 양을 빠르게 더할 때, 먼저 보낸 적은 양이 나중에 도착해 덮어쓰지 않게 차례로 보낸다
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const processLoad = async () => {
     const request = ++lastRequest.current;
@@ -27,24 +37,39 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void) => 
     return () => document.removeEventListener('visibilitychange', handleVisible);
   }, []);
 
-  const handleCheck = async (habit: Habit, date: string, isDone: boolean) => {
+  /** 그날의 기록을 바꾼다. amount는 한 양 전체, 한 번 체크로 끝나는 습관이면 null. log가 없으면 기록을 지운다 */
+  const handleLog = async (habit: Habit, date: string, log?: { amount: number | null }) => {
     const request = ++lastRequest.current;
-    const dates = habit.dates.filter((item) => item !== date);
-    const changed = { ...habit, dates: isDone ? [...dates, date] : dates };
+    const before = processLog(habit, date);
+    const others = habit.logs.filter((item) => item.date !== date);
+    const changed = { ...habit, logs: log ? [...others, { date, amount: log.amount }] : others };
     setHabits((current) => current && current.map((item) => (item.id === habit.id ? changed : item)));
 
-    const count = processWeekCount(changed);
-    const isReached = count === habit.weeklyCount && count > processWeekCount(habit);
-    const text = isReached ? `‘${habit.title}’ 이번 주 목표를 채웠어요.` : `‘${habit.title}’ 기록했어요.`;
-    setNotice(isDone ? { text, onUndo: () => handleCheck(changed, date, false) } : null);
+    const processText = () => {
+      const count = processWeekCount(changed);
+      if (count === processWeekTarget(changed) && count > processWeekCount(habit)) return '이번 주 목표를 채웠어요.';
+      if (!log?.amount || habit.dailyAmount === null) return '기록했어요.';
+      return processIsDone(changed, processLog(changed, date))
+        ? '하루 목표를 채웠어요.'
+        : `${processAmountText(habit, log.amount)} 했어요.`;
+    };
+    setNotice({
+      text: `‘${habit.title}’ ${log ? processText() : '기록을 지웠어요.'}`,
+      onUndo: () => handleLog(changed, date, before),
+    });
 
-    const response = await processHabitRequest(isDone ? 'PUT' : 'DELETE', `/${habit.id}/logs/${date}`);
-    // 다른 기기에서 이미 취소했어도 바라던 결과와 같다
-    if (!response?.ok && (isDone || response?.status !== 404)) {
-      setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
+    const path = `/${habit.id}/logs/${date}`;
+    const sent = queue.current.then(() =>
+      log ? processHabitRequest('PUT', path, { amount: log.amount }) : processHabitRequest('DELETE', path),
+    );
+    queue.current = sent;
+    const response = await sent;
+    // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
+    if (!response?.ok && (log || response?.status !== 404)) {
+      setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     }
     if (request === lastRequest.current) await processLoad();
   };
 
-  return { habits, isFailed, processLoad, handleCheck };
+  return { habits, isFailed, processLoad, handleLog };
 };
