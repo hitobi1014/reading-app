@@ -397,12 +397,15 @@ model Book {
   rating       Float?
   shortReview  String?
   longReview   String?
+  /// 이 책을 올해의 책으로 고른 해. 완독한 해와 같다
+  bestYear     Int?
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
   logs         ReadingLog[]
   notes        Note[]
 
   @@unique([userId, isbn13, round])
   @@unique([workId, round])
+  @@unique([userId, bestYear])
 }
 
 /// 한 번 읽은 구간. 같은 책의 구간은 서로 겹치지 않는다

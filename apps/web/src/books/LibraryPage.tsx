@@ -13,6 +13,7 @@ import {
   processSortReading,
 } from './book';
 import { BookCover } from './BookCover';
+import { BookShelf } from './BookShelf';
 import { PlannedBooks } from './PlannedBooks';
 import { ProgressBar } from './ProgressBar';
 
@@ -38,6 +39,7 @@ export const LibraryPage = () => {
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  const isList = params.get('view') === 'list';
   const tab = TABS.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
 
   const processLoad = async () => {
@@ -68,7 +70,7 @@ export const LibraryPage = () => {
   if (tab === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
       <div className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="text-3xl">서재</h1>
         <Button asChild>
@@ -97,7 +99,36 @@ export const LibraryPage = () => {
             ))}
           </fieldset>
           {tab === 'PLANNED' && shown.length > 0 && <PlannedBooks books={shown} onReorder={handleReorder} />}
-          {tab !== 'PLANNED' && shown.length > 0 && (
+          {tab === 'FINISHED' && shown.length > 0 && (
+            <fieldset className="grid w-48 grid-cols-2 gap-1">
+              <legend className="sr-only">보는 방법</legend>
+              {[
+                { label: '책장', value: false },
+                { label: '목록', value: true },
+              ].map(({ label, value }) => (
+                <label key={label} className={OPTION_CLASS}>
+                  <input
+                    type="radio"
+                    name="library-view"
+                    className="sr-only"
+                    checked={isList === value}
+                    onChange={() => setParams({ status: tab, ...(value && { view: 'list' }) }, { replace: true })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {tab === 'FINISHED' && !isList && (
+            <BookShelf
+              books={shown}
+              onChanged={(text) => {
+                setNotice({ text });
+                void processLoad();
+              }}
+            />
+          )}
+          {tab !== 'PLANNED' && (tab !== 'FINISHED' || isList) && shown.length > 0 && (
             <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-x-5">
               {shown.map((book) => (
                 <li key={book.id}>

@@ -36,6 +36,7 @@ export const Grass = ({ days, weekCount, pickedDate, onPick }: Props) => {
               date > today ? null : (
                 <span
                   key={date}
+                  data-picked={date === pickedDate}
                   onClick={() => onPick?.(date)}
                   className={`block aspect-square p-px ${onPick ? 'cursor-pointer' : ''}`}
                 >

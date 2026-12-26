@@ -15,10 +15,14 @@ export const YearGrass = ({ days }: { days: ReadingDay[] }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const picked = days.find(({ date }) => date === pickedDate);
 
-  // 폰에서는 1년이 한 화면에 들어가지 않아 최근 날부터 보여 준다
+  // 폰에서는 1년이 한 화면에 들어가지 않는다. 처음에는 오늘을, 버튼으로 옮기면 고른 날을 보이게 한다
   useEffect(() => {
-    scrollRef.current?.scrollTo(scrollRef.current.scrollWidth, 0);
-  }, []);
+    const box = scrollRef.current?.getBoundingClientRect();
+    const cell = scrollRef.current?.querySelector('[data-picked=true]')?.getBoundingClientRect();
+    if (box && cell && (cell.left < box.left || cell.right > box.right)) {
+      scrollRef.current?.scrollBy(cell.left - box.left - box.width / 2, 0);
+    }
+  }, [pickedDate]);
 
   return (
     <Card className="min-w-0">
@@ -45,6 +49,7 @@ export const YearGrass = ({ days }: { days: ReadingDay[] }) => {
               type="button"
               variant="outline"
               size="icon"
+              className="size-12"
               aria-label={label}
               disabled={!day}
               onClick={() => day && setPickedDate(day.date)}
