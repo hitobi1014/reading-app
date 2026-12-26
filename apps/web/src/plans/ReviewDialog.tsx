@@ -23,7 +23,7 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
 
   // 다음 주에 이미 고른 목표가 없으면 이 주의 목표를 이어서 고른 채로 보여 준다
   const processLoad = async () => {
-    const response = await processPlanRequest('GET', nextWeek);
+    const response = await processPlanRequest('GET', `week/${nextWeek}`);
     setIsFailed(!response?.ok);
     if (!response?.ok) return;
     const next: WeekPlan = await response.json();
@@ -38,7 +38,7 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setIsSending(true);
-    const response = await processPlanRequest('PUT', `${plan.startOn}/review`, {
+    const response = await processPlanRequest('PUT', `week/${plan.startOn}/review`, {
       good,
       change,
       nextFocusIds: nextIds ?? undefined,

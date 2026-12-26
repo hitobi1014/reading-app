@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 
 export const DAY = 24 * 60 * 60 * 1000;
+/** 서울의 하루가 시작하는 시각을 구할 때 날짜에서 뺀다 */
+export const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
 const seoulFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 

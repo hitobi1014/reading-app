@@ -236,3 +236,87 @@ test('한 일이 집중할 목표로 얼마나 이어졌는지 세고, 돌아보
   // 아직 일요일이 오지 않은 주는 돌아볼 수 없다
   assert.equal(await processReview({}, `/plans/week/${processDay(14)}`), 400);
 });
+
+test('지난달의 주별 한 일과 진행률의 변화를 보고, 이달의 목표와 다짐을 정한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const today = processToday();
+  const processMonthDate = (month: number, day: number) =>
+    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + month, day)).toISOString().slice(0, 10);
+  const monthPath = `/plans/month/${processMonthDate(-1, 1)}`;
+  const processMonth = async () =>
+    (await (await processRequest(cookie, 'GET', monthPath)).json()) as {
+      resolution: string | null;
+      focuses: { id: string; type: string; count: number }[];
+      progresses: { title: string; from: number | null; to: number | null }[];
+      weeks: { startOn: string; endOn: string; count: number }[];
+      dues: { title: string }[];
+    };
+  const processProject = (body: object) =>
+    processId(cookie, '/goals', { startOn: processMonthDate(-3, 1), dueOn: processMonthDate(3, 1), ...body });
+
+  const jobId = await processProject({ title: '이직' });
+  const moneyId = await processProject({ title: '비상금', measure: 'NUMBER', startValue: 0, targetValue: 100 });
+  await processProject({ title: '체중', measure: 'WEIGHT', startValue: 80, targetValue: 70 });
+  await processProject({ title: '다음 달부터', startOn: processMonthDate(1, 1) });
+  // 서울 0시를 기준으로 지지난달 끝, 지난달 처음과 끝, 이달 처음에 끝낸 할 일
+  for (const doneAt of [
+    `${processMonthDate(-1, 0)}T14:59:59Z`,
+    `${processMonthDate(-1, 0)}T15:00:00Z`,
+    `${processMonthDate(0, 0)}T14:59:59Z`,
+    `${processMonthDate(0, 0)}T15:00:00Z`,
+  ]) {
+    const task = await prisma.task.create({ data: { userId, title: '할 일', goalId: jobId, doneAt: new Date(doneAt) } });
+    const date = processToday(new Date(doneAt));
+    await prisma.activityEvent.create({ data: { userId, type: 'TASK', refId: task.id, goalId: jobId, date } });
+  }
+  for (const [date, value] of [
+    [processMonthDate(-1, 0), 10],
+    [processMonthDate(-1, 5), 25],
+    [processMonthDate(-1, 20), 40],
+  ]) {
+    assert.equal((await processRequest(cookie, 'PUT', `/goals/${moneyId}/logs/${date}`, { value })).status, 204);
+  }
+  assert.equal((await processRequest(cookie, 'PUT', `/body/${processMonthDate(-1, 10)}`, { weight: 77 })).status, 204);
+  const guitarId = await processId(cookie, '/habits', {
+    title: '기타',
+    startOn: processMonthDate(-2, 1),
+    frequency: 'WEEKLY',
+    weeklyCount: 3,
+  });
+  for (const date of [processMonthDate(-1, 0), processMonthDate(-1, 1), processMonthDate(-1, 15)]) {
+    assert.equal((await processRequest(cookie, 'PUT', `/habits/${guitarId}/logs/${date}`)).status, 204);
+  }
+
+  const month = await processMonth();
+  assert.deepEqual(
+    month.progresses.map(({ title, from, to }) => [title, from, to]),
+    [
+      ['이직', 25, 75],
+      ['비상금', 10, 40],
+      ['체중', 0, 30],
+    ],
+  );
+  // 끝낸 할 일 2개와 기타 2일. 숫자 기록은 세지 않는다
+  assert.equal(
+    month.weeks.reduce((sum, { count }) => sum + count, 0),
+    4,
+  );
+  assert.equal(month.weeks[0].startOn, processMonthDate(-1, 1));
+  assert.equal(month.weeks.at(-1)!.endOn, processMonthDate(0, 0));
+  for (const { startOn } of month.weeks.slice(1)) assert.equal(new Date(startOn).getUTCDay(), 1);
+  assert.equal(month.dues.length, 4);
+
+  const processSave = async (body: object, path = monthPath) => (await processRequest(cookie, 'PUT', path, body)).status;
+  assert.equal(await processSave({ focusIds: [guitarId, jobId], resolution: ' 매일 한 줄씩 ' }), 204);
+  const saved = await processMonth();
+  assert.equal(saved.resolution, '매일 한 줄씩');
+  assert.deepEqual(
+    saved.focuses.map(({ id, type, count }) => [id, type, count]),
+    [
+      [guitarId, 'HABIT', 2],
+      [jobId, 'GOAL', 0],
+    ],
+  );
+  assert.equal(await processSave({ focusIds: [], resolution: 'ㄱ'.repeat(201) }), 400);
+  assert.equal(await processSave({ focusIds: [] }, `/plans/month/${processMonthDate(-1, 2)}`), 400);
+});

@@ -1,0 +1,62 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { NavLink } from 'react-router';
+import { Button } from '@/components/ui/button';
+
+type Props = {
+  /** 한 번에 넘길 단위. '주', '달' */
+  unit: string;
+  /** 지금 보는 기간 */
+  text: string;
+  isCurrent: boolean;
+  onMove: (step: -1 | 0 | 1) => void;
+};
+
+const PERIODS = [
+  { to: '/plan', label: '주간' },
+  { to: '/plan/month', label: '월간' },
+];
+
+/** onMove의 0은 지금이 든 주나 달로 돌아가는 것이다 */
+export const PlanHeader = ({ unit, text, isCurrent, onMove }: Props) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <div className="flex items-center gap-3">
+      <h1 className="text-3xl">플랜</h1>
+      <nav aria-label="플랜 기간" className="flex gap-1">
+        {PERIODS.map(({ to, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            replace
+            className="grid h-12 place-items-center rounded-md px-4 outline-ring hover:bg-accent focus-visible:outline-3 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+    <div className="flex items-center">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-12"
+        aria-label={`이전 ${unit}`}
+        onClick={() => onMove(-1)}
+      >
+        <ChevronLeft aria-hidden="true" />
+      </Button>
+      <strong aria-live="polite" className="tabular-nums">
+        {text}
+      </strong>
+      <Button type="button" variant="ghost" size="icon" className="size-12" aria-label={`다음 ${unit}`} onClick={() => onMove(1)}>
+        <ChevronRight aria-hidden="true" />
+      </Button>
+      {!isCurrent && (
+        <Button type="button" variant="ghost" className="text-primary" onClick={() => onMove(0)}>
+          이번 {unit}
+        </Button>
+      )}
+    </div>
+  </div>
+);

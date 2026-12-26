@@ -27,9 +27,23 @@ export type WeekPlan = {
   isReviewed: boolean;
 };
 
+export type MonthPlan = {
+  startOn: string;
+  /** 한 줄 다짐 */
+  resolution: string | null;
+  /** count는 습관을 그 달에 한 날의 수 */
+  focuses: { id: string; type: 'GOAL' | 'HABIT'; title: string; count: number }[];
+  /** 달이 시작할 때와 끝날 때(이번 달이면 지금)의 진행률. 할 일이 없으면 비어 있다 */
+  progresses: { id: string; title: string; from: number | null; to: number | null }[];
+  weeks: { startOn: string; endOn: string; count: number }[];
+  dues: { id: string; title: string; dueOn: string }[];
+};
+
 export const MAX_FOCUS_COUNT = 3;
 
 export const processMonday = (date: string) => processAddDays(date, 1 - processWeekday(date));
+
+export const processMonthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
 
 export const processThisWeek = () => processMonday(processToday());
 
@@ -43,7 +57,7 @@ export const processSummary = ({ startOn, focuses, doneCount, focusDoneCount }: 
 };
 
 export const processPlanRequest = (method: string, path: string, body?: object) =>
-  fetch(`/api/plans/week/${path}`, {
+  fetch(`/api/plans/${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),

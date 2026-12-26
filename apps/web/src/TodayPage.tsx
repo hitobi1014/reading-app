@@ -11,7 +11,7 @@ import { useHabits } from './habits/useHabits';
 import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
-import { useWeekPlan } from './plans/useWeekPlan';
+import { usePlan } from './plans/usePlan';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
@@ -36,7 +36,7 @@ export const TodayPage = () => {
     handleLog,
   } = useHabits(setNotice);
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
-  const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = useWeekPlan(processThisWeek(), [tasks, habits]);
+  const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
   const [isSorting, setIsSorting] = useState(false);

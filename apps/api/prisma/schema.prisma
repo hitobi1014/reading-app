@@ -267,10 +267,12 @@ model Plan {
   userId     String     @db.Uuid
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   period     PlanPeriod
-  /// 주간이면 월요일
+  /// 주간이면 월요일, 월간이면 1일
   startOn    DateTime   @db.Date
   /// 고른 순서대로 놓은 프로젝트와 습관의 id. 지워진 것은 읽을 때 건너뛴다
   focusIds   String[]   @db.Uuid
+  /// 월간의 한 줄 다짐
+  resolution String?
   /// 돌아보기에 적은 잘된 것과 바꿀 것. 비워도 돌아보기를 마칠 수 있어 마친 때를 따로 남긴다
   good       String?
   change     String?

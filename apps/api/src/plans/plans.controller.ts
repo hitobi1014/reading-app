@@ -1,8 +1,10 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
+import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
+import { processPercent } from '../goals/goal-progress.js';
 import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
-import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
+import { DAY, processDate, processToday, processWeekStart, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER, UUID } from '../tasks/tasks.controller.js';
 
 const MAX_FOCUS_COUNT = 3;
@@ -14,10 +16,18 @@ const processMonday = (value: string) => {
   return date;
 };
 
+const processMonthStart = (value: string) => {
+  const date = processDate(value);
+  if (date.getUTCDate() !== 1) throw new BadRequestException('한 달은 1일에 시작합니다');
+  return date;
+};
+
+const processDateText = (date: Date) => date.toISOString().slice(0, 10);
+
 const processLine = (value: unknown) => {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string' || value.length > MAX_LINE_LENGTH) {
-    throw new BadRequestException(`돌아보기는 ${MAX_LINE_LENGTH}자까지 쓸 수 있습니다`);
+    throw new BadRequestException(`한 줄은 ${MAX_LINE_LENGTH}자까지 쓸 수 있습니다`);
   }
   return value.trim() || null;
 };
@@ -42,13 +52,23 @@ export class PlansController {
     return focusIds;
   }
 
+  // 한 일은 끝낸 할 일과 습관을 한 날이다. 하루 목표를 덜 채운 날은 세지 않는다
+  private async processDone(userId: string, date: { gte: Date; lt: Date }) {
+    const [habits, events] = await Promise.all([
+      this.prisma.habit.findMany({ where: { userId }, include: HABIT_INCLUDE, orderBy: { createdAt: 'asc' } }),
+      this.prisma.activityEvent.findMany({ where: { userId, date, type: { in: ['TASK', 'HABIT_LOG'] } } }),
+    ]);
+    const undoneIds = habits.flatMap(processUndoneLogIds);
+    return { habits, doneEvents: events.filter(({ refId }) => !undoneIds.includes(refId)) };
+  }
+
   @Get('week/:startOn')
   async getWeek(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
     const userId = req.user.id;
     const startOn = processMonday(startOnText);
     const nextStartOn = new Date(startOn.getTime() + 7 * DAY);
     const period = { gte: startOn, lt: nextStartOn };
-    const [plan, tasks, goals, habits, events] = await Promise.all([
+    const [plan, tasks, goals, { habits, doneEvents }] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'WEEK', startOn } } }),
       this.prisma.task.findMany({
         where: { userId, date: period },
@@ -56,8 +76,7 @@ export class PlansController {
         orderBy: TASK_ORDER,
       }),
       this.prisma.goal.findMany({ where: { userId } }),
-      this.prisma.habit.findMany({ where: { userId }, include: HABIT_INCLUDE, orderBy: { createdAt: 'asc' } }),
-      this.prisma.activityEvent.findMany({ where: { userId, date: period, type: { in: ['TASK', 'HABIT_LOG'] } } }),
+      this.processDone(userId, period),
     ]);
 
     // 프로젝트는 그 주의 할 일과 연결한 습관으로, 습관은 그 주에 한 날로 얼마나 했는지 본다
@@ -90,11 +109,8 @@ export class PlansController {
       };
     });
 
-    // 한 일은 끝낸 할 일과 습관을 한 날이다. 하루 목표를 덜 채운 날은 세지 않는다
-    const undoneIds = habits.flatMap(processUndoneLogIds);
     const others = new Map<string, number>();
     let focusDoneCount = 0;
-    const doneEvents = events.filter(({ refId }) => !undoneIds.includes(refId));
     for (const { type, refId, goalId } of doneEvents) {
       const habit = habits.find(({ logs }) => logs.some(({ id }) => id === refId));
       if (focuses.some(({ id }) => id === goalId || id === habit?.id)) {
@@ -159,6 +175,98 @@ export class PlansController {
         create: { userId, period: 'WEEK', startOn: nextStartOn, focusIds: nextFocusIds },
         update: { focusIds: nextFocusIds },
       });
+    });
+  }
+
+  @Get('month/:startOn')
+  async getMonth(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
+    const userId = req.user.id;
+    const startOn = processMonthStart(startOnText);
+    const nextStartOn = new Date(Date.UTC(startOn.getUTCFullYear(), startOn.getUTCMonth() + 1, 1));
+    const [plan, goals, tasks, bodyLogs, { habits, doneEvents }] = await Promise.all([
+      this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'MONTH', startOn } } }),
+      this.prisma.goal.findMany({
+        where: { userId },
+        include: { logs: { orderBy: { date: 'desc' } } },
+        orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
+      }),
+      this.prisma.task.findMany({
+        where: { userId, goalId: { not: null }, repeatRule: null },
+        select: { goalId: true, doneAt: true },
+      }),
+      this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }),
+      this.processDone(userId, { gte: startOn, lt: nextStartOn }),
+    ]);
+
+    // 그 날이 시작할 때의 진행률. 할 일을 새로 추가해도 전보다 줄어 보이지 않게, 할 일의 수는 지금 것으로 센다
+    const processPercentBefore = ({ id, measure, startValue, targetValue, logs }: (typeof goals)[number], date: Date) => {
+      if (measure === 'TASKS') {
+        const goalTasks = tasks.filter(({ goalId }) => goalId === id);
+        const startAt = date.getTime() - SEOUL_OFFSET;
+        const doneCount = goalTasks.filter(({ doneAt }) => doneAt && doneAt.getTime() < startAt).length;
+        return goalTasks.length ? processPercent(doneCount / goalTasks.length) : null;
+      }
+      const field = processIsBodyMeasure(measure) ? BODY_METRICS[measure].field : null;
+      const value = field
+        ? bodyLogs.find((log) => log.date < date && log[field] !== null)?.[field]
+        : logs.find((log) => log.date < date)?.value;
+      return processPercent(((value ?? startValue!) - startValue!) / (targetValue! - startValue!));
+    };
+    const progresses = goals
+      .filter((goal) => goal.startOn < nextStartOn && (goal.dueOn >= startOn || goal.status === 'ACTIVE'))
+      .map((goal) => ({
+        id: goal.id,
+        title: goal.title,
+        isActive: goal.status === 'ACTIVE',
+        from: processPercentBefore(goal, startOn),
+        to: processPercentBefore(goal, nextStartOn),
+      }));
+
+    const focuses = (plan?.focusIds ?? []).flatMap((id) => {
+      const goal = goals.find((item) => item.id === id);
+      if (goal) return { id, type: 'GOAL', title: goal.title, count: 0 };
+      const habit = habits.find((item) => item.id === id);
+      if (!habit) return [];
+      const count = doneEvents.filter(({ refId }) => habit.logs.some((log) => log.id === refId)).length;
+      return { id, type: 'HABIT', title: habit.title, count };
+    });
+
+    // 달의 처음과 끝이 든 주는 이 달의 날만 센다
+    const weeks = [];
+    for (let from = startOn; from < nextStartOn; ) {
+      const next = new Date(Math.min(processWeekStart(from).getTime() + 7 * DAY, nextStartOn.getTime()));
+      const count = doneEvents.filter(({ date }) => date >= from && date < next).length;
+      weeks.push({ startOn: processDateText(from), endOn: processDateText(new Date(next.getTime() - DAY)), count });
+      from = next;
+    }
+
+    const today = processToday();
+    return {
+      startOn: startOnText,
+      resolution: plan?.resolution ?? null,
+      focuses,
+      progresses: progresses.filter(({ isActive, from, to }) => isActive || from !== to),
+      weeks,
+      dues: goals
+        .filter(({ status, dueOn }) => status === 'ACTIVE' && dueOn >= today && dueOn >= startOn)
+        .map(({ id, title, dueOn }) => ({ id, title, dueOn: processDateText(dueOn) })),
+    };
+  }
+
+  @Put('month/:startOn')
+  @HttpCode(204)
+  async saveMonth(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
+    const userId = req.user.id;
+    const startOn = processMonthStart(startOnText);
+    const input = (body ?? {}) as { focusIds?: unknown; resolution?: unknown };
+    const data = {
+      focusIds: await this.processFocusIds(input.focusIds, userId),
+      resolution: processLine(input.resolution),
+    };
+    await this.prisma.plan.upsert({
+      where: { userId_period_startOn: { userId, period: 'MONTH', startOn } },
+      create: { userId, period: 'MONTH', startOn, ...data },
+      update: data,
     });
   }
 }

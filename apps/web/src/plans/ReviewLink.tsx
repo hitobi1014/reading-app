@@ -2,13 +2,13 @@ import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { processAddDays, processToday, processWeekday } from '@/tasks/task';
 import { processThisWeek } from './plan';
-import { useWeekPlan } from './useWeekPlan';
+import { usePlan } from './usePlan';
 
 /** 일요일부터 다음 주 화요일까지, 아직 돌아보지 않은 주가 있으면 알려 준다 */
 export const ReviewLink = () => {
   const isSunday = processWeekday(processToday()) === 7;
   const startOn = isSunday ? processThisWeek() : processAddDays(processThisWeek(), -7);
-  const { plan } = useWeekPlan(startOn);
+  const { plan } = usePlan('week', startOn);
   if (!plan || plan.isReviewed || (!plan.doneCount && !plan.focuses.length)) return null;
   return (
     <Link

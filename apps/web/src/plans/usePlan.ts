@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { processPlanRequest, type WeekPlan } from './plan';
+import { type MonthPlan, processPlanRequest, type WeekPlan } from './plan';
+
+type Plans = { week: WeekPlan; month: MonthPlan };
 
 /** changes가 바뀌면 다시 불러온다 */
-export const useWeekPlan = (startOn: string, changes: unknown[] = []) => {
-  const [plan, setPlan] = useState<WeekPlan | null>(null);
+export const usePlan = <Period extends keyof Plans>(period: Period, startOn: string, changes: unknown[] = []) => {
+  const [plan, setPlan] = useState<Plans[Period] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
-  // 주를 빠르게 넘기거나 여러 개를 체크할 때 마지막 요청의 결과만 반영한다
+  // 주나 달을 빠르게 넘기거나 여러 개를 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
 
   const processLoad = async () => {
     const request = ++lastRequest.current;
-    const response = await processPlanRequest('GET', startOn);
-    const loaded: WeekPlan | null = response?.ok ? await response.json() : null;
+    const response = await processPlanRequest('GET', `${period}/${startOn}`);
+    const loaded: Plans[Period] | null = response?.ok ? await response.json() : null;
     if (request !== lastRequest.current) return;
     setIsFailed(!loaded);
     if (loaded) setPlan(loaded);
@@ -27,6 +29,6 @@ export const useWeekPlan = (startOn: string, changes: unknown[] = []) => {
     return () => document.removeEventListener('visibilitychange', handleVisible);
   }, [startOn, ...changes]);
 
-  // 다른 주로 넘긴 직후에는 전에 보던 주를 보여 주지 않는다
+  // 다른 때로 넘긴 직후에는 전에 보던 것을 보여 주지 않는다
   return { plan: plan?.startOn === startOn ? plan : null, setPlan, isFailed, lastRequest, processLoad };
 };

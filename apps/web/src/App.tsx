@@ -7,7 +7,8 @@ import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
 import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
-import { PlanPage } from './plans/PlanPage';
+import { MonthPage } from './plans/MonthPage';
+import { WeekPage } from './plans/WeekPage';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import type { Theme } from './ThemeSettings';
@@ -124,7 +125,8 @@ export const App = () => {
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/tasks" element={<TasksPage />} />
-          <Route path="/plan" element={<PlanPage />} />
+          <Route path="/plan" element={<WeekPage />} />
+          <Route path="/plan/month" element={<MonthPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
