@@ -84,9 +84,9 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <div className="grid min-w-0 gap-1">
+      <div className={`grid gap-1 ${text ? 'w-38' : 'w-42'}`}>
         <PopoverAnchor asChild>
-          <div className="flex h-12 min-w-0 rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-aria-invalid:border-destructive">
+          <div className="flex h-12 min-w-0 rounded-md border border-input bg-card has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 has-aria-invalid:border-destructive">
             <input
               aria-label={name}
               aria-invalid={isWrong || undefined}
@@ -108,7 +108,7 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
                 handleTypeEnd();
               }}
               onKeyDown={handleKeyDown}
-              className="w-28 min-w-0 flex-1 bg-transparent pl-3 outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent tabular-nums pl-3 outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground"
             />
             <PopoverTrigger asChild>
               <Button type="button" variant="ghost" size="icon" className="h-full w-11 shrink-0" aria-label={`${name} 달력 열기`}>

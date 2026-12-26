@@ -7,7 +7,7 @@ import { DatePicker } from '@/tasks/DatePicker';
 import { DeleteButton } from '@/tasks/DeleteButton';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { processToday } from '@/tasks/task';
-import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest, processLongDate } from './goal';
+import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest } from './goal';
 
 type Props = {
   /** 없으면 새 프로젝트를 추가한다 */
@@ -108,33 +108,37 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
               ))}
             </fieldset>
           )}
-          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
-            <dt>시작일</dt>
-            <dd>
-              <DatePicker
-                name="시작일"
-                date={startOn}
-                text={processLongDate(startOn)}
-                onChange={(date) => date && setStartOn(date)}
-                onTyping={setIsTypingStart}
-              />
-            </dd>
-            <dt>목표일</dt>
-            <dd>
-              <DatePicker
-                name="목표일"
-                date={dueOn}
-                text={processLongDate(dueOn)}
-                shortcuts={[
-                  { label: '1개월 동안', value: processAddMonths(startOn, 1) },
-                  { label: '3개월 동안', value: processAddMonths(startOn, 3) },
-                  { label: '6개월 동안', value: processAddMonths(startOn, 6) },
-                  { label: '1년 동안', value: processAddMonths(startOn, 12) },
-                ]}
-                onChange={(date) => date && setDueOn(date)}
-                onTyping={setIsTypingDue}
-              />
-            </dd>
+          <dl className="flex flex-wrap gap-x-2 gap-y-4">
+            <div className="grid content-start gap-1">
+              <dt className="text-sm text-muted-foreground">시작일</dt>
+              <dd>
+                <DatePicker
+                  name="시작일"
+                  date={startOn}
+                  text={startOn}
+                  onChange={(date) => date && setStartOn(date)}
+                  onTyping={setIsTypingStart}
+                />
+              </dd>
+            </div>
+            <div className="grid content-start gap-1">
+              <dt className="text-sm text-muted-foreground">목표일</dt>
+              <dd>
+                <DatePicker
+                  name="목표일"
+                  date={dueOn}
+                  text={dueOn}
+                  shortcuts={[
+                    { label: '1개월 동안', value: processAddMonths(startOn, 1) },
+                    { label: '3개월 동안', value: processAddMonths(startOn, 3) },
+                    { label: '6개월 동안', value: processAddMonths(startOn, 6) },
+                    { label: '1년 동안', value: processAddMonths(startOn, 12) },
+                  ]}
+                  onChange={(date) => date && setDueOn(date)}
+                  onTyping={setIsTypingDue}
+                />
+              </dd>
+            </div>
           </dl>
           <div className="rounded-md border border-input bg-card pt-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <LazyDescriptionField name="메모와 링크" description={memo} onChange={setMemo} />
