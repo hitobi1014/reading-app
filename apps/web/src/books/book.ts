@@ -58,7 +58,10 @@ export type BookDetail = Book & {
   rounds: Pick<Book, 'id' | 'round' | 'status' | 'finishedOn' | 'rating'>[];
 };
 
-export type SearchItem = Pick<Book, 'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'total'> & {
+export type SearchItem = Pick<
+  Book,
+  'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'genre' | 'total'
+> & {
   publishedOn: string | null;
   /** 이미 서재에 있는 책이면 그 책 */
   bookId: string | null;

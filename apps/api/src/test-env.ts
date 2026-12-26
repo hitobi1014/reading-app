@@ -9,6 +9,5 @@ Object.assign(process.env, {
   GOOGLE_CLIENT_SECRET: 'test-secret',
   ADMIN_EMAIL: 'Admin@example.com',
   YES24_API_KEY: 'test-yes24',
-  NL_API_KEY: 'test-nl',
   COOKIE_SECRET: 'test-cookie-secret-test-cookie-secret',
 });
