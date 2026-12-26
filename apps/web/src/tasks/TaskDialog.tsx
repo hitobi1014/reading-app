@@ -19,6 +19,7 @@ type Props = {
   task?: Task;
   defaultDate: string | null;
   defaultGoal?: Task['goal'];
+  defaultMilestone?: Task['milestone'];
   onClose: () => void;
   onSaved: (text: string) => void;
 };
@@ -26,7 +27,7 @@ type Props = {
 const MAX_TAG_COUNT = 10;
 const MAX_DESCRIPTION_LENGTH = 2000;
 
-export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onSaved }: Props) => {
+export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMilestone = null, onClose, onSaved }: Props) => {
   const descriptionEditor = useRef<Editor>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
@@ -35,6 +36,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
   const [tags, setTags] = useState(task?.tags ?? []);
   const [repeatRule, setRepeatRule] = useState(task?.repeatRule ?? null);
   const [goal, setGoal] = useState(task ? task.goal : defaultGoal);
+  const [milestone, setMilestone] = useState(task ? task.milestone : defaultMilestone);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [isTagFailed, setIsTagFailed] = useState(false);
   const [isTypingDate, setIsTypingDate] = useState(false);
@@ -84,7 +86,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
     setIsSending(true);
-    const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null };
+    const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null, milestoneId: milestone?.id ?? null };
     const response = await processTaskRequest(task ? 'PATCH' : 'POST', task && `/${task.id}`, body);
     if (response?.ok) return onSaved(processSavedText(await response.json()));
     setMessage(
@@ -170,7 +172,14 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
             <PriorityPicker priority={priority} onChange={setPriority} />
             <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
             <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />
-            <GoalPicker goal={goal} onChange={setGoal} />
+            <GoalPicker
+              goal={goal}
+              milestone={milestone}
+              onChange={(newGoal, newMilestone) => {
+                setGoal(newGoal);
+                setMilestone(newMilestone);
+              }}
+            />
           </div>
           <p role="alert" className="text-destructive empty:hidden">
             {message}

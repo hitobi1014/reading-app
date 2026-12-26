@@ -1,5 +1,7 @@
 import type { Task } from '@/tasks/task';
 
+export type Milestone = { id: string; title: string; dueOn: string };
+
 export type Goal = {
   id: string;
   title: string;
@@ -13,6 +15,8 @@ export type Goal = {
   startValue: number | null;
   targetValue: number | null;
   currentValue: number | null;
+  /** 날짜 순서 */
+  milestones: Milestone[];
   taskCount: number;
   doneCount: number;
   /** 진행률에 넣을 할 일이 없으면 비어 있다 */

@@ -15,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { Goal, Prisma, Tag, Task } from '../generated/prisma/client.js';
+import type { Goal, Milestone, Prisma, Tag, Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processNextDate, processToday } from './task-date.js';
 
@@ -36,7 +36,7 @@ const REPEAT_RULES = [
 const SEOUL_OFFSET = 9 * 60 * 60 * 1000;
 
 // 할 일과 함께 불러올 것
-export const TASK_INCLUDE = { tags: true, goal: true } as const;
+export const TASK_INCLUDE = { tags: true, goal: true, milestone: true } as const;
 // 중요도끼리 묶고, 그 안에서는 끌어서 정한 순서
 export const TASK_ORDER = [
   { priority: { sort: 'asc', nulls: 'last' } },
@@ -51,16 +51,18 @@ export const processTask = ({
   priority,
   tags,
   goal,
+  milestone,
   date,
   repeatRule,
   doneAt,
-}: Task & { tags: Tag[]; goal: Goal | null }) => ({
+}: Task & { tags: Tag[]; goal: Goal | null; milestone: Milestone | null }) => ({
   id,
   title,
   description,
   priority,
   tags: tags.map(({ name }) => name),
   goal: goal && { id: goal.id, title: goal.title },
+  milestone: milestone && { id: milestone.id, title: milestone.title },
   date: date && date.toISOString().slice(0, 10),
   repeatRule,
   doneAt,
@@ -125,15 +127,26 @@ const processTagInput = (body: unknown, userId: string) => {
 export class TasksController {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async processGoalId(body: unknown, userId: string) {
-    const { goalId } = (body ?? {}) as { goalId?: unknown };
-    if (goalId === undefined || goalId === null) return goalId;
+  // 요청에 없는 값은 그대로 두되, 프로젝트가 바뀌면 전 프로젝트의 중간 목표는 뗀다
+  private async processGoalInput(body: unknown, userId: string, current: Pick<Task, 'goalId' | 'milestoneId'>) {
+    const input = (body ?? {}) as { goalId?: unknown; milestoneId?: unknown };
+    const goalId = input.goalId === undefined ? current.goalId : input.goalId;
+    if (goalId === null) {
+      if (input.milestoneId) throw new BadRequestException('중간 목표가 없습니다');
+      return { goalId, milestoneId: null };
+    }
     const goal =
       typeof goalId === 'string' && UUID.test(goalId)
-        ? await this.prisma.goal.findUnique({ where: { id: goalId, userId } })
+        ? await this.prisma.goal.findUnique({ where: { id: goalId, userId }, include: { milestones: true } })
         : null;
     if (!goal) throw new BadRequestException('프로젝트가 없습니다');
-    return goal.id;
+
+    const kept = goal.id === current.goalId ? current.milestoneId : null;
+    const milestoneId = input.milestoneId === undefined ? kept : input.milestoneId;
+    if (milestoneId === null) return { goalId: goal.id, milestoneId };
+    const milestone = goal.milestones.find(({ id }) => id === milestoneId);
+    if (!milestone) throw new BadRequestException('중간 목표가 없습니다');
+    return { goalId: goal.id, milestoneId: milestone.id };
   }
 
   // 끝내지 않은 할 일 전부와 오늘 끝낸 할 일
@@ -153,7 +166,12 @@ export class TasksController {
     const userId = req.user.id;
     const input = processTaskInput(body, { title: '', description: null, priority: null, date: null, repeatRule: null });
     const task = await this.prisma.task.create({
-      data: { ...input, userId, goalId: await this.processGoalId(body, userId), tags: { connectOrCreate: processTagInput(body, userId) } },
+      data: {
+        ...input,
+        ...(await this.processGoalInput(body, userId, { goalId: null, milestoneId: null })),
+        userId,
+        tags: { connectOrCreate: processTagInput(body, userId) },
+      },
       include: TASK_INCLUDE,
     });
     return processTask(task);
@@ -185,7 +203,7 @@ export class TasksController {
     if (!task) throw new NotFoundException('할 일이 없습니다');
     const input = processTaskInput(body, task);
     const tags = processTagInput(body, req.user.id);
-    const goalId = await this.processGoalId(body, req.user.id);
+    const goalInput = await this.processGoalInput(body, req.user.id, task);
     const isMoved = input.priority !== task.priority || input.date?.getTime() !== task.date?.getTime();
     const [updated] = await this.prisma.$transaction([
       this.prisma.task.update({
@@ -193,7 +211,7 @@ export class TasksController {
         // 다른 묶음으로 옮기면 그곳의 맨 뒤로 간다
         data: {
           ...input,
-          goalId,
+          ...goalInput,
           sortOrder: isMoved ? null : task.sortOrder,
           isEdited: true,
           tags: tags && { set: [], connectOrCreate: tags },
@@ -201,7 +219,7 @@ export class TasksController {
         include: TASK_INCLUDE,
       }),
       // 이미 끝낸 할 일이면 기록도 새 프로젝트로 옮긴다
-      this.prisma.activityEvent.updateMany({ where: { userId: req.user.id, type: 'TASK', refId: id }, data: { goalId } }),
+      this.prisma.activityEvent.updateMany({ where: { userId: req.user.id, type: 'TASK', refId: id }, data: { goalId: goalInput.goalId } }),
     ]);
     return processTask(updated);
   }
@@ -239,6 +257,7 @@ export class TasksController {
             priority: task.priority,
             sortOrder: task.sortOrder,
             goalId: task.goalId,
+            milestoneId: task.milestoneId,
             tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
             date: processNextDate(task.repeatRule, task.date, today),

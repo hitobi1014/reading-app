@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { type Goal, type GoalLog, GoalStatus } from '../generated/prisma/client.js';
+import { type Goal, type GoalLog, GoalStatus, type Milestone } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
@@ -34,6 +34,23 @@ const processValue = (value: unknown) => {
     throw new BadRequestException('숫자가 올바르지 않습니다');
   }
   return Math.round(value * 100) / 100;
+};
+
+const processTitle = (value: unknown) => {
+  if (typeof value !== 'string' || !value.trim() || value.length > MAX_TITLE_LENGTH) {
+    throw new BadRequestException(`이름은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return value.trim();
+};
+
+const processMilestoneInput = (body: unknown, goal: Goal, current?: Milestone) => {
+  const input = (body ?? {}) as { title?: unknown; dueOn?: unknown };
+  const title = processTitle(input.title === undefined ? current?.title : input.title);
+  const dueOn = input.dueOn === undefined && current ? current.dueOn : processDate(input.dueOn);
+  if (dueOn < goal.startOn || dueOn > goal.dueOn) {
+    throw new BadRequestException('중간 목표의 날짜는 프로젝트 기간 안이어야 합니다');
+  }
+  return { title, dueOn };
 };
 
 const processLog = ({ date, value }: GoalLog) => ({ date: date.toISOString().slice(0, 10), value });
@@ -70,10 +87,7 @@ const processGoalInput = (body: unknown, current?: Goal) => {
     dueOn?: unknown;
   };
 
-  const title = input.title === undefined ? current?.title : input.title;
-  if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE_LENGTH) {
-    throw new BadRequestException(`이름은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
-  }
+  const title = processTitle(input.title === undefined ? current?.title : input.title);
 
   const memo = input.memo === undefined ? (current?.memo ?? null) : input.memo;
   if (memo !== null && (typeof memo !== 'string' || memo.length > MAX_MEMO_LENGTH)) {
@@ -88,7 +102,7 @@ const processGoalInput = (body: unknown, current?: Goal) => {
   if (dueOn <= startOn) throw new BadRequestException('목표일은 시작일보다 뒤여야 합니다');
 
   return {
-    title: title.trim(),
+    title,
     memo: memo?.trim() || null,
     status,
     startOn,
@@ -104,7 +118,7 @@ export class GoalsController {
 
   private async processGoals(goals: Goal[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
-    const [tasks, activities, logs, bodyLogs] = await Promise.all([
+    const [tasks, activities, logs, milestones, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
@@ -113,6 +127,10 @@ export class GoalsController {
         where: { goalId: where.goalId },
         orderBy: { date: 'desc' },
         distinct: ['goalId'],
+      }),
+      this.prisma.milestone.findMany({
+        where: { goalId: where.goalId },
+        orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
       }),
       goals.some(({ measure }) => processIsBodyMeasure(measure))
         ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } })
@@ -142,6 +160,9 @@ export class GoalsController {
         dueOn: goal.dueOn.toISOString().slice(0, 10),
         taskCount: count?._all ?? 0,
         doneCount: count?.doneAt ?? 0,
+        milestones: milestones
+          .filter(({ goalId }) => goalId === goal.id)
+          .map(({ id, title, dueOn }) => ({ id, title, dueOn: dueOn.toISOString().slice(0, 10) })),
         measure,
         unit: metric?.unit ?? goal.unit,
         startValue,
@@ -193,6 +214,42 @@ export class GoalsController {
   async deleteGoal(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const { count } = await this.prisma.goal.deleteMany({ where: { id, userId: req.user.id } });
     if (count === 0) throw new NotFoundException('프로젝트가 없습니다');
+  }
+
+  @Post(':id/milestones')
+  async createMilestone(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const goal = await this.prisma.goal.findUnique({ where: { id, userId: req.user.id } });
+    if (!goal) throw new NotFoundException('프로젝트가 없습니다');
+    const milestone = await this.prisma.milestone.create({ data: { ...processMilestoneInput(body, goal), goalId: id } });
+    return { id: milestone.id };
+  }
+
+  @Patch(':id/milestones/:milestoneId')
+  @HttpCode(204)
+  async updateMilestone(
+    @Req() req: LoginRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('milestoneId', ParseUUIDPipe) milestoneId: string,
+    @Body() body: unknown,
+  ) {
+    const where = { id: milestoneId, goal: { id, userId: req.user.id } };
+    const milestone = await this.prisma.milestone.findUnique({ where, include: { goal: true } });
+    if (!milestone) throw new NotFoundException('중간 목표가 없습니다');
+    await this.prisma.milestone.update({ where, data: processMilestoneInput(body, milestone.goal, milestone) });
+  }
+
+  // 묶여 있던 할 일은 프로젝트에 그대로 남는다
+  @Delete(':id/milestones/:milestoneId')
+  @HttpCode(204)
+  async deleteMilestone(
+    @Req() req: LoginRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('milestoneId', ParseUUIDPipe) milestoneId: string,
+  ) {
+    const { count } = await this.prisma.milestone.deleteMany({
+      where: { id: milestoneId, goal: { id, userId: req.user.id } },
+    });
+    if (count === 0) throw new NotFoundException('중간 목표가 없습니다');
   }
 
   // 같은 날 다시 기록하면 그날의 값을 바꾼다
