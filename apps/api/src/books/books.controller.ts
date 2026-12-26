@@ -21,7 +21,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processToday } from '../tasks/task-date.js';
+import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
 
 const MAX_TITLE_LENGTH = 300;
@@ -50,13 +50,31 @@ const processName = (value: unknown) => {
   return value.trim() || null;
 };
 
+const processStartedTime = (startedOn: Date | null, input: { startedOn?: unknown; startedTime?: unknown }, current?: Book) => {
+  if (!startedOn) return null;
+  if (input.startedTime === undefined) {
+    if (current?.startedOn?.getTime() === startedOn.getTime()) return current.startedTime;
+    // 날짜 없이 읽기 시작하면 지금 시작한 것이고, 날짜만 골랐으면 시각은 알 수 없다
+    return input.startedOn === undefined ? new Date(Date.now() + SEOUL_OFFSET).toISOString().slice(11, 16) : null;
+  }
+  if (input.startedTime === null) return null;
+  if (typeof input.startedTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startedTime)) {
+    throw new BadRequestException('시작한 시각은 23:54처럼 써야 합니다');
+  }
+  return input.startedTime;
+};
+
 // 상태를 바꾸면 날짜를 자동으로 채우고, 날짜를 함께 보내면 그 날짜를 쓴다
-const processDates = (status: BookStatus, input: { startedOn?: unknown; finishedOn?: unknown }, current?: Book) => {
+const processDates = (
+  status: BookStatus,
+  input: { startedOn?: unknown; startedTime?: unknown; finishedOn?: unknown },
+  current?: Book,
+) => {
   const today = processToday();
   const processInput = (value: unknown, saved: Date | null | undefined) =>
     value === undefined ? (saved ?? null) : value === null ? null : processDate(value);
 
-  if (status === 'PLANNED') return { startedOn: null, finishedOn: null };
+  if (status === 'PLANNED') return { startedOn: null, startedTime: null, finishedOn: null };
   const startedOn = processInput(input.startedOn, current?.startedOn) ?? (status === 'READING' ? today : null);
   const finishedOn = status === 'FINISHED' ? (processInput(input.finishedOn, current?.finishedOn) ?? today) : null;
   if ([startedOn, finishedOn].some((date) => date && date > today)) {
@@ -65,7 +83,7 @@ const processDates = (status: BookStatus, input: { startedOn?: unknown; finished
   if (startedOn && finishedOn && finishedOn < startedOn) {
     throw new BadRequestException('다 읽은 날은 시작한 날보다 앞설 수 없습니다');
   }
-  return { startedOn, finishedOn };
+  return { startedOn, startedTime: processStartedTime(startedOn, input, current), finishedOn };
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
@@ -164,12 +182,11 @@ export class BooksController {
     return {
       ...processBook(book),
       position: Math.max(0, ...logs.map(({ endValue }) => endValue)),
-      logs: logs.map(({ id, date, startValue, endValue, minutes }) => ({
+      logs: logs.map(({ id, date, startValue, endValue }) => ({
         id,
         date: date.toISOString().slice(0, 10),
         startValue,
         endValue,
-        minutes,
       })),
     };
   }

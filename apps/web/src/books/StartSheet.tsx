@@ -6,7 +6,8 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { processLongDate } from '@/goals/goal';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processCalendarDate, processDateValue, processToday } from '@/tasks/task';
-import { type Book, processBookRequest } from './book';
+import { type Book, processBookRequest, processNowTime } from './book';
+import { TimeInput } from './TimeInput';
 
 type Props = {
   book: Book;
@@ -19,12 +20,15 @@ type Props = {
 export const StartSheet = ({ book, onClose, onChanged }: Props) => {
   const today = processToday();
   const [startedOn, setStartedOn] = useState(today);
+  const [startedTime, setStartedTime] = useState<string | null>(processNowTime);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
+  const isFuture = startedOn === today && !!startedTime && startedTime > processNowTime();
+
   const handleStart = async () => {
     setIsSending(true);
-    const response = await processBookRequest('PATCH', `/${book.id}`, { status: 'READING', startedOn });
+    const response = await processBookRequest('PATCH', `/${book.id}`, { status: 'READING', startedOn, startedTime });
     if (!response?.ok) {
       setMessage('저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.');
       return setIsSending(false);
@@ -41,12 +45,21 @@ export const StartSheet = ({ book, onClose, onChanged }: Props) => {
 
   return (
     <Sheet open onOpenChange={onClose}>
-      <SheetContent aria-describedby={undefined}>
+      <SheetContent
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          // 폰에서 시각 고르기가 바로 열리지 않게 한다
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <SheetTitle>언제부터 읽었나요?</SheetTitle>
-        <p aria-live="polite" className="text-lg font-semibold">
-          {processLongDate(startedOn)}
-          {startedOn === today && ' (오늘)'}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p aria-live="polite" className="text-lg font-semibold">
+            {processLongDate(startedOn)}
+          </p>
+          <TimeInput time={startedTime} onChange={setStartedTime} />
+        </div>
         <Calendar
           mode="single"
           locale={ko}
@@ -60,13 +73,13 @@ export const StartSheet = ({ book, onClose, onChanged }: Props) => {
           className="w-full rounded-md border bg-card p-3"
         />
         <p role="alert" className="text-destructive empty:hidden">
-          {message}
+          {isFuture ? '아직 오지 않은 시각이에요. 지금보다 앞선 시각을 골라 주세요.' : message}
         </p>
         <div className="grid grid-cols-[auto_1fr] gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             닫기
           </Button>
-          <Button type="button" disabled={isSending} onClick={handleStart}>
+          <Button type="button" disabled={isSending || isFuture} onClick={handleStart}>
             읽기 시작
           </Button>
         </div>

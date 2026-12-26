@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import { type BookDetail, POSITION_UNITS, processLimit, processMinutesText, processPercent } from './book';
+import { type BookDetail, POSITION_UNITS, processLimit, processPercent } from './book';
 import { ProgressBar } from './ProgressBar';
 
 type Props = {
@@ -12,7 +12,6 @@ export const ProgressCard = ({ book, onOpen }: Props) => {
   const unit = POSITION_UNITS[book.progressUnit];
   const limit = processLimit(book);
   const percent = processPercent(book);
-  const minutes = book.logs.reduce((sum, log) => sum + (log.minutes ?? 0), 0);
 
   const content = (
     <>
@@ -26,15 +25,12 @@ export const ProgressCard = ({ book, onOpen }: Props) => {
         )}
       </span>
       {limit && <ProgressBar book={book} />}
-      <span className="flex min-h-6 items-center justify-between gap-3">
-        <span className="text-muted-foreground">{minutes > 0 && `지금까지 ${processMinutesText(minutes)} 읽음`}</span>
-        {onOpen && (
-          <span className="flex items-center gap-1.5 font-semibold text-primary">
-            <Pencil aria-hidden="true" className="size-4" />
-            진행도 입력
-          </span>
-        )}
-      </span>
+      {onOpen && (
+        <span className="flex items-center gap-1.5 justify-self-end font-semibold text-primary">
+          <Pencil aria-hidden="true" className="size-4" />
+          진행도 입력
+        </span>
+      )}
     </>
   );
   const className = 'grid w-full gap-3 rounded-lg border bg-card p-4 text-left';

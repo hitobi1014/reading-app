@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processLongDate } from '@/goals/goal';
 import type { NoticeContent } from '@/tasks/Notice';
-import { type BookDetail, POSITION_UNITS, processBookRequest, processMinutesText, type ReadingLog } from './book';
+import { type BookDetail, POSITION_UNITS, processBookRequest, type ReadingLog } from './book';
 
 type Props = {
   book: BookDetail;
@@ -53,7 +53,6 @@ export const ReadingLogs = ({ book: { id, progressUnit, logs }, onEdit, onChange
                 <span className="tabular-nums">
                   {log.startValue}~{log.endValue}
                   {unit}
-                  {log.minutes && <span className="text-muted-foreground">, {processMinutesText(log.minutes)}</span>}
                 </span>
               </button>
               <Button

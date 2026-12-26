@@ -66,9 +66,10 @@ type Book = {
   total: number | null;
   status: string;
   startedOn: string | null;
+  startedTime: string | null;
   finishedOn: string | null;
   position: number;
-  logs: { id: string; date: string; startValue: number; endValue: number; minutes: number | null }[];
+  logs: { id: string; date: string; startValue: number; endValue: number }[];
 };
 
 const PAPER = { title: '클린 코드', format: 'PAPER', progressUnit: 'PAGE', status: 'PLANNED' };
@@ -249,14 +250,14 @@ test('읽은 위치를 기록하면 이어서 시작하고, 읽을 예정이던 
   const processStatus = async (body: object) => (await processRequest(cookie, 'POST', `/books/${id}/logs`, body)).status;
 
   await processId(cookie, `/books/${id}/logs`, { date: yesterday, endValue: 30 });
-  assert.equal(await processStatus({ date: today, endValue: 45.25, minutes: 80 }), 201);
+  assert.equal(await processStatus({ date: today, endValue: 45.25 }), 201);
   const book = await processBook(cookie, id);
   assert.deepEqual([book.status, book.startedOn, book.position], ['READING', yesterday, 45.25]);
   assert.deepEqual(
     book.logs.map(({ id: _id, ...log }) => log),
     [
-      { date: today, startValue: 30, endValue: 45.25, minutes: 80 },
-      { date: yesterday, startValue: 0, endValue: 30, minutes: null },
+      { date: today, startValue: 30, endValue: 45.25 },
+      { date: yesterday, startValue: 0, endValue: 30 },
     ],
   );
   const [listed] = (await (await processRequest(cookie, 'GET', '/books')).json()) as Book[];
@@ -266,8 +267,6 @@ test('읽은 위치를 기록하면 이어서 시작하고, 읽을 예정이던 
     { endValue: 45 },
     { endValue: 101 },
     { endValue: 50.555 },
-    { endValue: 50, minutes: 0 },
-    { endValue: 50, minutes: 1441 },
     { endValue: 50, status: 'PLANNED' },
     { endValue: '50' },
     {},
@@ -357,4 +356,20 @@ test('기록하면서 상태를 함께 바꾼다', async () => {
   await processRequest(cookie, 'PATCH', `/books/${id}`, { status: 'READING' });
   await processId(cookie, `/books/${id}/logs`, { date: yesterday, endValue: 100, status: 'FINISHED' });
   assert.deepEqual(await processStatus(), ['FINISHED', yesterday, yesterday, 1]);
+});
+
+test('읽기 시작한 시각을 남기고, 날짜가 바뀌면 모르는 시각은 비운다', async () => {
+  const { cookie } = await processUser();
+  const id = await processId(cookie, '/books', PAPER);
+  const processPatch = async (body: object) => {
+    const { status } = await processRequest(cookie, 'PATCH', `/books/${id}`, body);
+    return [status, (await processBook(cookie, id)).startedTime];
+  };
+  assert.deepEqual(await processPatch({ status: 'READING', startedOn: yesterday, startedTime: '21:10' }), [204, '21:10']);
+  assert.deepEqual(await processPatch({ status: 'PAUSED' }), [204, '21:10']);
+  assert.deepEqual(await processPatch({ startedTime: '24:00' }), [400, '21:10']);
+  assert.deepEqual(await processPatch({ startedOn: today }), [204, null]);
+  assert.deepEqual(await processPatch({ status: 'PLANNED' }), [204, null]);
+  const [, time] = await processPatch({ status: 'READING' });
+  assert.match(String(time), /^\d{2}:\d{2}$/);
 });

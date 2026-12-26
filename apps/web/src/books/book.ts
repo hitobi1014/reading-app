@@ -12,6 +12,8 @@ export type Book = {
   total: number | null;
   status: 'PLANNED' | 'READING' | 'PAUSED' | 'FINISHED' | 'DROPPED';
   startedOn: string | null;
+  /** 읽기 시작한 시각. 23:54. 모르면 null */
+  startedTime: string | null;
   finishedOn: string | null;
   /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
   position: number;
@@ -22,8 +24,6 @@ export type ReadingLog = {
   date: string;
   startValue: number;
   endValue: number;
-  /** 읽은 시간(분). 적지 않았으면 null */
-  minutes: number | null;
 };
 
 export type BookListItem = Book & { lastLogAt: string | null };
@@ -68,9 +68,16 @@ export const processPercent = (book: Book) => {
 /** 위치 칸에 쓸 수 있는 글자인지. 숫자와 소수 두 자리까지만 받는다 */
 export const processIsPositionText = (text: string) => /^\d{0,6}(\.\d{0,2})?$/.test(text);
 
-/** 80분을 1시간 20분으로 쓴다 */
-export const processMinutesText = (minutes: number) =>
-  [minutes >= 60 && `${Math.floor(minutes / 60)}시간`, minutes % 60 > 0 && `${minutes % 60}분`].filter(Boolean).join(' ');
+const seoulTimeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+
+/** 지금 시각. 23:54 */
+export const processNowTime = () => seoulTimeFormat.format(new Date());
+
+/** 23:54를 오후 11:54로 쓴다 */
+export const processTimeText = (time: string) => {
+  const hour = Number(time.slice(0, 2));
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${time.slice(2)}`;
+};
 
 /** 위치를 저장할 수 없는 이유. 괜찮으면 빈 글자 */
 export const processPositionError = (book: Book, start: number, end: number) => {

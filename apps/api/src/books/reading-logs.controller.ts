@@ -19,14 +19,12 @@ import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { MAX_TOTAL, processIsStatus } from './books.controller.js';
 
-const DAY_MINUTES = 24 * 60;
-
 const processIsPosition = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && Number(value.toFixed(2)) === value;
 
 // 요청에 없는 값은 saved에 있던 값을 쓰고, 새 기록이면 가장 멀리 읽은 위치에서 시작한다
 const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, saved?: ReadingLog) => {
-  const input = (body ?? {}) as { date?: unknown; startValue?: unknown; endValue?: unknown; minutes?: unknown };
+  const input = (body ?? {}) as { date?: unknown; startValue?: unknown; endValue?: unknown };
   const date = input.date === undefined && saved ? saved.date : processDate(input.date);
   if (!date || date > processToday()) throw new BadRequestException('오늘이나 지난 날짜를 골라 주세요');
 
@@ -37,14 +35,10 @@ const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, sav
     throw new BadRequestException(`읽은 위치는 시작보다 크고 ${limit}보다 크지 않은 숫자이며, 소수는 두 자리까지입니다`);
   }
 
-  const minutes = input.minutes === undefined ? (saved?.minutes ?? null) : input.minutes;
-  if (minutes !== null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > DAY_MINUTES)) {
-    throw new BadRequestException('읽은 시간은 1분부터 24시간까지 쓸 수 있습니다');
-  }
   if (book.logs.some((log) => log.id !== saved?.id && log.startValue < endValue && log.endValue > startValue)) {
     throw new ConflictException('다른 기록과 읽은 곳이 겹칩니다');
   }
-  return { date, startValue, endValue, minutes };
+  return { date, startValue, endValue };
 };
 
 const processConflict = (error: unknown): never => {
@@ -82,7 +76,7 @@ export class ReadingLogsController {
           data: {
             // 읽을 예정이던 책은 읽는 중이 되고, 시작한 날보다 앞선 기록이면 시작한 날을 당긴다
             status: picked ?? (isPlanned ? 'READING' : book.status),
-            ...((isPlanned || isEarlier) && { startedOn: data.date }),
+            ...((isPlanned || isEarlier) && { startedOn: data.date, startedTime: null }),
             ...(picked && { finishedOn: picked === 'FINISHED' ? data.date : null }),
           },
         });
@@ -117,7 +111,7 @@ export class ReadingLogsController {
         await tx.readingLog.update({ where: { id, userId }, data });
         await tx.activityEvent.updateMany({ where: { userId, type: 'READING', refId: id }, data: { date: data.date } });
         if (book.startedOn && book.startedOn > data.date) {
-          await tx.book.update({ where: { id: bookId, userId }, data: { startedOn: data.date } });
+          await tx.book.update({ where: { id: bookId, userId }, data: { startedOn: data.date, startedTime: null } });
         }
       })
       .catch(processConflict);
