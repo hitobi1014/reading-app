@@ -1,3 +1,4 @@
+import type { Milestone } from '@/goals/goal';
 import { processAddDays, processToday, processWeekday, type Task } from '@/tasks/task';
 
 export type Focus = {
@@ -55,6 +56,13 @@ export type YearPlan = {
   doneGoals: { id: string; title: string; doneOn: string }[];
   taskCount: number;
   habitCount: number;
+};
+
+/** 앞뒤 달의 날까지 담은 한 달 표. goals는 진행 중인 프로젝트 */
+export type CalendarPlan = {
+  startOn: string;
+  tasks: Task[];
+  goals: { id: string; title: string; startOn: string; dueOn: string; milestones: Milestone[] }[];
 };
 
 export const MAX_FOCUS_COUNT = 3;
