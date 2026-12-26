@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
-import { processTimeText } from '@/books/book';
+import { useEffect, useRef, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { processRequest } from '@/offline';
 import { LoadState } from '@/tasks/LoadState';
-import { processPushOff, processPushWorker, type PushSettings as Settings } from './push';
-
-const TIMES = Array.from({ length: 48 }, (_, index) => `${String(index >> 1).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
+import { processClockText, processPushOff, processPushWorker, processTypedTime, type PushSettings as Settings } from './push';
 
 const DENIED_MESSAGE = '브라우저가 이 앱의 알림을 막고 있어요. 브라우저의 사이트 설정에서 알림을 허용한 뒤 다시 켜 주세요.';
 const FAILED_MESSAGE = '저장하지 못했어요. 연결을 확인하고 다시 해 주세요.';
@@ -26,6 +25,9 @@ export const PushSettings = () => {
   const [worker, setWorker] = useState<ServiceWorkerRegistration>();
   const [isOn, setIsOn] = useState(false);
   const [time, setTime] = useState('21:00');
+  /** 시각 칸에 쓰고 있는 글자 */
+  const [timeText, setTimeText] = useState(processClockText('21:00'));
+  const picker = useRef<HTMLInputElement>(null);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const [sentText, setSentText] = useState('');
@@ -38,7 +40,10 @@ export const PushSettings = () => {
     const subscription = await registration?.pushManager.getSubscription();
     setWorker(registration);
     setIsOn(!!subscription && loaded.endpoints.includes(subscription.endpoint));
-    if (loaded.remindAt) setTime(loaded.remindAt);
+    if (loaded.remindAt) {
+      setTime(loaded.remindAt);
+      setTimeText(processClockText(loaded.remindAt));
+    }
     setSettings(loaded);
   };
 
@@ -102,16 +107,22 @@ export const PushSettings = () => {
   };
 
   const handleTime = async (remindAt: string) => {
-    const before = time;
+    setTimeText(processClockText(remindAt));
+    if (remindAt === time) return;
     setTime(remindAt);
     setMessage('');
+    setSentText('');
     if (!isOn) return;
     const subscription = await worker!.pushManager.getSubscription();
-    if (subscription && (await processSave(remindAt, subscription))) return;
-    setTime(before);
+    if (subscription && (await processSave(remindAt, subscription))) {
+      return setSentText(`${processClockText(remindAt)}으로 바꿨어요.`);
+    }
+    setTime(time);
+    setTimeText(processClockText(time));
     setMessage(FAILED_MESSAGE);
   };
 
+  const typedTime = processTypedTime(timeText);
   const blockedText = settings && processBlockedText(!!worker, settings);
   return (
     <Card>
@@ -127,29 +138,59 @@ export const PushSettings = () => {
         {blockedText === '' && (
           <>
             <div className="flex items-end justify-between gap-3">
-              <label className="grid gap-1">
-                <span className="text-sm text-muted-foreground">알릴 시각</span>
-                <select
-                  value={time}
-                  onChange={(event) => handleTime(event.target.value)}
-                  className="h-12 rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3 focus-visible:outline-offset-2"
-                >
-                  {TIMES.map((value) => (
-                    <option key={value} value={value}>
-                      {processTimeText(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="grid gap-1">
+                <label htmlFor="remind-at" className="text-sm text-muted-foreground">
+                  알릴 시각
+                </label>
+                <span className="relative flex">
+                  <Input
+                    id="remind-at"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="831"
+                    aria-invalid={!typedTime || undefined}
+                    aria-describedby="remind-at-help"
+                    value={timeText}
+                    onFocus={(event) => event.target.select()}
+                    onChange={(event) => setTimeText(event.target.value)}
+                    onBlur={() => typedTime && handleTime(typedTime)}
+                    onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                    className="w-40 pr-12 tabular-nums"
+                  />
+                  {/* 보이는 칸은 숫자만 써도 되게 하고, 고르는 창은 브라우저의 것을 빌려 연다 */}
+                  <input
+                    ref={picker}
+                    type="time"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    value={time}
+                    onChange={(event) => event.target.value && handleTime(event.target.value)}
+                    className="pointer-events-none absolute inset-0 opacity-0"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute inset-y-0 right-0 size-12"
+                    aria-label="시각 고르기"
+                    onClick={() => picker.current!.showPicker()}
+                  >
+                    <Clock aria-hidden="true" />
+                  </Button>
+                </span>
+              </div>
               <Button
                 type="button"
                 variant={isOn ? 'outline' : 'default'}
-                disabled={isSending}
+                disabled={isSending || (!isOn && !typedTime)}
                 onClick={isOn ? handleOff : handleOn}
               >
                 {isOn ? '알림 끄기' : '알림 켜기'}
               </Button>
             </div>
+            <p id="remind-at-help" className={`text-sm ${typedTime ? 'text-muted-foreground' : 'text-destructive'}`}>
+              {typedTime ? '831은 08:31 AM, 1632는 04:32 PM으로 바뀌어요.' : '831이나 1632처럼 시각을 숫자로 써 주세요.'}
+            </p>
             <p className="text-sm text-muted-foreground">
               {isOn ? '이 기기에서 알림을 받고 있어요. ' : '알림은 켠 기기에만 와요. '}
               시각은 모든 기기에 함께 적용돼요.

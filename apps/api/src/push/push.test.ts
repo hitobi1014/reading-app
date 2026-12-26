@@ -125,10 +125,10 @@ test('알림을 켜면 확인 알림이 오고, 시각만 바꾸면 다시 오�
     endpoints: [],
   });
   assert.equal((await request('PUT', cookie, { ...device, remindAt: '21:00' })).status, 204);
-  assert.equal((await request('PUT', cookie, { ...device, remindAt: '07:30' })).status, 204);
+  assert.equal((await request('PUT', cookie, { ...device, remindAt: '08:31' })).status, 204);
   assert.equal(processSentTo(device.endpoint), 1);
   const { remindAt, endpoints } = (await (await request('GET', cookie)).json()) as { remindAt: string; endpoints: string[] };
-  assert.equal(remindAt, '07:30');
+  assert.equal(remindAt, '08:31');
   assert.deepEqual(endpoints, [device.endpoint]);
 
   assert.equal((await request('DELETE', cookie, { endpoint: device.endpoint })).status, 204);
@@ -286,7 +286,7 @@ test('올바르지 않은 시각과 기기 주소는 받지 않는다', async ()
   const { cookie } = await processUser();
   const device = processDevice();
   for (const change of [
-    { remindAt: '21:10' },
+    { remindAt: '21:60' },
     { remindAt: '24:00' },
     { endpoint: 'https://localhost/send' },
     { endpoint: 'http://fcm.googleapis.com/send' },

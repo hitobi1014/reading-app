@@ -97,8 +97,8 @@ export class PushController {
     if (!process.env.VAPID_PUBLIC_KEY) throw new ServiceUnavailableException('알림이 준비되지 않았습니다');
     const userId = req.user.id;
     const { remindAt } = (body ?? {}) as { remindAt?: unknown };
-    if (typeof remindAt !== 'string' || !/^([01]\d|2[0-3]):(00|30)$/.test(remindAt)) {
-      throw new BadRequestException('알릴 시각은 21:00이나 21:30처럼 30분 단위입니다');
+    if (typeof remindAt !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(remindAt)) {
+      throw new BadRequestException('알릴 시각은 21:05처럼 써야 합니다');
     }
     const device = processDevice(body);
     const saved = await this.prisma.pushDevice.findUnique({ where: { endpoint: device.endpoint } });
@@ -143,7 +143,7 @@ export class PushController {
     if (!(await this.processSend(device, message))) throw new BadGatewayException('알림을 보내지 못했습니다');
   }
 
-  /** Cloud Scheduler가 30분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을 알린다 */
+  /** Cloud Scheduler가 1분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을 알린다 */
   @Post('send')
   @HttpCode(204)
   async sendReminders(@Headers('x-push-secret') secret = '') {
