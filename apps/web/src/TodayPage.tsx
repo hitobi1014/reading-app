@@ -10,6 +10,8 @@ import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
 import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
+import { LevelLink } from './level/LevelLink';
+import { useLevel } from './level/useLevel';
 import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
@@ -39,6 +41,8 @@ export const TodayPage = () => {
   const [isRestShown, setIsRestShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
   const [readingVersion, setReadingVersion] = useState(0);
+  // 할 일, 습관, 독서 기록이 바뀌면 XP도 바뀐다
+  const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion]);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
@@ -67,7 +71,7 @@ export const TodayPage = () => {
 
   return (
     <>
-      <BookshopScene bookCount={doneCount} />
+      <BookshopScene bookCount={doneCount} level={level?.level} />
       <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
         <div>
           <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
@@ -77,6 +81,8 @@ export const TodayPage = () => {
             </p>
           )}
         </div>
+        <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
+        {level && <LevelLink level={level} />}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
         <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
         {late.length > 0 && (
