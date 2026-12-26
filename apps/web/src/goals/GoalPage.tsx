@@ -142,7 +142,7 @@ export const GoalPage = () => {
           </section>
           {goal.measure === 'NUMBER' && <GoalLogs goal={goal} onChanged={handleLogChanged} />}
           {processHasTarget(goal) && goal.measure !== 'NUMBER' && (
-            <BodyLogs startOn={goal.startOn} onChanged={handleLogChanged} />
+            <BodyLogs goal={goal} onChanged={handleLogChanged} />
           )}
           {goal.memo && (
             <section className="grid gap-3">

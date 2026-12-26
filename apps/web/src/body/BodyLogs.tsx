@@ -2,17 +2,18 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { processLongDate, processNumber, processValueText } from '@/goals/goal';
+import { type Goal, processLongDate, processNumber, processValueText } from '@/goals/goal';
 import { DatePicker } from '@/tasks/DatePicker';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processAddDays, processToday } from '@/tasks/task';
 import { BODY_METRICS, type BodyField, type BodyLog, processBodyRequest, processFatMass } from './body';
+import { BodyChart } from './BodyChart';
 import { BodyHelp } from './BodyHelp';
 
 type Props = {
-  /** 이날부터의 변화를 보여 준다. 없으면 처음 잰 날부터 */
-  startOn?: string;
+  /** 있으면 이 프로젝트를 시작한 뒤의 그래프만, 없으면 전체 기간을 보여 준다 */
+  goal?: Goal;
   /** 기록을 바꾸려고 한 뒤에 부른다. 결과를 알려야 한다 */
   onChanged: (notice: NoticeContent) => void;
 };
@@ -36,7 +37,7 @@ const processIsWrong = (field: BodyField, text: string) => {
   return value === null || value <= 0 || value > (field === 'fatPercent' ? 100 : 500);
 };
 
-export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
+export const BodyLogs = ({ goal, onChanged }: Props) => {
   const [logs, setLogs] = useState<BodyLog[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [date, setDate] = useState(processToday);
@@ -109,18 +110,24 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
     return '';
   };
 
-  // 잰 적이 있는 수치마다 가장 최근 값과, 시작한 뒤로 달라진 만큼
-  const summaries = [
-    ...BODY_METRICS.map(({ field, label, unit }) => ({ label, unit, processRead: (log: BodyLog) => log[field] })),
-    { label: '체지방량', unit: 'kg', processRead: processFatMass },
-  ].flatMap(({ label, unit, processRead }) => {
-    const measured = logs?.filter((log) => processRead(log) !== null) ?? [];
-    if (!measured.length) return [];
-    const inPeriod = measured.filter((log) => log.date >= startOn);
-    const change =
-      inPeriod.length > 1 ? Math.round((processRead(inPeriod[0])! - processRead(inPeriod.at(-1)!)!) * 100) / 100 : null;
-    return [{ label, unit, value: processRead(measured[0])!, change }];
-  });
+  // 기간 안에 잰 수치마다 그래프 하나. 프로젝트가 목표로 하는 수치를 맨 앞에 둔다
+  const charts = [
+    ...BODY_METRICS.map(({ measure, field, label, unit }) => ({
+      label,
+      unit,
+      target: measure === goal?.measure ? goal.targetValue : null,
+      processRead: (log: BodyLog) => log[field],
+    })),
+    { label: '체지방량', unit: 'kg', target: null, processRead: processFatMass },
+  ]
+    .flatMap(({ processRead, ...chart }) => {
+      const points = (logs ?? []).flatMap((log) => {
+        const value = processRead(log);
+        return value === null || (goal && log.date < goal.startOn) ? [] : [{ date: log.date, value }];
+      });
+      return points.length ? [{ ...chart, points: points.reverse() }] : [];
+    })
+    .sort((a, b) => Number(b.target !== null) - Number(a.target !== null));
 
   return (
     <section ref={section} className="grid scroll-mt-4 gap-3">
@@ -175,30 +182,11 @@ export const BodyLogs = ({ startOn = '', onChanged }: Props) => {
               {saved ? '바꾼 수치 저장' : '체성분 저장'}
             </Button>
           </form>
-          {summaries.length > 0 && (
-            <div className="grid gap-3 rounded-md border bg-card p-4">
-              <dl className="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-3">
-                {summaries.map(({ label, unit, value, change }) => (
-                  <div key={label}>
-                    <dt className="text-sm text-muted-foreground">{label}</dt>
-                    <dd className="flex flex-wrap items-baseline gap-x-2">
-                      <strong className="text-lg tabular-nums">{processValueText(value, unit)}</strong>
-                      {change !== null && (
-                        <span className="text-sm text-muted-foreground tabular-nums">
-                          {change === 0
-                            ? '그대로예요'
-                            : `${processValueText(Math.abs(change), unit === '%' ? '%p' : unit)} ${change > 0 ? '늘었어요' : '줄었어요'}`}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {summaries.some(({ change }) => change !== null) && (
-                <p className="text-sm text-muted-foreground">
-                  {startOn ? '프로젝트를 시작한 뒤' : '처음 잰 날부터'} 달라진 만큼이에요.
-                </p>
-              )}
+          {charts.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {charts.map((chart) => (
+                <BodyChart key={chart.label} {...chart} />
+              ))}
             </div>
           )}
           {logs.length > 0 && (
