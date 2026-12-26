@@ -1,40 +1,31 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { ChevronRight, Settings } from 'lucide-react';
+import { Link } from 'react-router';
 import { AdminInvites } from './AdminInvites';
 import type { Me } from './App';
 import { BookshopScene } from './BookshopScene';
-import { type Theme, ThemeSettings } from './ThemeSettings';
 
-type Props = { me: Me; onThemeChange: (change: Partial<Theme>) => void; onLogout: () => void };
+type Props = { me: Me };
 
-export const MePage = ({ me, onThemeChange, onLogout }: Props) => {
-  const [message, setMessage] = useState('');
-
-  const handleLogout = async () => {
-    const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
-    if (response?.ok) onLogout();
-    else setMessage('로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
-  };
-
-  return (
-    <>
-      <BookshopScene />
-      <div className="mx-auto grid max-w-2xl gap-10 px-5 py-6">
+export const MePage = ({ me }: Props) => (
+  <>
+    <BookshopScene />
+    <div className="mx-auto grid max-w-2xl gap-10 px-5 py-6">
+      <div className="grid gap-4">
         <div>
           <h1 className="text-3xl">{me.nickname} 님</h1>
           {me.role === 'ADMIN' && <p className="text-muted-foreground">관리자로 로그인했어요.</p>}
         </div>
-        <ThemeSettings theme={me} onChange={onThemeChange} />
-        {me.role === 'ADMIN' && <AdminInvites />}
-        <div className="grid gap-2">
-          <Button type="button" variant="outline" onClick={handleLogout}>
-            로그아웃
-          </Button>
-          <p role="alert" className="text-destructive empty:hidden">
-            {message}
-          </p>
-        </div>
+        <Link
+          to="/settings"
+          onClick={() => scrollTo(0, 0)}
+          className="flex min-h-14 items-center gap-3 rounded-md border bg-card px-4 font-semibold outline-ring hover:bg-accent/50 focus-visible:outline-3"
+        >
+          <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
+          <span className="flex-1">설정</span>
+          <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+        </Link>
       </div>
-    </>
-  );
-};
+      {me.role === 'ADMIN' && <AdminInvites />}
+    </div>
+  </>
+);
