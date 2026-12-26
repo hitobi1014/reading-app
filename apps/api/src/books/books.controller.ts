@@ -27,6 +27,7 @@ import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processOrderIds } from '../tasks/tasks.controller.js';
+import { processLibraryGenre } from './library-genre.js';
 import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
 
 const MAX_TITLE_LENGTH = 300;
@@ -209,6 +210,22 @@ export class BooksController {
       /** 이미 서재에 있는 책이면 그 책. 다시 읽은 책이면 마지막 회차 */
       bookId: books.find(({ isbn13 }) => isbn13 === item.isbn13)?.id ?? null,
     }));
+  }
+
+  /** 책을 추가할 때 미리 골라 둘 장르 */
+  @Get('genre')
+  async getGenre(@Query('isbn') isbn: unknown) {
+    const isbn13 = typeof isbn === 'string' && processIsbn13(isbn);
+    if (!isbn13) throw new BadRequestException('ISBN이 올바르지 않습니다');
+    if (!process.env.NL_API_KEY) {
+      this.logger.error('NL_API_KEY가 비어 있어 장르를 찾을 수 없습니다');
+      throw new ServiceUnavailableException('장르 찾기가 아직 설정되지 않았습니다');
+    }
+    const genre = await processLibraryGenre(isbn13).catch((error: unknown) => {
+      this.logger.error('장르 찾기 실패', error instanceof Error ? error.stack : error);
+      throw new BadGatewayException('국립중앙도서관에서 장르를 찾지 못했습니다');
+    });
+    return { genre };
   }
 
   @Get()

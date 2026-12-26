@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -49,11 +49,25 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [startedTime, setStartedTime] = useState(book?.startedTime ?? null);
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
   const [genre, setGenre] = useState(book?.genre ?? null);
+  const [genreState, setGenreState] = useState<'loading' | 'found' | 'failed' | null>(item?.isbn13 ? 'loading' : null);
   const [goal, setGoal] = useState(book?.goal ?? null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingFinish, setIsTypingFinish] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
+  // 검색 결과에는 장르가 없어서 ISBN으로 따로 찾는다
+  useEffect(() => {
+    if (!item?.isbn13) return;
+    const processGenre = async () => {
+      const response = await fetch(`/api/books/genre?isbn=${item.isbn13}`).catch(() => null);
+      const found: Book['genre'] = response?.ok ? (await response.json()).genre : null;
+      // 찾는 동안 직접 고른 장르는 바꾸지 않는다
+      setGenre((picked) => picked ?? found);
+      setGenreState((state) => state && (found ? 'found' : 'failed'));
+    };
+    void processGenre();
+  }, [item?.isbn13]);
+
   const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
   // 남긴 기록의 뜻이 달라지지 않게 기록 단위는 그대로 둔다
   const isUnitFixed = !!book && (book.position > 0 || book.notes.some(({ position }) => position !== null));
@@ -208,7 +222,10 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
             <span className="text-sm text-muted-foreground">장르 (선택)</span>
             <select
               value={genre ?? ''}
-              onChange={(event) => setGenre(BOOK_GENRES.find(({ value }) => value === event.target.value)?.value ?? null)}
+              onChange={(event) => {
+                setGenre(BOOK_GENRES.find(({ value }) => value === event.target.value)?.value ?? null);
+                setGenreState(null);
+              }}
               className="h-12 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
             >
               <option value="">기타</option>
@@ -218,6 +235,17 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
                 </option>
               ))}
             </select>
+            {genreState && (
+              <span role="status" className="text-sm text-muted-foreground">
+                {
+                  {
+                    loading: '장르를 찾는 중이에요',
+                    found: '국립중앙도서관의 분류로 골랐어요. 다르면 바꿔 주세요.',
+                    failed: '장르를 찾지 못했어요. 직접 골라 주세요.',
+                  }[genreState]
+                }
+              </span>
+            )}
           </label>
           <label className="grid gap-1">
             <span className="text-sm text-muted-foreground">전체 분량 (선택)</span>

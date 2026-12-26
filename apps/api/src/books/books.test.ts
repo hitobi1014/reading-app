@@ -27,6 +27,7 @@ before(async () => {
 afterEach(() => {
   globalThis.fetch = realFetch;
   process.env.YES24_API_KEY = 'test-yes24';
+  process.env.NL_API_KEY = 'test-nl';
 });
 
 after(async () => {
@@ -81,8 +82,8 @@ const tomorrow = new Date(processToday().getTime() + DAY).toISOString().slice(0,
 const processBook = async (cookie: string, id: string) =>
   (await (await processRequest(cookie, 'GET', `/books/${id}`)).json()) as Book;
 
-// YES24 응답만 가짜로 바꾸고, 보낸 요청을 돌려준다
-const processYes24 = (response: () => Response) => {
+// 바깥 API의 응답만 가짜로 바꾸고, 보낸 요청을 돌려준다
+const processFakeFetch = (response: () => Response) => {
   const requests: { url: URL; key: string | null }[] = [];
   globalThis.fetch = async (input, init) => {
     requests.push({ url: new URL(String(input)), key: new Headers(init?.headers).get('x-api-key') });
@@ -94,7 +95,7 @@ const processYes24 = (response: () => Response) => {
 test('YES24에서 검색해 필요한 값만 돌려주고, 서재에 있는 책을 알려 준다', async () => {
   const { cookie } = await processUser();
   const id = await processId(cookie, '/books', { ...PAPER, isbn13: '9788966260959' });
-  const requests = processYes24(() =>
+  const requests = processFakeFetch(() =>
     Response.json({
       success: true,
       data: {
@@ -157,22 +158,64 @@ test('검색 결과가 없는 것과 검색에 실패한 것을 구분한다', a
   const { cookie } = await processUser();
   const processStatus = async (path = '/books/search?type=BOOK&q=a') => (await processRequest(cookie, 'GET', path)).status;
 
-  processYes24(() => Response.json({ success: false, errorCode: 'SEARCH_001' }, { status: 404 }));
+  processFakeFetch(() => Response.json({ success: false, errorCode: 'SEARCH_001' }, { status: 404 }));
   const empty = await processRequest(cookie, 'GET', '/books/search?type=BOOK&q=a');
   assert.deepEqual([empty.status, await empty.json()], [200, []]);
 
-  processYes24(() => Response.json({ success: false, errorCode: 'AUTH_002' }, { status: 401 }));
+  processFakeFetch(() => Response.json({ success: false, errorCode: 'AUTH_002' }, { status: 401 }));
   assert.equal(await processStatus(), 502);
-  processYes24(() => Response.json({ success: true, data: null }));
+  processFakeFetch(() => Response.json({ success: true, data: null }));
   assert.equal(await processStatus(), 502);
 
-  const requests = processYes24(() => Response.json({}));
+  const requests = processFakeFetch(() => Response.json({}));
   assert.equal(await processStatus('/books/search?type=BOOK&q=%20'), 400);
   assert.equal(await processStatus('/books/search?type=MUSIC&q=a'), 400);
   assert.equal((await processRequest('', 'GET', '/books/search?type=BOOK&q=a')).status, 401);
   delete process.env.YES24_API_KEY;
   assert.equal(await processStatus(), 503);
   assert.equal(requests.length, 0);
+});
+
+test('국립중앙도서관의 분류로 장르를 찾는다', async () => {
+  const { cookie } = await processUser();
+  const processGenre = async (doc: object) => {
+    const requests = processFakeFetch(() => Response.json({ TOTAL_COUNT: '1', docs: [doc] }));
+    const response = await processRequest(cookie, 'GET', '/books/genre?isbn=9788937460005');
+    assert.equal(response.status, 200);
+    assert.equal(requests[0].url.searchParams.get('isbn'), '9788937460005');
+    assert.equal(requests[0].url.searchParams.get('cert_key'), 'test-nl');
+    return ((await response.json()) as { genre: string | null }).genre;
+  };
+  for (const [KDC, EA_ADD_CODE, genre] of [
+    ['813.7', '03810', 'LITERATURE'],
+    ['005.1', '93000', 'IT'],
+    ['190.1', '03190', 'HUMANITIES'],
+    ['657.1', '03650', 'COMIC'],
+    ['', '93000', 'IT'],
+    ['', '03190', 'SELF_HELP'],
+    ['', '13320', 'ECONOMY'],
+    ['', '03340', 'SOCIETY'],
+    ['', '03400', 'SCIENCE'],
+    ['', '03600', 'ART'],
+    ['', '03910', 'HISTORY'],
+    ['', '07830', 'COMIC'],
+    ['', '77810', 'LITERATURE'],
+    ['', '13980', null],
+    ['', '', null],
+  ])
+    assert.equal(await processGenre({ KDC, EA_ADD_CODE }), genre, `${KDC} ${EA_ADD_CODE}`);
+
+  const processStatus = async (path: string, user = cookie) => (await processRequest(user, 'GET', path)).status;
+  processFakeFetch(() => Response.json({ TOTAL_COUNT: '0', docs: [] }));
+  assert.equal(await processStatus('/books/genre?isbn=9788937460005'), 200);
+  processFakeFetch(() => Response.json({ RESULT: 'ERROR', ERR_CODE: '011' }));
+  assert.equal(await processStatus('/books/genre?isbn=9788937460005'), 502);
+  processFakeFetch(() => new Response('<html>', { status: 200 }));
+  assert.equal(await processStatus('/books/genre?isbn=9788937460005'), 502);
+  assert.equal(await processStatus('/books/genre?isbn=1234'), 400);
+  assert.equal(await processStatus('/books/genre?isbn=9788937460005', ''), 401);
+  delete process.env.NL_API_KEY;
+  assert.equal(await processStatus('/books/genre?isbn=9788937460005'), 503);
 });
 
 test('책을 등록하고, 같은 ISBN은 있던 책을 알려 준다', async () => {
