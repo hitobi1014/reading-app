@@ -24,7 +24,7 @@ export const GOAL_STATUSES = [
   { value: 'DROPPED', label: '그만둠' },
 ] as const;
 
-const PACES: Record<string, { label: string; color: string }> = {
+export const PACES: Record<string, { label: string; color: string }> = {
   EARLY: { label: '시작 단계', color: 'text-muted-foreground' },
   STOPPED: { label: '멈춤', color: 'text-p2' },
   ON_TRACK: { label: '순조로움', color: 'text-primary' },

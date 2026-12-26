@@ -8,6 +8,7 @@ import { processToday } from '@/tasks/task';
 import { type Goal, processGoalLabel, processGoalRequest, processIsOpen, processLongDate } from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
+import { GoalHelp } from './GoalHelp';
 
 export const GoalsPage = () => {
   const navigate = useNavigate();
@@ -49,7 +50,10 @@ export const GoalsPage = () => {
           <section key={title} className="grid gap-3 empty:hidden">
             {(index === 0 || items.length > 0) && (
               <div className="flex min-h-12 items-center justify-between gap-3">
-                <h2 className="text-xl">{title}</h2>
+                <span className="flex items-center">
+                  <h2 className="text-xl">{title}</h2>
+                  {index === 0 && items.length > 0 && <GoalHelp />}
+                </span>
                 {index === 0 && (
                   <Button type="button" variant="outline" onClick={() => setIsAdding(true)}>
                     프로젝트 추가
@@ -91,9 +95,6 @@ export const GoalsPage = () => {
                   );
                 })}
               </ul>
-            )}
-            {index === 0 && items.some(({ status }) => status === 'ACTIVE') && (
-              <p className="text-sm text-muted-foreground">막대의 세로선은 지난 기간이에요.</p>
             )}
           </section>
         ))}
