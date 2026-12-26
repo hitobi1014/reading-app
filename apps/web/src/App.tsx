@@ -70,9 +70,12 @@ export const App = () => {
   };
 
   const processStart = async () => {
-    const invite = new URLSearchParams(location.search).get('invite') ?? localStorage.getItem('invite');
-    // 새로고침했을 때 같은 안내가 다시 나오지 않게 한다
-    history.replaceState(null, '', location.pathname);
+    const params = new URLSearchParams(location.search);
+    const invite = params.get('invite') ?? localStorage.getItem('invite');
+    // 새로고침했을 때 같은 안내가 다시 나오지 않게 한다. 보던 주나 탭 같은 나머지 값은 남긴다
+    params.delete('invite');
+    params.delete('login');
+    history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
 
     const response = await fetch('/api/me').catch(() => null);
     if (response?.ok) {
