@@ -9,9 +9,23 @@ export type Focus = {
   doneCount: number;
   /** 프로젝트에 연결한 습관, 습관이면 그 습관 하나 */
   habits: { id: string; title: string; target: number; count: number }[];
+  /** 다음 주에도 이어서 할 수 있는지. 완료했거나 쉬거나 끝났으면 false */
+  isOngoing: boolean;
 };
 
-export type WeekPlan = { startOn: string; focuses: Focus[]; tasks: Task[] };
+export type WeekPlan = {
+  startOn: string;
+  focuses: Focus[];
+  tasks: Task[];
+  /** 그 주에 끝낸 할 일과 습관을 한 날의 수 */
+  doneCount: number;
+  /** 그중 집중할 목표로 이어진 수 */
+  focusDoneCount: number;
+  others: { title: string; count: number }[];
+  good: string | null;
+  change: string | null;
+  isReviewed: boolean;
+};
 
 export const MAX_FOCUS_COUNT = 3;
 
@@ -19,8 +33,17 @@ export const processMonday = (date: string) => processAddDays(date, 1 - processW
 
 export const processThisWeek = () => processMonday(processToday());
 
-export const processPlanRequest = (method: string, startOn: string, body?: object) =>
-  fetch(`/api/plans/week/${startOn}`, {
+/** 집중할 목표로 얼마나 이어졌는지 한 문장으로 답한다 */
+export const processSummary = ({ startOn, focuses, doneCount, focusDoneCount }: WeekPlan) => {
+  const week = startOn === processThisWeek() ? '이번 주에' : '이 주에';
+  if (!doneCount) return `${week} 끝낸 일이 ${week === '이번 주에' ? '아직 ' : ''}없어요`;
+  if (!focuses.length) return `${week} 한 일이 ${doneCount}개예요`;
+  if (!focusDoneCount) return `${week} 한 일 ${doneCount}개 중 집중 목표로 이어진 것은 없어요`;
+  return `${week} 한 일 ${doneCount}개 중 ${focusDoneCount}개가 집중 목표로 이어졌어요`;
+};
+
+export const processPlanRequest = (method: string, path: string, body?: object) =>
+  fetch(`/api/plans/week/${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),

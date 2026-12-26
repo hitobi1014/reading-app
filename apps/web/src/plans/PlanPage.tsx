@@ -6,12 +6,21 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processAddDays, processTaskRequest, processToday, processTypedDate, processWeekday, type Task, WEEKDAYS } from '@/tasks/task';
+import {
+  processAddDays,
+  processTaskRequest,
+  processToday,
+  processTypedDate,
+  processWeekday,
+  type Task,
+  WEEKDAYS,
+} from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import { FocusDialog } from './FocusDialog';
 import { FocusList } from './FocusList';
-import { MAX_FOCUS_COUNT, processMonday, processThisWeek } from './plan';
+import { MAX_FOCUS_COUNT, processMonday, processSummary, processThisWeek } from './plan';
 import { PlaceTasksDialog } from './PlaceTasksDialog';
+import { ReviewDialog } from './ReviewDialog';
 import { useWeekPlan } from './useWeekPlan';
 
 const processMonthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
@@ -25,6 +34,7 @@ export const PlanPage = () => {
   const { plan, setPlan, isFailed, lastRequest, processLoad } = useWeekPlan(startOn);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [isPlacing, setIsPlacing] = useState(false);
   const days = WEEKDAYS.map((_, index) => processAddDays(startOn, index));
   const openDays = days.filter((day) => day >= today);
@@ -49,6 +59,7 @@ export const PlanPage = () => {
   const handleSaved = (text: string) => {
     setIsPicking(false);
     setIsPlacing(false);
+    setIsReviewing(false);
     setNotice({ text });
     void processLoad();
   };
@@ -63,35 +74,84 @@ export const PlanPage = () => {
               이번 주
             </Button>
           )}
-          <Button type="button" variant="ghost" size="icon" className="size-12" aria-label="이전 주" onClick={() => handleMove(processAddDays(startOn, -7))}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-12"
+            aria-label="이전 주"
+            onClick={() => handleMove(processAddDays(startOn, -7))}
+          >
             <ChevronLeft aria-hidden="true" />
           </Button>
           <strong aria-live="polite" className="tabular-nums">
             {processMonthDay(startOn)} ~ {endText}
           </strong>
-          <Button type="button" variant="ghost" size="icon" className="size-12" aria-label="다음 주" onClick={() => handleMove(processAddDays(startOn, 7))}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-12"
+            aria-label="다음 주"
+            onClick={() => handleMove(processAddDays(startOn, 7))}
+          >
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>
       </div>
       <LoadState name="플랜을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
+      {plan && startOn <= thisWeek && <p className="text-xl font-semibold">{processSummary(plan)}</p>}
       {plan && (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Card>
-            <CardHeader>
-              <CardTitle>집중할 목표</CardTitle>
-              <Button type="button" variant="outline" onClick={() => setIsPicking(true)}>
-                {plan.focuses.length ? '바꾸기' : '목표 고르기'}
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {plan.focuses.length ? (
-                <FocusList focuses={plan.focuses} back={{ to: `/plan?week=${startOn}`, label: '플랜' }} />
-              ) : (
-                <p className="text-muted-foreground">이 주에 먼저 챙길 프로젝트나 습관을 {MAX_FOCUS_COUNT}개까지 골라 보세요.</p>
-              )}
-            </CardContent>
-          </Card>
+          <div className="grid min-w-0 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>집중할 목표</CardTitle>
+                <Button type="button" variant="outline" onClick={() => setIsPicking(true)}>
+                  {plan.focuses.length ? '바꾸기' : '목표 고르기'}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {plan.focuses.length ? (
+                  <FocusList focuses={plan.focuses} back={{ to: `/plan?week=${startOn}`, label: '플랜' }} />
+                ) : (
+                  <p className="text-muted-foreground">
+                    이 주에 먼저 챙길 프로젝트나 습관을 {MAX_FOCUS_COUNT}개까지 골라 보세요.
+                  </p>
+                )}
+                {plan.focuses.length > 0 && plan.others.length > 0 && (
+                  <p className="text-sm text-muted-foreground wrap-anywhere">
+                    다른 곳에 한 일: {plan.others.map(({ title, count }) => `${title} ${count}개`).join(', ')}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            {endOn <= today && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>돌아보기</CardTitle>
+                  <Button type="button" variant={plan.isReviewed ? 'outline' : 'default'} onClick={() => setIsReviewing(true)}>
+                    {plan.isReviewed ? '수정' : '돌아보기 시작'}
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {[
+                    { name: '잘된 것', text: plan.good },
+                    { name: '바꿀 것', text: plan.change },
+                  ].map(
+                    ({ name, text }) =>
+                      text && (
+                        <div key={name}>
+                          <h3 className="font-semibold">{name}</h3>
+                          <p className="wrap-anywhere">{text}</p>
+                        </div>
+                      ),
+                  )}
+                  {!plan.isReviewed && <p className="text-muted-foreground">잘된 것과 바꿀 것을 적고 다음 주 목표를 골라요.</p>}
+                </CardContent>
+              </Card>
+            )}
+          </div>
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-baseline gap-x-2">
@@ -127,11 +187,15 @@ export const PlanPage = () => {
                   </section>
                 );
               })}
+              {startOn === thisWeek && endOn > today && (
+                <p className="-mx-4 border-t px-4 pt-4 text-sm text-muted-foreground">일요일부터 이번 주를 돌아볼 수 있어요.</p>
+              )}
             </CardContent>
           </Card>
         </div>
       )}
       {isPicking && plan && <FocusDialog plan={plan} onClose={() => setIsPicking(false)} onSaved={handleSaved} />}
+      {isReviewing && plan && <ReviewDialog plan={plan} onClose={() => setIsReviewing(false)} onSaved={handleSaved} />}
       {isPlacing && <PlaceTasksDialog days={openDays} onClose={() => setIsPlacing(false)} onSaved={handleSaved} />}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
