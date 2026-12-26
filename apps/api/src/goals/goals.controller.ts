@@ -10,11 +10,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { type Goal, GoalStatus } from '../generated/prisma/client.js';
+import { type Goal, type GoalLog, GoalStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
@@ -22,8 +24,41 @@ import { processProgress } from './goal-progress.js';
 
 const MAX_TITLE_LENGTH = 100;
 const MAX_MEMO_LENGTH = 5000;
+const MAX_UNIT_LENGTH = 10;
+const MAX_VALUE = 1_000_000_000;
 
 const processIsStatus = (value: unknown): value is GoalStatus => Object.values(GoalStatus).some((status) => status === value);
+
+const processValue = (value: unknown) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_VALUE) {
+    throw new BadRequestException('숫자가 올바르지 않습니다');
+  }
+  return Math.round(value * 100) / 100;
+};
+
+const processLog = ({ date, value }: GoalLog) => ({ date: date.toISOString().slice(0, 10), value });
+
+// 재는 방식이 할 일이면 숫자에만 쓰는 값은 비운다
+const processMeasureInput = (body: unknown, current?: Goal) => {
+  const input = (body ?? {}) as { measure?: unknown; unit?: unknown; startValue?: unknown; targetValue?: unknown };
+
+  const measure = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
+  if (measure === 'TASKS') return { measure, unit: null, startValue: null, targetValue: null } as const;
+  if (measure !== 'NUMBER' && !processIsBodyMeasure(measure)) throw new BadRequestException('재는 방식이 올바르지 않습니다');
+
+  const unit = input.unit === undefined ? (current?.unit ?? null) : input.unit;
+  if (unit !== null && (typeof unit !== 'string' || unit.length > MAX_UNIT_LENGTH)) {
+    throw new BadRequestException(`단위는 ${MAX_UNIT_LENGTH}자까지 쓸 수 있습니다`);
+  }
+
+  // 몸의 수치는 단위가 정해져 있다
+  const isNumber = measure === 'NUMBER';
+  const startValue = processValue(input.startValue === undefined ? current?.startValue : input.startValue);
+  const targetValue = processValue(input.targetValue === undefined ? current?.targetValue : input.targetValue);
+  if (startValue === targetValue) throw new BadRequestException('목표 값은 시작 값과 달라야 합니다');
+
+  return { measure, unit: (isNumber && unit?.trim()) || null, startValue, targetValue } as const;
+};
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
 const processGoalInput = (body: unknown, current?: Goal) => {
@@ -52,7 +87,14 @@ const processGoalInput = (body: unknown, current?: Goal) => {
   const dueOn = input.dueOn === undefined && current ? current.dueOn : processDate(input.dueOn);
   if (dueOn <= startOn) throw new BadRequestException('목표일은 시작일보다 뒤여야 합니다');
 
-  return { title: title.trim(), memo: memo?.trim() || null, status, startOn, dueOn };
+  return {
+    title: title.trim(),
+    memo: memo?.trim() || null,
+    status,
+    startOn,
+    dueOn,
+    ...processMeasureInput(body, current),
+  };
 };
 
 @Controller('goals')
@@ -62,15 +104,35 @@ export class GoalsController {
 
   private async processGoals(goals: Goal[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
-    const [tasks, activities] = await Promise.all([
+    const [tasks, activities, logs, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
+      // 프로젝트마다 가장 최근 기록 하나
+      this.prisma.goalLog.findMany({
+        where: { goalId: where.goalId },
+        orderBy: { date: 'desc' },
+        distinct: ['goalId'],
+      }),
+      goals.some(({ measure }) => processIsBodyMeasure(measure))
+        ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } })
+        : [],
     ]);
     const today = processToday();
     return goals.map((goal) => {
       const count = tasks.find(({ goalId }) => goalId === goal.id)?._count;
-      const lastActivityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
+      const { measure, startValue, targetValue } = goal;
+      const metric = processIsBodyMeasure(measure) ? BODY_METRICS[measure] : null;
+      const bodyLog = metric && bodyLogs.find((log) => log[metric.field] !== null);
+      const currentValue =
+        (metric ? bodyLog?.[metric.field] : logs.find(({ goalId }) => goalId === goal.id)?.value) ?? startValue;
+      const activityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
+      // 몸 기록은 여러 프로젝트가 함께 쓰므로 활동 기록에 프로젝트가 적혀 있지 않다
+      const lastActivityOn = bodyLog && (!activityOn || bodyLog.date > activityOn) ? bodyLog.date : activityOn;
+      const processRatio = () => {
+        if (measure === 'TASKS') return count ? count.doneAt / count._all : null;
+        return (currentValue! - startValue!) / (targetValue! - startValue!);
+      };
       return {
         id: goal.id,
         title: goal.title,
@@ -80,7 +142,12 @@ export class GoalsController {
         dueOn: goal.dueOn.toISOString().slice(0, 10),
         taskCount: count?._all ?? 0,
         doneCount: count?.doneAt ?? 0,
-        ...processProgress(goal, count ? count.doneAt / count._all : null, lastActivityOn, today),
+        measure,
+        unit: metric?.unit ?? goal.unit,
+        startValue,
+        targetValue,
+        currentValue: measure === 'TASKS' ? null : currentValue,
+        ...processProgress(goal, processRatio(), lastActivityOn, today),
       };
     });
   }
@@ -97,11 +164,12 @@ export class GoalsController {
     const userId = req.user.id;
     const goal = await this.prisma.goal.findUnique({ where: { id, userId } });
     if (!goal) throw new NotFoundException('프로젝트가 없습니다');
-    const [[result], tasks] = await Promise.all([
+    const [[result], tasks, logs] = await Promise.all([
       this.processGoals([goal], userId),
       this.prisma.task.findMany({ where: { userId, goalId: id }, include: TASK_INCLUDE, orderBy: TASK_ORDER }),
+      this.prisma.goalLog.findMany({ where: { goalId: id }, orderBy: { date: 'desc' } }),
     ]);
-    return { ...result, tasks: tasks.map(processTask) };
+    return { ...result, tasks: tasks.map(processTask), logs: logs.map(processLog) };
   }
 
   @Post()
@@ -125,5 +193,48 @@ export class GoalsController {
   async deleteGoal(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const { count } = await this.prisma.goal.deleteMany({ where: { id, userId: req.user.id } });
     if (count === 0) throw new NotFoundException('프로젝트가 없습니다');
+  }
+
+  // 같은 날 다시 기록하면 그날의 값을 바꾼다
+  @Put(':id/logs/:date')
+  @HttpCode(204)
+  async saveLog(
+    @Req() req: LoginRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('date') dateText: string,
+    @Body() body: unknown,
+  ) {
+    const userId = req.user.id;
+    const date = processDate(dateText);
+    if (date > processToday()) throw new BadRequestException('아직 오지 않은 날에는 기록할 수 없습니다');
+    const value = processValue((body as { value?: unknown } | undefined)?.value);
+    const goal = await this.prisma.goal.findUnique({ where: { id, userId } });
+    if (!goal) throw new NotFoundException('프로젝트가 없습니다');
+    if (goal.measure !== 'NUMBER') throw new BadRequestException('숫자로 재는 프로젝트가 아닙니다');
+
+    await this.prisma.$transaction(async (tx) => {
+      const log = await tx.goalLog.upsert({
+        where: { goalId_date: { goalId: id, date } },
+        create: { goalId: id, date, value },
+        update: { value },
+      });
+      await tx.activityEvent.upsert({
+        where: { type_refId: { type: 'GOAL_LOG', refId: log.id } },
+        create: { userId, type: 'GOAL_LOG', date, refId: log.id, goalId: id },
+        update: {},
+      });
+    });
+  }
+
+  @Delete(':id/logs/:date')
+  @HttpCode(204)
+  async deleteLog(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Param('date') dateText: string) {
+    const userId = req.user.id;
+    const log = await this.prisma.goalLog.findFirst({ where: { goalId: id, date: processDate(dateText), goal: { userId } } });
+    if (!log) throw new NotFoundException('기록이 없습니다');
+    await this.prisma.$transaction([
+      this.prisma.goalLog.deleteMany({ where: { id: log.id } }),
+      this.prisma.activityEvent.deleteMany({ where: { userId, type: 'GOAL_LOG', refId: log.id } }),
+    ]);
   }
 }
