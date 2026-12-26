@@ -1,17 +1,18 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Flag, GripVertical } from 'lucide-react';
+import { Flag, GripVertical, Target } from 'lucide-react';
 import { PRIORITIES, processDateText, processFirstLine, processRepeatText, type Task } from './task';
 
 type Props = {
   task: Task;
   hasDate?: boolean;
+  isGoalHidden?: boolean;
   canMove: boolean;
   onCheck: (task: Task, isDone: boolean) => void;
   onEdit: () => void;
 };
 
-export const TaskRow = ({ task, hasDate, canMove, onCheck, onEdit }: Props) => {
+export const TaskRow = ({ task, hasDate, isGoalHidden, canMove, onCheck, onEdit }: Props) => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     disabled: !canMove,
@@ -52,6 +53,12 @@ export const TaskRow = ({ task, hasDate, canMove, onCheck, onEdit }: Props) => {
           ))}
           {hasDate && task.date && <span>{processDateText(task.date)}</span>}
           {task.repeatRule && <span>{processRepeatText(task.repeatRule)} 반복</span>}
+          {!isGoalHidden && task.goal && (
+            <span className="flex min-w-0 items-center gap-1">
+              <Target aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{task.goal.title}</span>
+            </span>
+          )}
           {task.tags.slice(0, 3).map((name) => (
             <span key={name} className="wrap-anywhere">
               #{name}

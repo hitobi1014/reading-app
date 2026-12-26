@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { AddTaskButton } from '@/tasks/AddTaskButton';
+import { LoadState } from '@/tasks/LoadState';
+import { Notice, type NoticeContent } from '@/tasks/Notice';
+import { processToday } from '@/tasks/task';
+import { type Goal, processGoalLabel, processGoalRequest, processIsOpen, processLongDate } from './goal';
+import { GoalBar } from './GoalBar';
+import { GoalDialog } from './GoalDialog';
+
+export const GoalsPage = () => {
+  const navigate = useNavigate();
+  const [goals, setGoals] = useState<Goal[] | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [notice, setNotice] = useState<NoticeContent | null>(null);
+
+  const processLoad = async () => {
+    const response = await processGoalRequest('GET');
+    setIsFailed(!response?.ok);
+    if (response?.ok) setGoals(await response.json());
+  };
+
+  useEffect(() => {
+    void processLoad();
+  }, []);
+
+  const sections = [
+    { title: '프로젝트', items: goals?.filter(processIsOpen) ?? [] },
+    { title: '끝낸 프로젝트', items: goals?.filter((goal) => !processIsOpen(goal)) ?? [] },
+  ];
+
+  return (
+    <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <h1 className="text-3xl">목표</h1>
+        <AddTaskButton
+          defaultDate={processToday()}
+          onSaved={(text) => {
+            setNotice({ text });
+            void processLoad();
+          }}
+        />
+      </div>
+      <LoadState name="프로젝트를" isLoaded={!!goals} isFailed={isFailed} onRetry={processLoad} />
+      {goals &&
+        sections.map(({ title, items }, index) => (
+          <section key={title} className="grid gap-3 empty:hidden">
+            {(index === 0 || items.length > 0) && (
+              <div className="flex min-h-12 items-center justify-between gap-3">
+                <h2 className="text-xl">{title}</h2>
+                {index === 0 && (
+                  <Button type="button" variant="outline" onClick={() => setIsAdding(true)}>
+                    프로젝트 추가
+                  </Button>
+                )}
+              </div>
+            )}
+            {index === 0 && !items.length && (
+              <p className="text-muted-foreground">
+                이직 준비나 다이어트처럼 끝나는 날이 있는 목표를 추가해 보세요. 할 일을 연결하면 잘 가고 있는지 알려 드려요.
+              </p>
+            )}
+            {items.length > 0 && (
+              <ul className="divide-y rounded-md border bg-card">
+                {items.map((goal) => {
+                  const label = processGoalLabel(goal);
+                  return (
+                    <li key={goal.id}>
+                      <Link
+                        to={`/goals/${goal.id}`}
+                        onClick={() => scrollTo(0, 0)}
+                        className="grid gap-3 p-4 hover:bg-accent/50"
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <strong className="min-w-0 text-lg wrap-anywhere">{goal.title}</strong>
+                          {label && <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>}
+                        </span>
+                        <GoalBar goal={goal} />
+                        <span className="flex justify-between gap-3 text-sm text-muted-foreground">
+                          <span>
+                            {goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
+                            {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')}
+                            , {processLongDate(goal.dueOn)}까지
+                          </span>
+                          {goal.percent !== null && <strong className="text-foreground">{goal.percent}%</strong>}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {index === 0 && items.some(({ status }) => status === 'ACTIVE') && (
+              <p className="text-sm text-muted-foreground">막대의 세로선은 지난 기간이에요.</p>
+            )}
+          </section>
+        ))}
+      {isAdding && (
+        <GoalDialog onClose={() => setIsAdding(false)} onSaved={(id) => navigate(`/goals/${id}`)} />
+      )}
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+    </div>
+  );
+};

@@ -39,6 +39,7 @@ model User {
   themeMode      ThemeMode       @default(SYSTEM)
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
+  goals          Goal[]
   tasks          Task[]
   tags           Tag[]
   activityEvents ActivityEvent[]
@@ -58,6 +59,29 @@ model InviteCode {
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
 }
 
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  DONE
+  DROPPED
+}
+
+/// 시작일과 목표일이 있는 프로젝트
+model Goal {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  memo      String?
+  status    GoalStatus @default(ACTIVE)
+  startOn   DateTime   @db.Date
+  dueOn     DateTime   @db.Date
+  tasks     Task[]
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
 model Task {
   id          String    @id @default(uuid()) @db.Uuid
   userId      String    @db.Uuid
@@ -69,6 +93,8 @@ model Task {
   /// 같은 중요도 안에서 끌어서 정한 순서. 아직 정하지 않았으면 비어 있고 맨 뒤에 온다
   sortOrder   Int?
   tags        Tag[]
+  goalId      String?   @db.Uuid
+  goal        Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
   date        DateTime? @db.Date
   /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31, YEARLY:12-26 중 하나. WEEKLY/2:1처럼 쓰면 2주마다
   repeatRule  String?
@@ -82,6 +108,7 @@ model Task {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId, doneAt])
+  @@index([goalId])
 }
 
 model Tag {
@@ -106,6 +133,8 @@ model ActivityEvent {
   type   ActivityType
   date   DateTime     @db.Date
   refId  String       @db.Uuid
+  /// 목표를 삭제해도 어느 목표로 한 일이었는지 남도록 관계로 묶지 않는다
+  goalId String?      @db.Uuid
 
   @@unique([type, refId])
   @@index([userId, date])

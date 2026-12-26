@@ -1,9 +1,21 @@
-const DAY = 24 * 60 * 60 * 1000;
+import { BadRequestException } from '@nestjs/common';
+
+export const DAY = 24 * 60 * 60 * 1000;
 
 const seoulFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 
 // DB의 날짜 열은 UTC 0시인 Date로 오간다. 서울의 오늘도 같은 모양으로 만든다
 export const processToday = (now = new Date()) => new Date(seoulFormat.format(now));
+
+/** 요청으로 받은 YYYY-MM-DD */
+export const processDate = (value: unknown) => {
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value) : null;
+  // 2월 30일은 3월 2일로 바뀌므로 다시 글자로 바꿔 비교한다
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestException('날짜가 올바르지 않습니다');
+  }
+  return date;
+};
 
 // 2주마다, 3개월마다처럼 건너뛸 때 몇 번째 주, 달, 해인지 비교할 번호
 const processPeriod = (type: string, date: Date) => {

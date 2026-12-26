@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { AddTaskButton } from '@/tasks/AddTaskButton';
+import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
+import { LoadState } from '@/tasks/LoadState';
+import { Notice, type NoticeContent } from '@/tasks/Notice';
+import { processTaskRequest, type Task } from '@/tasks/task';
+import { TaskList } from '@/tasks/TaskList';
+import { type GoalDetail, processGoalLabel, processGoalRequest, processIsOpen, processLongDate } from './goal';
+import { GoalBar } from './GoalBar';
+import { GoalDialog } from './GoalDialog';
+
+export const GoalPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [goal, setGoal] = useState<GoalDetail | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  const [isMissing, setIsMissing] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [notice, setNotice] = useState<NoticeContent | null>(null);
+  // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
+  const lastRequest = useRef(0);
+
+  const processLoad = async () => {
+    const request = ++lastRequest.current;
+    const response = await processGoalRequest('GET', `/${id}`);
+    const loaded: GoalDetail | null = response?.ok ? await response.json() : null;
+    if (request !== lastRequest.current) return;
+    setIsMissing(response?.status === 404 || response?.status === 400);
+    setIsFailed(!loaded);
+    if (loaded) setGoal(loaded);
+  };
+
+  useEffect(() => {
+    void processLoad();
+  }, []);
+
+  const handleCheck = async (task: Task, isDone: boolean) => {
+    const request = ++lastRequest.current;
+    const doneAt = isDone ? new Date().toISOString() : null;
+    setGoal(
+      (current) =>
+        current && { ...current, tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, doneAt } : item)) },
+    );
+    setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
+    const response = await processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`);
+    if (!response?.ok) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
+    if (request === lastRequest.current) await processLoad();
+  };
+
+  const handleComplete = async () => {
+    const response = await processGoalRequest('PATCH', `/${id}`, { status: 'DONE' });
+    setNotice({
+      text: response?.ok ? '프로젝트를 완료했어요.' : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.',
+    });
+    if (response?.ok) await processLoad();
+  };
+
+  const handleSaved = (text: string) => {
+    setNotice({ text });
+    void processLoad();
+  };
+
+  const label = goal && processGoalLabel(goal);
+  const open = goal?.tasks.filter(({ doneAt }) => !doneAt) ?? [];
+  const done = goal?.tasks.filter(({ doneAt }) => doneAt) ?? [];
+  const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
+
+  return (
+    <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/goals" className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+            <ChevronLeft aria-hidden="true" />
+            목표
+          </Link>
+          {goal && !isMissing && (
+            <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+              고치기
+            </Button>
+          )}
+        </div>
+        {goal && !isMissing && (
+          <div>
+            <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
+            <p className="text-muted-foreground">
+              {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
+            </p>
+          </div>
+        )}
+      </div>
+      {isMissing ? (
+        <p>삭제했거나 없는 프로젝트예요. 목표로 돌아가 다른 프로젝트를 골라 주세요.</p>
+      ) : (
+        <LoadState name="프로젝트를" isLoaded={!!goal} isFailed={isFailed} onRetry={processLoad} />
+      )}
+      {goal && !isMissing && (
+        <>
+          <section aria-label="진행률" className="grid gap-4 rounded-md border bg-card p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              {goal.percent === null ? (
+                <strong className="text-lg">{processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음'}</strong>
+              ) : (
+                <strong className="text-5xl leading-none tabular-nums">{goal.percent}%</strong>
+              )}
+              {label && <span className={`shrink-0 font-semibold ${label.color}`}>{label.label}</span>}
+            </div>
+            <GoalBar goal={goal} />
+            <p className="text-muted-foreground empty:hidden">
+              {goal.status === 'ACTIVE' && `기간은 ${goal.elapsedPercent}% 지났`}
+              {goal.status === 'ACTIVE' && (goal.percent === null ? '어요.' : '고, ')}
+              {goal.percent !== null && `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
+            </p>
+            {isBehind && open.length > 0 && <p>다음으로 ‘{open[0].title}’부터 해 보세요.</p>}
+            {goal.pace === 'OVERDUE' && (
+              <div className="grid gap-3 border-t pt-4">
+                <p>목표일이 지났어요. 다 했으면 완료하고, 더 필요하면 기간을 늘려 주세요.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+                    기간 늘리기
+                  </Button>
+                  <Button type="button" onClick={handleComplete}>
+                    완료하기
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
+          {goal.memo && (
+            <section className="grid gap-3">
+              <h2 className="text-xl">메모와 링크</h2>
+              {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
+              <LazyDescriptionField key={goal.memo} name="메모와 링크" description={goal.memo} />
+            </section>
+          )}
+          <section className="grid gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl">할 일</h2>
+              <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
+            </div>
+            {open.length > 0 ? (
+              <TaskList tasks={open} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+            ) : (
+              <p className="text-muted-foreground">
+                {done.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
+              </p>
+            )}
+            {open.some(({ repeatRule }) => repeatRule) && (
+              <p className="text-sm text-muted-foreground">반복 할 일은 진행률에 넣지 않아요.</p>
+            )}
+          </section>
+          {done.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-xl">끝낸 할 일</h2>
+              <TaskList tasks={done} isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+            </section>
+          )}
+        </>
+      )}
+      {isEditing && goal && (
+        <GoalDialog
+          goal={goal}
+          onClose={() => setIsEditing(false)}
+          onSaved={() => {
+            setIsEditing(false);
+            handleSaved('바꾼 내용을 저장했어요.');
+          }}
+          onDeleted={() => navigate('/goals', { replace: true })}
+        />
+      )}
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+    </div>
+  );
+};

@@ -4,6 +4,8 @@ export type Task = {
   description: string | null;
   priority: number | null;
   tags: string[];
+  /** 연결한 프로젝트 */
+  goal: { id: string; title: string } | null;
   date: string | null;
   repeatRule: string | null;
   doneAt: string | null;
@@ -28,6 +30,18 @@ export const processAddDays = (date: string, days: number) => {
   const next = new Date(date);
   next.setUTCDate(next.getUTCDate() + days);
   return next.toISOString().slice(0, 10);
+};
+
+/** 직접 쓴 날짜를 읽는다. 20261231, 261231, 2026-12-31, 27.1.9를 알아듣고, 없는 날짜면 null */
+export const processTypedDate = (text: string) => {
+  const parts =
+    text.trim().match(/^(\d{4}|\d{2})(\d{2})(\d{2})$/) ?? text.trim().match(/^(\d{4}|\d{2})\D+(\d{1,2})\D+(\d{1,2})\D*$/);
+  if (!parts) return null;
+  const [, year, month, day] = parts;
+  const value = `${year.padStart(4, '20')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const date = new Date(value);
+  // 2월 30일은 3월 2일로 바뀌므로 다시 글자로 바꿔 비교한다
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 };
 
 export const processWeekday = (date: string) => new Date(date).getUTCDay() || 7;
