@@ -42,6 +42,7 @@ model User {
   goals          Goal[]
   bodyLogs       BodyLog[]
   habits         Habit[]
+  plans          Plan[]
   tasks          Task[]
   tags           Tag[]
   activityEvents ActivityEvent[]
@@ -252,6 +253,27 @@ model HabitLog {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([habitId, date])
+}
+
+enum PlanPeriod {
+  WEEK
+  MONTH
+  YEAR
+}
+
+/// 그 기간에 집중하기로 한 것
+model Plan {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period    PlanPeriod
+  /// 주간이면 월요일
+  startOn   DateTime   @db.Date
+  /// 고른 순서대로 놓은 프로젝트와 습관의 id. 지워진 것은 읽을 때 건너뛴다
+  focusIds  String[]   @db.Uuid
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, period, startOn])
 }
 
 enum ActivityType {

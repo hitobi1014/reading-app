@@ -84,7 +84,7 @@ const processNote = (value: unknown) => {
   return value?.trim() || null;
 };
 
-const HABIT_INCLUDE = {
+export const HABIT_INCLUDE = {
   goal: { select: { id: true, title: true } },
   targets: { orderBy: { weekStartOn: 'desc' } },
   logs: { orderBy: { date: 'asc' } },
@@ -107,20 +107,21 @@ const processWeekTarget = ({ startOn, durationDays, targets }: HabitWithLogs, we
   return days.filter((day) => (week + (day - 1) * DAY - start) % (intervalDays! * DAY) === 0).length;
 };
 
+const processIsPaused = ({ targets }: HabitWithLogs, week: number) =>
+  targets.find(({ weekStartOn }) => weekStartOn.getTime() <= week)?.isPaused ?? false;
+
 // 이번 주부터 거꾸로, 목표를 채운 주가 몇 주 이어졌는지 센다
 const processStreakWeeks = (habit: HabitWithLogs, doneDates: string[]) => {
-  const processIsPaused = (week: number) =>
-    habit.targets.find(({ weekStartOn }) => weekStartOn.getTime() <= week)?.isPaused ?? false;
   const doneWeeks = doneDates.map((date) => processWeekStart(new Date(date)).getTime());
   const thisWeek = processWeekStart(processToday()).getTime();
   const firstWeek = processWeekStart(habit.startOn).getTime();
   let streak = 0;
   for (let week = thisWeek; week >= firstWeek; week -= 7 * DAY) {
     const target = processWeekTarget(habit, week);
-    if (!target || processIsPaused(week)) continue;
+    if (!target || processIsPaused(habit, week)) continue;
     if (doneWeeks.filter((done) => done === week).length >= target) streak += 1;
     // 이번 주는 아직 채울 수 있고, 쉬다가 다시 시작한 첫 주는 남은 날이 모자랄 수 있어 끊지 않는다
-    else if (week !== thisWeek && !processIsPaused(week - 7 * DAY)) break;
+    else if (week !== thisWeek && !processIsPaused(habit, week - 7 * DAY)) break;
   }
   return streak;
 };
@@ -153,6 +154,18 @@ const processHabit = (habit: HabitWithLogs) => {
     streakWeeks: processStreakWeeks(habit, doneDates),
     doneCount: doneDates.length,
     logs,
+  };
+};
+
+/** 그 주의 목표와 한 날의 수. 쉬는 주의 목표는 0이다 */
+export const processHabitWeek = (habit: HabitWithLogs, weekStartOn: Date) => {
+  const week = weekStartOn.getTime();
+  const processIsInWeek = (date: string) => processWeekStart(new Date(date)).getTime() === week;
+  return {
+    id: habit.id,
+    title: habit.title,
+    target: processIsPaused(habit, week) ? 0 : processWeekTarget(habit, week),
+    count: processHabit(habit).logs.filter(({ date, isDone }) => isDone && processIsInWeek(date)).length,
   };
 };
 

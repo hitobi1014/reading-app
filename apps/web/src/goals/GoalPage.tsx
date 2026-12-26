@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,6 +33,7 @@ import { Milestones } from './Milestones';
 export const GoalPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const back: { to: string; label: string } = useLocation().state?.back ?? { to: '/goals', label: '목표' };
   const [goal, setGoal] = useState<GoalDetail | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
@@ -106,9 +107,9 @@ export const GoalPage = () => {
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Link to="/goals" className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+          <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
             <ChevronLeft aria-hidden="true" />
-            목표
+            {back.label}
           </Link>
           {goal && !isMissing && (
             <div className="flex gap-2">

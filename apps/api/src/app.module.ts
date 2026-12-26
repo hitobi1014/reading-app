@@ -7,6 +7,7 @@ import { HealthController } from './health/health.controller.js';
 import { AdminInvitesController } from './invites/admin-invites.controller.js';
 import { InvitesController } from './invites/invites.controller.js';
 import { MeController } from './me.controller.js';
+import { PlansController } from './plans/plans.controller.js';
 import { PrismaService } from './prisma.service.js';
 import { TagsController } from './tasks/tags.controller.js';
 import { TasksController } from './tasks/tasks.controller.js';
@@ -23,6 +24,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     GoalsController,
     BodyController,
     HabitsController,
+    PlansController,
   ],
   providers: [PrismaService],
 })
