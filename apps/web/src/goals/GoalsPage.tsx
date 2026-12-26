@@ -5,7 +5,7 @@ import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
-import { type Goal, processGoalLabel, processGoalRequest, processIsOpen, processLongDate } from './goal';
+import { type Goal, processGoalLabel, processGoalRequest, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
 
@@ -80,7 +80,8 @@ export const GoalsPage = () => {
                         <GoalBar goal={goal} />
                         <span className="flex justify-between gap-3 text-sm text-muted-foreground">
                           <span>
-                            {goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
+                            {goal.measure === 'NUMBER' && processNumberText(goal)}
+                            {goal.measure !== 'NUMBER' && goal.percent !== null && `할 일 ${goal.doneCount}/${goal.taskCount}개`}
                             {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')}
                             , {processLongDate(goal.dueOn)}까지
                           </span>

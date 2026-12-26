@@ -23,6 +23,8 @@ type Goal = {
   elapsedPercent: number;
   pace: string | null;
   tasks: Task[];
+  currentValue: number | null;
+  logs: { date: string; value: number }[];
 };
 
 const createdUserIds: string[] = [];
@@ -199,4 +201,71 @@ test('다른 사람의 프로젝트는 볼 수도, 바꿀 수도, 할 일을 연
   }
   assert.equal((await processRequest('', 'GET', '/goals')).status, 401);
   assert.equal((await processGoal(owner.cookie, id)).title, '이직');
+});
+
+test('숫자로 재는 프로젝트는 가장 최근 날짜의 값으로 진행률을 잰다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { id } = await processCreate<Goal>(cookie, '/goals', {
+    title: '다이어트',
+    startOn: processDays(-50),
+    dueOn: processDays(50),
+    measure: 'NUMBER',
+    unit: 'kg',
+    startValue: 80,
+    targetValue: 72,
+  });
+  const processSave = (days: number, value: unknown) =>
+    processRequest(cookie, 'PUT', `/goals/${id}/logs/${processDays(days)}`, { value });
+
+  // 할 일을 연결해도 진행률에는 넣지 않는다
+  await processCreate<Task>(cookie, '/tasks', { title: '체중계 사기', goalId: id });
+  const empty = await processGoal(cookie, id);
+  assert.deepEqual([empty.currentValue, empty.percent, empty.pace], [80, 0, 'STOPPED']);
+
+  // 같은 날 다시 기록하면 그날의 값만 바뀐다
+  assert.equal((await processSave(0, 78)).status, 204);
+  assert.equal((await processSave(0, 77)).status, 204);
+  assert.equal((await processSave(-7, 79.456)).status, 204);
+  const goal = await processGoal(cookie, id);
+  assert.deepEqual([goal.currentValue, goal.percent, goal.elapsedPercent, goal.pace], [77, 38, 50, 'LATE']);
+  assert.deepEqual(goal.logs, [{ date: processDays(0), value: 77 }, { date: processDays(-7), value: 79.46 }]);
+  assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'GOAL_LOG', goalId: id } }), 2);
+
+  assert.equal((await processRequest(cookie, 'DELETE', `/goals/${id}/logs/${processDays(0)}`)).status, 204);
+  assert.equal((await processRequest(cookie, 'DELETE', `/goals/${id}/logs/${processDays(0)}`)).status, 404);
+  assert.equal((await processGoal(cookie, id)).currentValue, 79.46);
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
+
+  assert.equal((await processSave(1, 77)).status, 400);
+  for (const value of ['77', null, undefined, 1e10]) assert.equal((await processSave(0, value)).status, 400);
+  assert.equal((await processRequest(cookie, 'PUT', `/goals/${id}/logs/2026-02-30`, { value: 77 })).status, 400);
+
+  const other = await processUser();
+  const path = `/goals/${id}/logs/${processDays(-7)}`;
+  assert.equal((await processRequest(other.cookie, 'PUT', path, { value: 1 })).status, 404);
+  assert.equal((await processRequest(other.cookie, 'DELETE', path)).status, 404);
+});
+
+test('재는 방식에 맞는 값만 받는다', async () => {
+  const { cookie } = await processUser();
+  const input = { title: '저축', startOn: processDays(0), dueOn: processDays(30) };
+  const number = { ...input, measure: 'NUMBER', startValue: 0, targetValue: 100 };
+  for (const body of [
+    { ...input, measure: 'TIME' },
+    { ...input, measure: 'NUMBER' },
+    { ...number, targetValue: 0 },
+    { ...number, startValue: '0' },
+    { ...number, unit: '가'.repeat(11) },
+  ]) {
+    assert.equal((await processRequest(cookie, 'POST', '/goals', body)).status, 400, JSON.stringify(body));
+  }
+
+  const { id } = await processCreate<Goal>(cookie, '/goals', input);
+  const path = `/goals/${id}/logs/${processDays(0)}`;
+  assert.equal((await processRequest(cookie, 'PUT', path, { value: 1 })).status, 400);
+  // 방식을 바꾸면 기록할 수 있고, 다른 값만 고칠 때는 방식이 그대로 남는다
+  await processRequest(cookie, 'PATCH', `/goals/${id}`, { measure: 'NUMBER', unit: '만원', startValue: 0, targetValue: 100 });
+  assert.equal((await processRequest(cookie, 'PUT', path, { value: 25 })).status, 204);
+  await processRequest(cookie, 'PATCH', `/goals/${id}`, { title: '여행 자금' });
+  assert.equal((await processGoal(cookie, id)).percent, 25);
 });

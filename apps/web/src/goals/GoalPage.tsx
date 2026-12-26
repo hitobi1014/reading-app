@@ -8,9 +8,10 @@ import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processTaskRequest, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
-import { type GoalDetail, processGoalLabel, processGoalRequest, processIsOpen, processLongDate } from './goal';
+import { type GoalDetail, processGoalLabel, processGoalRequest, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
+import { GoalLogs } from './GoalLogs';
 
 export const GoalPage = () => {
   const { id } = useParams();
@@ -109,9 +110,10 @@ export const GoalPage = () => {
             </div>
             <GoalBar goal={goal} />
             <p className="text-muted-foreground empty:hidden">
+              {goal.measure === 'NUMBER' && `${processNumberText(goal)}. `}
               {goal.status === 'ACTIVE' && `기간은 ${goal.elapsedPercent}% 지났`}
-              {goal.status === 'ACTIVE' && (goal.percent === null ? '어요.' : '고, ')}
-              {goal.percent !== null && `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
+              {goal.status === 'ACTIVE' && (goal.measure === 'NUMBER' || goal.percent === null ? '어요.' : '고, ')}
+              {goal.measure !== 'NUMBER' && goal.percent !== null && `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
             </p>
             {isBehind && open.length > 0 && <p>다음으로 ‘{open[0].title}’부터 해 보세요.</p>}
             {goal.pace === 'OVERDUE' && (
@@ -128,6 +130,15 @@ export const GoalPage = () => {
               </div>
             )}
           </section>
+          {goal.measure === 'NUMBER' && (
+            <GoalLogs
+              goal={goal}
+              onChanged={(changed) => {
+                setNotice(changed);
+                void processLoad();
+              }}
+            />
+          )}
           {goal.memo && (
             <section className="grid gap-3">
               <h2 className="text-xl">메모와 링크</h2>
@@ -147,7 +158,7 @@ export const GoalPage = () => {
                 {done.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
               </p>
             )}
-            {open.some(({ repeatRule }) => repeatRule) && (
+            {goal.measure !== 'NUMBER' && open.some(({ repeatRule }) => repeatRule) && (
               <p className="text-sm text-muted-foreground">반복 할 일은 진행률에 넣지 않아요.</p>
             )}
           </section>

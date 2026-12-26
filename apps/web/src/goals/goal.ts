@@ -7,6 +7,12 @@ export type Goal = {
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
+  /** NUMBER면 할 일 대신 체중 같은 숫자로 진행률을 잰다 */
+  measure: 'TASKS' | 'NUMBER';
+  unit: string | null;
+  startValue: number | null;
+  targetValue: number | null;
+  currentValue: number | null;
   taskCount: number;
   doneCount: number;
   /** 진행률에 넣을 할 일이 없으면 비어 있다 */
@@ -15,7 +21,11 @@ export type Goal = {
   pace: string | null;
 };
 
-export type GoalDetail = Goal & { tasks: Task[] };
+export type GoalDetail = Goal & {
+  tasks: Task[];
+  /** 최근 날짜부터 */
+  logs: { date: string; value: number }[];
+};
 
 export const GOAL_STATUSES = [
   { value: 'ACTIVE', label: '진행 중' },
@@ -44,6 +54,22 @@ export const processIsOpen = ({ status }: Goal) => status === 'ACTIVE' || status
 const longFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
 
 export const processLongDate = (date: string) => longFormat.format(new Date(date));
+
+const MAX_VALUE = 1_000_000_000;
+
+/** 직접 쓴 숫자를 읽는다. 1,000.5도 알아듣고, 숫자가 아니면 null */
+export const processNumber = (text: string) => {
+  const value = text.replaceAll(',', '').trim();
+  if (!/^-?\d+(\.\d+)?$/.test(value) || Math.abs(Number(value)) > MAX_VALUE) return null;
+  return Math.round(Number(value) * 100) / 100;
+};
+
+export const processValueText = (value: number, unit: string | null) =>
+  value.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + (unit ?? '');
+
+/** 숫자로 재는 프로젝트의 지금 값과 목표 값 */
+export const processNumberText = ({ currentValue, targetValue, unit }: Goal) =>
+  `지금 ${processValueText(currentValue!, unit)}, 목표 ${processValueText(targetValue!, unit)}`;
 
 /** 11월 30일의 석 달 뒤처럼 그 달에 없는 날이면 마지막 날로 한다 */
 export const processAddMonths = (date: string, months: number) => {

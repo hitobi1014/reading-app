@@ -7,7 +7,7 @@ import { DatePicker } from '@/tasks/DatePicker';
 import { DeleteButton } from '@/tasks/DeleteButton';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { processToday } from '@/tasks/task';
-import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest } from './goal';
+import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest, processNumber } from './goal';
 
 type Props = {
   /** 없으면 새 프로젝트를 추가한다 */
@@ -19,19 +19,43 @@ type Props = {
 
 const MAX_MEMO_LENGTH = 5000;
 
+const MEASURES = [
+  { value: 'TASKS', label: '끝낸 할 일' },
+  { value: 'NUMBER', label: '숫자' },
+] as const;
+
+const OPTION_CLASS =
+  'grid h-12 cursor-pointer place-items-center rounded-md outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2';
+
 export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
   const [title, setTitle] = useState(goal?.title ?? '');
   const [memo, setMemo] = useState(goal?.memo ?? '');
   const [status, setStatus] = useState(goal?.status ?? 'ACTIVE');
   const [startOn, setStartOn] = useState(goal?.startOn ?? processToday());
   const [dueOn, setDueOn] = useState(goal?.dueOn ?? processAddMonths(processToday(), 3));
+  const [measure, setMeasure] = useState(goal?.measure ?? 'TASKS');
+  const [startText, setStartText] = useState(goal?.startValue?.toString() ?? '');
+  const [targetText, setTargetText] = useState(goal?.targetValue?.toString() ?? '');
+  const [unit, setUnit] = useState(goal?.unit ?? '');
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingDue, setIsTypingDue] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const isPeriodWrong = dueOn <= startOn;
+  const startValue = processNumber(startText);
+  const targetValue = processNumber(targetText);
+  const isMeasured = measure === 'TASKS' || (startValue !== null && targetValue !== null && startValue !== targetValue);
 
-  const canSave = !isSending && !isTypingStart && !isTypingDue && !!title.trim() && !isPeriodWrong;
+  const canSave = !isSending && !isTypingStart && !isTypingDue && !!title.trim() && !isPeriodWrong && isMeasured;
+
+  const processMessage = () => {
+    if (isPeriodWrong) return '목표일을 시작일보다 뒤로 골라 주세요.';
+    if (measure === 'NUMBER') {
+      if ((startText && startValue === null) || (targetText && targetValue === null)) return '값은 77.5처럼 숫자로 써 주세요.';
+      if (startValue !== null && startValue === targetValue) return '목표 값을 시작 값과 다르게 써 주세요.';
+    }
+    return message;
+  };
 
   const processSave = async () => {
     if (!canSave) return;
@@ -39,7 +63,8 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
       return setMessage(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있어요. 지금은 ${memo.length}자예요.`);
     }
     setIsSending(true);
-    const body = { title, memo, status, startOn, dueOn };
+    const number = measure === 'NUMBER' && { unit, startValue, targetValue };
+    const body = { title, memo, status, startOn, dueOn, measure, ...number };
     const response = await processGoalRequest(goal ? 'PATCH' : 'POST', goal && `/${goal.id}`, body);
     if (response?.ok) return onSaved(goal ? goal.id : (await response.json()).id);
     setMessage(
@@ -94,7 +119,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
               {GOAL_STATUSES.map(({ value, label }) => (
                 <label
                   key={value}
-                  className="grid h-12 cursor-pointer place-items-center rounded-md outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2"
+                  className={OPTION_CLASS}
                 >
                   <input
                     type="radio"
@@ -140,11 +165,60 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
               </dd>
             </div>
           </dl>
+          <div className="grid gap-3">
+            <fieldset className="grid grid-cols-2 gap-1">
+              <legend className="mb-1 text-sm text-muted-foreground">진행률을 재는 방법</legend>
+              {MEASURES.map(({ value, label }) => (
+                <label key={value} className={OPTION_CLASS}>
+                  <input
+                    type="radio"
+                    name="goal-measure"
+                    className="sr-only"
+                    checked={measure === value}
+                    onChange={() => setMeasure(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            {measure === 'NUMBER' && (
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: '시작 값', text: startText, placeholder: '80', onChange: setStartText },
+                  { label: '목표 값', text: targetText, placeholder: '72', onChange: setTargetText },
+                ].map(({ label, text, placeholder, onChange }) => (
+                  <label key={label} className="grid gap-1">
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <Input
+                      placeholder={placeholder}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      maxLength={15}
+                      value={text}
+                      onChange={(event) => onChange(event.target.value)}
+                      className="tabular-nums"
+                    />
+                  </label>
+                ))}
+                <label className="grid gap-1">
+                  <span className="text-sm text-muted-foreground">단위</span>
+                  <Input
+                    placeholder="kg"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    maxLength={10}
+                    value={unit}
+                    onChange={(event) => setUnit(event.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
           <div className="rounded-md border border-input bg-card pt-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <LazyDescriptionField name="메모와 링크" description={memo} onChange={setMemo} />
           </div>
           <p role="alert" className="text-destructive empty:hidden">
-            {isPeriodWrong ? '목표일을 시작일보다 뒤로 골라 주세요.' : message}
+            {processMessage()}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
             <Button type="button" className="sm:flex-1" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
