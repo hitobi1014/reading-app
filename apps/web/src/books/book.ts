@@ -13,7 +13,15 @@ export type Book = {
   status: 'PLANNED' | 'READING' | 'FINISHED' | 'DROPPED';
   startedOn: string | null;
   finishedOn: string | null;
+  /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
+  position: number;
 };
+
+export type ReadingLog = { id: string; date: string; startValue: number; endValue: number };
+
+export type BookListItem = Book & { lastLogAt: string | null };
+
+export type BookDetail = Book & { logs: ReadingLog[] };
 
 export type SearchItem = Pick<Book, 'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'total'> & {
   publishedOn: string | null;
@@ -37,6 +45,32 @@ export const BOOK_FORMATS = [
 
 /** 전체 분량을 세는 단위 */
 export const TOTAL_UNITS = { PAGE: '쪽', PERCENT: '쪽', MINUTE: '분', EPISODE: '화' };
+
+/** 읽은 위치를 적는 단위 */
+export const POSITION_UNITS = { ...TOTAL_UNITS, PERCENT: '%' };
+
+/** 끝까지 읽었을 때의 위치. 전체 분량을 모르면 null */
+export const processLimit = ({ progressUnit, total }: Book) => (progressUnit === 'PERCENT' ? 100 : total);
+
+export const processPercent = (book: Book) => {
+  const limit = processLimit(book);
+  return limit && Math.floor((book.position / limit) * 100);
+};
+
+/** 직접 쓴 위치를 읽는다. 정수가 아니면 null */
+export const processPosition = (text: string) => {
+  const value = text.replaceAll(',', '').trim();
+  return /^\d{1,6}$/.test(value) ? Number(value) : null;
+};
+
+/** 위치를 저장할 수 없는 이유. 괜찮으면 빈 글자 */
+export const processPositionError = (book: Book, start: number | null, end: number | null) => {
+  if (start === null || end === null) return '읽은 위치는 132처럼 숫자로 써 주세요.';
+  const unit = POSITION_UNITS[book.progressUnit];
+  const limit = processLimit(book);
+  if (limit && end > limit) return `${limit}${unit}까지 쓸 수 있어요.`;
+  return end <= start ? `${start}${unit}보다 뒤를 써 주세요.` : '';
+};
 
 export const processBookRequest = (method: string, path = '', body?: object) =>
   fetch(`/api/books${path}`, {

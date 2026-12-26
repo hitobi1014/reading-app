@@ -3,8 +3,9 @@ import { Link, useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
-import { type Book, BOOK_STATUSES, processBookRequest } from './book';
+import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent } from './book';
 import { BookCover } from './BookCover';
+import { ProgressBar } from './ProgressBar';
 
 const EMPTY_TEXT = {
   READING: '읽는 중인 책이 없어요. 책을 추가하거나 읽을 예정인 책을 시작해 보세요.',
@@ -15,7 +16,7 @@ const EMPTY_TEXT = {
 
 export const LibraryPage = () => {
   const [params, setParams] = useSearchParams();
-  const [books, setBooks] = useState<Book[] | null>(null);
+  const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const status = BOOK_STATUSES.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
 
@@ -30,9 +31,9 @@ export const LibraryPage = () => {
   }, []);
 
   const shown = books?.filter((book) => book.status === status) ?? [];
-  // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다
+  // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다. 읽는 중은 방금 기록한 책이 맨 앞이다
   if (status === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
-  else if (status !== 'PLANNED') shown.reverse();
+  else if (status !== 'PLANNED') shown.reverse().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
@@ -65,16 +66,22 @@ export const LibraryPage = () => {
           </fieldset>
           {shown.length > 0 ? (
             <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-x-5">
-              {shown.map(({ id, title, author, coverUrl }) => (
-                <li key={id}>
+              {shown.map((book) => (
+                <li key={book.id}>
                   <Link
-                    to={`/library/${id}`}
+                    to={`/library/${book.id}`}
                     onClick={() => scrollTo(0, 0)}
                     className="grid gap-1 rounded-sm outline-ring focus-visible:outline-3 focus-visible:outline-offset-4"
                   >
-                    <BookCover title={title} coverUrl={coverUrl} className="w-full" />
-                    <span className="mt-1 line-clamp-2 leading-snug font-semibold wrap-anywhere">{title}</span>
-                    {author && <span className="truncate text-sm text-muted-foreground">{author}</span>}
+                    <BookCover title={book.title} coverUrl={book.coverUrl} className="w-full" />
+                    <span className="mt-1 line-clamp-2 leading-snug font-semibold wrap-anywhere">{book.title}</span>
+                    {book.author && <span className="truncate text-sm text-muted-foreground">{book.author}</span>}
+                    {status === 'READING' && processPercent(book) !== null && (
+                      <span className="mt-1 grid gap-1 text-sm">
+                        <ProgressBar book={book} />
+                        {processPercent(book)}%
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}
