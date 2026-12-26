@@ -9,6 +9,7 @@ import { InviteCodeForm } from './InviteCodeForm';
 import { MePage } from './MePage';
 import { MonthPage } from './plans/MonthPage';
 import { WeekPage } from './plans/WeekPage';
+import { YearPage } from './plans/YearPage';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import type { Theme } from './ThemeSettings';
@@ -127,6 +128,7 @@ export const App = () => {
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/plan" element={<WeekPage />} />
           <Route path="/plan/month" element={<MonthPage />} />
+          <Route path="/plan/year" element={<YearPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />

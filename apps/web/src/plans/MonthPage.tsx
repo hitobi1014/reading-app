@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processAddMonths, processLongDate } from '@/goals/goal';
 import { processDayCount } from '@/habits/habit';
@@ -11,6 +9,7 @@ import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processToday, processTypedDate } from '@/tasks/task';
 import { FocusDialog } from './FocusDialog';
 import { MAX_FOCUS_COUNT, type MonthPlan } from './plan';
+import { PlanGoalCard } from './PlanGoalCard';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
 
@@ -33,7 +32,6 @@ export const MonthPage = () => {
   const startOn = processTypedDate(`${params.get('month') ?? ''}-01`) ?? thisMonth;
   const { plan, isFailed, processLoad } = usePlan('month', startOn);
   const maxCount = Math.max(1, ...(plan?.weeks ?? []).map(({ count }) => count));
-  const back = { to: `/plan/month?month=${startOn.slice(0, 7)}`, label: '플랜' };
 
   const handleMove = (step: number) => {
     const month = step ? processAddMonths(startOn, step) : thisMonth;
@@ -66,42 +64,14 @@ export const MonthPage = () => {
       {plan && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <div className="grid min-w-0 gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>이달의 목표</CardTitle>
-                <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
-                  {plan.focuses.length || plan.resolution ? '수정' : '목표 정하기'}
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {plan.resolution && <p className="text-lg wrap-anywhere">{plan.resolution}</p>}
-                {plan.focuses.length > 0 && (
-                  <ul className={LIST_CLASS}>
-                    {plan.focuses.map((focus) => (
-                      <li key={focus.id}>
-                        <Link
-                          to={`/${focus.type === 'GOAL' ? 'goals' : 'habits'}/${focus.id}`}
-                          state={{ back }}
-                          onClick={() => scrollTo(0, 0)}
-                          className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
-                        >
-                          <span className="min-w-0 wrap-anywhere">
-                            {focus.title}
-                            <span className="block text-sm text-muted-foreground">{processFocusText(focus)}</span>
-                          </span>
-                          <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!plan.focuses.length && !plan.resolution && (
-                  <p className="text-muted-foreground">
-                    이 달에 먼저 챙길 것을 {MAX_FOCUS_COUNT}개까지 고르고, 한 줄 다짐을 적어 보세요.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+            <PlanGoalCard
+              title="이달의 목표"
+              emptyText={`이 달에 먼저 챙길 것을 ${MAX_FOCUS_COUNT}개까지 고르고, 한 줄 다짐을 적어 보세요.`}
+              resolution={plan.resolution}
+              focuses={plan.focuses.map((focus) => ({ ...focus, text: processFocusText(focus) }))}
+              back={{ to: `/plan/month?month=${startOn.slice(0, 7)}`, label: '플랜' }}
+              onEdit={() => setIsEditing(true)}
+            />
             {startOn >= thisMonth && plan.dues.length > 0 && (
               <Card>
                 <CardHeader>
