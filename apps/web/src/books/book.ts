@@ -21,6 +21,8 @@ export type Book = {
   rating: number | null;
   shortReview: string | null;
   longReview: string | null;
+  /** 이 책을 올해의 책으로 고른 해 */
+  bestYear: number | null;
   /** 읽을 예정에서 정한 순서. 정하지 않았으면 null */
   sortOrder: number | null;
   /** 이 책이 돕는 프로젝트 */

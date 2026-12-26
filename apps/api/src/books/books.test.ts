@@ -645,3 +645,42 @@ test('다시 읽으면 새 회차가 시작되고 지난 회차의 기록과 후
   assert.equal((await processRequest(cookie, 'DELETE', `/books/${firstId}`)).status, 204);
   assert.deepEqual(await processAdd(), [409, secondId]);
 });
+
+test('올해의 책은 그해에 완독한 내 책 한 권만 고르고, 완독한 해가 바뀌면 풀린다', async () => {
+  const { cookie } = await processUser();
+  const processFinished = (finishedOn: string) => processId(cookie, '/books', { ...PAPER, status: 'FINISHED', finishedOn });
+  const [first, second, old] = [
+    await processFinished('2025-01-01'),
+    await processFinished('2025-12-31'),
+    await processFinished('2024-12-31'),
+  ];
+  const processPick = async (year: string, id: unknown, user = cookie) =>
+    (await processRequest(user, 'PUT', `/books/best/${year}`, { id })).status;
+  const processBest = async () => {
+    const books = (await (await processRequest(cookie, 'GET', '/books')).json()) as { id: string; bestYear: number | null }[];
+    return books.filter(({ bestYear }) => bestYear).map(({ id, bestYear }) => [id, bestYear]);
+  };
+
+  assert.equal(await processPick('2025', first), 204);
+  assert.equal(await processPick('2024', old), 204);
+  assert.equal(await processPick('2025', second), 204);
+  assert.deepEqual(await processBest(), [
+    [second, 2025],
+    [old, 2024],
+  ]);
+
+  assert.equal(await processPick('2025', old), 400);
+  assert.equal(await processPick('2025', undefined), 400);
+  assert.equal(await processPick('올해', first), 400);
+  assert.equal(await processPick('2025', first, (await processUser()).cookie), 400);
+  assert.equal(await processPick('2025', await processId(cookie, '/books', { ...PAPER, status: 'READING' })), 400);
+  assert.equal((await processBest()).length, 2);
+
+  // 제목만 바꾸면 그대로고, 완독한 날을 다른 해로 바꾸면 풀린다
+  await processRequest(cookie, 'PATCH', `/books/${second}`, { title: '새 제목' });
+  assert.equal((await processBest()).length, 2);
+  await processRequest(cookie, 'PATCH', `/books/${second}`, { finishedOn: '2024-06-01' });
+  assert.deepEqual(await processBest(), [[old, 2024]]);
+  assert.equal(await processPick('2024', null), 204);
+  assert.deepEqual(await processBest(), []);
+});

@@ -58,6 +58,11 @@ const processStats = async (cookie: string) => {
   assert.equal(response.status, 200);
   return (await response.json()) as {
     streak: { current: number; longest: number };
+    days: {
+      date: string;
+      pages: number;
+      logs: { startValue: number; endValue: number; book: { id: string; title: string } }[];
+    }[];
     months: { month: string; bookCount: number; pages: number }[];
   };
 };
@@ -126,4 +131,47 @@ test('이어서 읽은 날은 어제까지 이어졌으면 세고, 하루를 넘
   assert.deepEqual((await processStats(cookie)).streak, { current: 2, longest: 4 });
   await processRead(0);
   assert.deepEqual((await processStats(cookie)).streak, { current: 3, longest: 4 });
+});
+
+test('잔디는 53주 안에 읽은 날만 그날의 쪽수와 기록을 함께 준다', async () => {
+  const { cookie } = await processUser();
+  const today = processToday();
+  const firstDaysAgo = 52 * 7 + ((today.getUTCDay() + 6) % 7);
+  const paperId = await processId(cookie, '/books', {
+    title: '종이책',
+    format: 'PAPER',
+    progressUnit: 'PAGE',
+    status: 'READING',
+  });
+  const audioId = await processId(cookie, '/books', {
+    title: '오디오북',
+    format: 'AUDIOBOOK',
+    progressUnit: 'MINUTE',
+    status: 'READING',
+  });
+  for (const [id, daysAgo, startValue, endValue] of [
+    [paperId, firstDaysAgo + 1, 0, 10],
+    [paperId, firstDaysAgo, 10, 30],
+    [paperId, 0, 30, 45],
+    [audioId, 0, 0, 40],
+  ] as const) {
+    await processId(cookie, `/books/${id}/logs`, { date: processDaysAgo(daysAgo), startValue, endValue });
+  }
+
+  const { days } = await processStats(cookie);
+  assert.deepEqual(
+    days.map(({ date, pages }) => [date, pages]),
+    [
+      [processDaysAgo(firstDaysAgo), 20],
+      [processDaysAgo(0), 35],
+    ],
+  );
+  assert.deepEqual(
+    days[1].logs.map(({ startValue, endValue, book }) => [book.id, book.title, startValue, endValue]),
+    [
+      [paperId, '종이책', 30, 45],
+      [audioId, '오디오북', 0, 40],
+    ],
+  );
+  assert.deepEqual((await processStats((await processUser()).cookie)).days, []);
 });

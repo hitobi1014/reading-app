@@ -14,6 +14,7 @@ import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
+import { RecentGrass } from './stats/RecentGrass';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
@@ -36,6 +37,8 @@ export const TodayPage = () => {
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
+  /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
+  const [readingVersion, setReadingVersion] = useState(0);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
@@ -104,9 +107,11 @@ export const TodayPage = () => {
         <ReadingBooks
           onChanged={(content) => {
             setNotice(content);
+            setReadingVersion((version) => version + 1);
             void processLoadHabits();
           }}
         />
+        <RecentGrass version={readingVersion} />
         <TodayNote />
         <section className="grid gap-3">
           <div className="flex min-h-12 items-center justify-between gap-3">

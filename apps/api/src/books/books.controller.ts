@@ -10,6 +10,7 @@ import {
   Logger,
   NotFoundException,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -339,6 +340,24 @@ export class BooksController {
     );
   }
 
+  // 올해의 책은 해마다 한 권. id가 null이면 고른 것을 취소한다
+  @Put('best/:year')
+  @HttpCode(204)
+  async pickBestBook(@Req() req: LoginRequest, @Param('year', ParseIntPipe) year: number, @Body() body: unknown) {
+    const userId = req.user.id;
+    const { id } = (body ?? {}) as { id?: unknown };
+    if (id !== null && typeof id !== 'string') throw new BadRequestException('책을 골라 주세요');
+    const books = await this.prisma.book.findMany({ where: { userId, status: 'FINISHED' } });
+    const picked = books.find((book) => book.id === id);
+    if (id !== null && picked?.finishedOn?.getUTCFullYear() !== year) {
+      throw new BadRequestException('그해에 완독한 책만 고를 수 있습니다');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.book.updateMany({ where: { userId, bestYear: year }, data: { bestYear: null } });
+      if (picked) await tx.book.update({ where: { id: picked.id, userId }, data: { bestYear: year } });
+    });
+  }
+
   // 프로젝트를 바꾸면 지금까지 읽은 것도 새 프로젝트의 활동이 된다
   @Patch(':id')
   @HttpCode(204)
@@ -368,7 +387,8 @@ export class BooksController {
         notes,
       } = await tx.book.update({
         where,
-        data: { ...data, goalId },
+        // 완독한 해가 바뀌면 더는 그해의 책이 아니다
+        data: { ...data, goalId, bestYear: data.finishedOn?.getUTCFullYear() === book.bestYear ? book.bestYear : null },
         include: { logs: { select: { id: true } }, notes: { select: { id: true } } },
       });
       const event = { userId, type: 'FINISH' as const, refId: id };

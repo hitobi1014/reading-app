@@ -1,31 +1,16 @@
-import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { MonthChart } from './MonthChart';
-
-type Stats = {
-  streak: { current: number; longest: number };
-  months: { month: string; bookCount: number; pages: number }[];
-};
+import { useStats } from './useStats';
+import { YearGrass } from './YearGrass';
 
 export const StatsPage = () => {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [isFailed, setIsFailed] = useState(false);
-
-  const processLoad = async () => {
-    const response = await fetch('/api/stats').catch(() => null);
-    setIsFailed(!response?.ok);
-    if (response?.ok) setStats(await response.json());
-  };
-
-  useEffect(() => {
-    void processLoad();
-  }, []);
+  const { stats, isFailed, processLoad } = useStats();
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
       <div>
         <Link to="/me" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />나
@@ -55,6 +40,7 @@ export const StatsPage = () => {
               )}
             </CardContent>
           </Card>
+          <YearGrass days={stats.days} />
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <MonthChart
               title="완독한 책"
