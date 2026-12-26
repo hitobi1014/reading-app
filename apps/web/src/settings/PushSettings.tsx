@@ -28,6 +28,7 @@ export const PushSettings = () => {
   const [time, setTime] = useState('21:00');
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
+  const [sentText, setSentText] = useState('');
 
   const processLoad = async () => {
     const [response, registration] = await Promise.all([processRequest('GET', '/api/push'), processPushWorker()]);
@@ -77,8 +78,26 @@ export const PushSettings = () => {
   const handleOff = async () => {
     setIsSending(true);
     setMessage('');
+    setSentText('');
     await processPushOff();
     setIsOn(false);
+    setIsSending(false);
+  };
+
+  const handleTest = async () => {
+    setIsSending(true);
+    setMessage('');
+    setSentText('');
+    const subscription = await worker!.pushManager.getSubscription();
+    const response = await processRequest('POST', '/api/push/test', { endpoint: subscription?.endpoint });
+    if (response?.ok)
+      setSentText('테스트 알림을 보냈어요. 몇 초 안에 오지 않으면 기기 설정에서 브라우저의 알림이 켜져 있는지 확인해 주세요.');
+    else
+      setMessage(
+        response
+          ? '테스트 알림을 보내지 못했어요. 알림을 껐다가 다시 켜 주세요.'
+          : '테스트 알림을 보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+      );
     setIsSending(false);
   };
 
@@ -101,7 +120,7 @@ export const PushSettings = () => {
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
-          오늘 할 일, 습관, 독서 중 남은 것을 하루 한 번 모아서 알려 드려요. 다 한 날에는 알리지 않아요.
+          끝내지 못한 할 일과 오늘의 독서를 하루 한 번 모아서 알려 드려요. 남은 것이 없으면 알리지 않아요.
         </p>
         <LoadState name="알림 설정을" isLoaded={!!settings} isFailed={isFailed} onRetry={processLoad} />
         {blockedText && <p>{blockedText}</p>}
@@ -137,6 +156,14 @@ export const PushSettings = () => {
             </p>
           </>
         )}
+        {isOn && (
+          <Button type="button" variant="outline" disabled={isSending} onClick={handleTest}>
+            테스트 알림 보내기
+          </Button>
+        )}
+        <p role="status" className="empty:hidden">
+          {sentText}
+        </p>
         <p role="alert" className="text-destructive empty:hidden">
           {message}
         </p>

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
+  BadGatewayException,
   BadRequestException,
   Body,
   Controller,
@@ -8,6 +9,7 @@ import {
   Headers,
   HttpCode,
   Logger,
+  NotFoundException,
   Post,
   Put,
   Req,
@@ -48,6 +50,22 @@ const processDevice = (body: unknown) => {
     throw new BadRequestException('알림을 암호화할 열쇠가 올바르지 않습니다');
   }
   return { endpoint: processEndpoint(body), p256dh, auth };
+};
+
+type Message = { title: string; body: string };
+
+/** 알림에 한 줄씩 적는 할 일의 수. 나머지는 몇 개인지만 적는다 */
+const MAX_LINE_COUNT = 5;
+/** 폰 화면에서 두 줄로 넘어가지 않게 제목을 줄인다 */
+const MAX_LINE_LENGTH = 30;
+
+// DB의 날짜는 UTC 0시라서 보여 줄 때도 UTC로 맞춘다
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+
+const processTaskLine = ({ title, date }: { title: string; date: Date | null }, today: Date) => {
+  const characters = [...title];
+  const text = characters.length > MAX_LINE_LENGTH ? `${characters.slice(0, MAX_LINE_LENGTH).join('')}…` : title;
+  return `${text}, ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
 };
 
 /** 지금 서울의 시각. 21:05 */
@@ -98,8 +116,9 @@ export class PushController {
         data: { remindAt, ...(remindAt <= processNowTime() && { remindedOn: processToday() }) },
       }),
     ]);
-    if (saved?.userId !== userId)
-      await this.processSend({ ...device, userId }, '알림을 켰어요. 남은 일이 있는 날에만 알려 드릴게요.');
+    if (saved?.userId !== userId) {
+      await this.processSend(device, { title: '알림을 켰어요', body: '남은 할 일이 있는 날에만 알려 드릴게요.' });
+    }
   }
 
   @Delete()
@@ -107,6 +126,21 @@ export class PushController {
   @UseGuards(LoginGuard)
   async deleteDevice(@Req() req: LoginRequest, @Body() body: unknown) {
     await this.prisma.pushDevice.deleteMany({ where: { userId: req.user.id, endpoint: processEndpoint(body) } });
+  }
+
+  /** 지금 알림이 온다면 어떤 모습인지 이 기기로 보내 본다. 정한 시각의 알림에는 영향을 주지 않는다 */
+  @Post('test')
+  @HttpCode(204)
+  @UseGuards(LoginGuard)
+  async sendTest(@Req() req: LoginRequest, @Body() body: unknown) {
+    const userId = req.user.id;
+    const device = await this.prisma.pushDevice.findFirst({ where: { userId, endpoint: processEndpoint(body) } });
+    if (!device) throw new NotFoundException('알림을 켜지 않은 기기입니다');
+    const message = (await this.processLeft(userId, processToday())) ?? {
+      title: '테스트 알림이에요',
+      body: '지금은 남은 할 일이 없어요. 이런 날에는 알림이 오지 않아요.',
+    };
+    if (!(await this.processSend(device, message))) throw new BadGatewayException('알림을 보내지 못했습니다');
   }
 
   /** Cloud Scheduler가 30분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을 알린다 */
@@ -128,34 +162,34 @@ export class PushController {
       users.map(async ({ id, pushDevices }) => {
         // 동시에 두 번 불려도 한 번만 보내도록 먼저 표시한 쪽만 보낸다
         const { count } = await this.prisma.user.updateMany({ where: { ...where, id }, data: { remindedOn: today } });
-        const text = count > 0 && (await this.processLeftText(id, today));
-        if (text) await Promise.all(pushDevices.map((device) => this.processSend(device, text)));
+        const message = count > 0 && (await this.processLeft(id, today));
+        if (message) await Promise.all(pushDevices.map((device) => this.processSend(device, message)));
       }),
     );
   }
 
-  /** 오늘 남은 일을 한 문장으로 쓴다. 남은 것이 없으면 빈 글자 */
-  private async processLeftText(userId: string, today: Date) {
-    const [taskCount, habits] = await Promise.all([
-      this.prisma.task.count({ where: { userId, date: today, doneAt: null } }),
-      this.prisma.habit.findMany({ where: { userId }, include: HABIT_INCLUDE }),
+  /** 오늘까지 끝내지 못한 할 일을 오래된 것부터 한 줄씩 적고, 오늘 읽지 않았으면 독서도 적는다. 남은 것이 없으면 null */
+  private async processLeft(userId: string, today: Date): Promise<Message | null> {
+    const [tasks, readingHabit] = await Promise.all([
+      this.prisma.task.findMany({
+        where: { userId, date: { lte: today }, doneAt: null },
+        orderBy: [{ date: 'asc' }, { sortOrder: 'asc' }],
+        select: { title: true, date: true },
+      }),
+      this.prisma.habit.findFirst({ where: { userId, isReading: true }, include: HABIT_INCLUDE }),
     ]);
-    const left = habits.filter((habit) => processIsLeft(habit, today));
-    const habitCount = left.filter(({ isReading }) => !isReading).length;
-    const items = [
-      taskCount && `할 일 ${taskCount}개`,
-      habitCount && `습관 ${habitCount}개`,
-      left.some(({ isReading }) => isReading) && '독서',
-    ].filter(Boolean);
-    return items.length > 0 ? `오늘 ${items.join(', ')}가 남아 있어요.` : '';
+    const isReadingLeft = !!readingHabit && processIsLeft(readingHabit, today);
+    if (!tasks.length) return isReadingLeft ? { title: '독서', body: '오늘은 아직 읽은 기록이 없어요.' } : null;
+    const lines = tasks.slice(0, MAX_LINE_COUNT).map((task) => processTaskLine(task, today));
+    if (tasks.length > MAX_LINE_COUNT) lines.push(`그 밖에 ${tasks.length - MAX_LINE_COUNT}개`);
+    if (isReadingLeft) lines.push('독서, 오늘');
+    return { title: `남은 할 일 ${tasks.length}개`, body: lines.join('\n') };
   }
 
-  private async processSend(
-    { endpoint, p256dh, auth }: Pick<PushDevice, 'endpoint' | 'p256dh' | 'auth' | 'userId'>,
-    text: string,
-  ) {
+  /** 보냈으면 true */
+  private async processSend({ endpoint, p256dh, auth }: Pick<PushDevice, 'endpoint' | 'p256dh' | 'auth'>, message: Message) {
     try {
-      const { method, headers, body } = generateRequestDetails({ endpoint, keys: { p256dh, auth } }, text, {
+      const { method, headers, body } = generateRequestDetails({ endpoint, keys: { p256dh, auth } }, JSON.stringify(message), {
         vapidDetails: {
           // 알림 서버가 문제를 알릴 때 쓰는 주소. https만 받는다
           subject: process.env.APP_URL!.replace(/^http:/, 'https:'),
@@ -171,14 +205,16 @@ export class PushController {
         body: new Uint8Array(body),
         signal: AbortSignal.timeout(10_000),
       });
+      if (response.ok) return true;
       // 브라우저에서 알림을 껐거나 앱을 지운 기기다
       if (response.status === 404 || response.status === 410) {
         await this.prisma.pushDevice.deleteMany({ where: { endpoint } });
-      } else if (!response.ok) {
+      } else {
         this.logger.error(`알림을 보내지 못했습니다 (${response.status}): ${(await response.text()).slice(0, 300)}`);
       }
     } catch (error) {
       this.logger.error('알림을 보내지 못했습니다', error);
     }
+    return false;
   }
 }
