@@ -36,7 +36,7 @@ const processValue = (value: unknown) => {
   return Math.round(value * 100) / 100;
 };
 
-const processTitle = (value: unknown) => {
+export const processTitle = (value: unknown) => {
   if (typeof value !== 'string' || !value.trim() || value.length > MAX_TITLE_LENGTH) {
     throw new BadRequestException(`이름은 1자부터 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다`);
   }

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { AddHabitButton } from '@/habits/AddHabitButton';
+import { HabitList } from '@/habits/HabitList';
+import { useHabits } from '@/habits/useHabits';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -18,6 +21,8 @@ export const GoalsPage = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
+  const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits } = useHabits(setNotice);
+
   const processLoad = async () => {
     const response = await processGoalRequest('GET');
     setIsFailed(!response?.ok);
@@ -27,6 +32,11 @@ export const GoalsPage = () => {
   useEffect(() => {
     void processLoad();
   }, []);
+
+  const handleHabitSaved = (text: string) => {
+    setNotice({ text });
+    void processLoadHabits();
+  };
 
   const sections = [
     { title: '프로젝트', items: goals?.filter(processIsOpen) ?? [] },
@@ -100,6 +110,22 @@ export const GoalsPage = () => {
             )}
           </section>
         ))}
+      <section className="grid gap-3">
+        <div className="flex min-h-12 items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 className="text-xl">꾸준히</h2>
+            {!!habits?.length && <span className="text-sm text-muted-foreground">이번 주 횟수</span>}
+          </div>
+          {habits && <AddHabitButton onSaved={handleHabitSaved} />}
+        </div>
+        <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
+        {!!habits?.length && <HabitList habits={habits} onSaved={handleHabitSaved} />}
+        {habits?.length === 0 && (
+          <p className="text-muted-foreground">
+            운동이나 악기 연습처럼 끝나는 날 없이 이어 가는 습관과 취미를 추가해 보세요. 오늘 화면에서 한 번 눌러 체크해요.
+          </p>
+        )}
+      </section>
       {goals && (
         <Link to="/body" className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-4 hover:bg-accent/50">
           <span>

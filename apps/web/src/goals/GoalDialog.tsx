@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { BODY_METRICS, type BodyLog, processBodyRequest } from '@/body/body';
+import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -23,9 +24,6 @@ const MEASURES = [
   { value: 'WEIGHT', label: '체성분' },
   { value: 'NUMBER', label: '다른 숫자' },
 ] as const;
-
-const OPTION_CLASS =
-  'grid h-12 cursor-pointer place-items-center rounded-md outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2';
 
 export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
   const [title, setTitle] = useState(goal?.title ?? '');

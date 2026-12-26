@@ -1,0 +1,130 @@
+import 'reflect-metadata';
+import '../test-env.js';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import type { Response as ExpressResponse } from 'express';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { createApp } from '../app.js';
+import { processSetCookie } from '../auth/signed-cookie.js';
+import { PrismaService } from '../prisma.service.js';
+import { processToday, processWeekStart } from '../tasks/task-date.js';
+
+type Habit = { id: string; title: string; weeklyCount: number | null; dates: string[] };
+
+const createdUserIds: string[] = [];
+let app: NestExpressApplication;
+let prisma: PrismaService;
+let baseUrl: string;
+
+before(async () => {
+  app = await createApp();
+  await app.listen(0);
+  baseUrl = await app.getUrl();
+  prisma = app.get(PrismaService);
+});
+
+after(async () => {
+  await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+  await app.close();
+});
+
+const processUser = async () => {
+  const user = await prisma.user.create({
+    data: { provider: 'GOOGLE', providerUserId: `test-${randomUUID()}`, nickname: '지은' },
+  });
+  createdUserIds.push(user.id);
+  let cookie = '';
+  const res = { cookie: (name: string, value: string) => (cookie = `${name}=${value}`) };
+  processSetCookie(res as unknown as ExpressResponse, 'session', { userId: user.id });
+  return { id: user.id, cookie };
+};
+
+const processRequest = (cookie: string, method: string, path: string, body?: object) =>
+  fetch(`${baseUrl}/api${path}`, {
+    method,
+    headers: { cookie, 'content-type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+
+const processDays = (days: number) =>
+  new Date(processToday().getTime() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const processHabits = async (cookie: string) => (await processRequest(cookie, 'GET', '/habits')).json() as Promise<Habit[]>;
+
+const processCreate = async (cookie: string, body: object) => {
+  const response = await processRequest(cookie, 'POST', '/habits', body);
+  assert.equal(response.status, 201);
+  return ((await response.json()) as { id: string }).id;
+};
+
+test('하루에 한 번만 세고, 오늘과 어제만 기록하며, 취소하면 활동 기록도 지운다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const id = await processCreate(cookie, { title: ' 기타 연습 ', weeklyCount: 3 });
+  const processCheck = (method: string, days: number) => processRequest(cookie, method, `/habits/${id}/logs/${processDays(days)}`);
+
+  for (const days of [0, 0, -1]) assert.equal((await processCheck('PUT', days)).status, 204);
+  assert.deepEqual(await processHabits(cookie), [
+    { id, title: '기타 연습', weeklyCount: 3, dates: [processDays(-1), processDays(0)] },
+  ]);
+  assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'HABIT_LOG' } }), 2);
+  for (const days of [1, -2]) assert.equal((await processCheck('PUT', days)).status, 400);
+
+  assert.equal((await processCheck('DELETE', 0)).status, 204);
+  assert.equal((await processCheck('DELETE', 0)).status, 404);
+  assert.deepEqual((await processHabits(cookie))[0].dates, [processDays(-1)]);
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
+
+  // 습관을 지워도 이미 한 일은 남는다
+  assert.equal((await processRequest(cookie, 'DELETE', `/habits/${id}`)).status, 204);
+  assert.deepEqual(await processHabits(cookie), []);
+  assert.equal(await prisma.activityEvent.count({ where: { userId } }), 1);
+});
+
+test('주간 목표를 바꾸면 이번 주부터 적용하고 지난주의 목표는 그대로 둔다', async () => {
+  const { cookie } = await processUser();
+  const id = await processCreate(cookie, { title: '헬스' });
+  assert.equal((await processHabits(cookie))[0].weeklyCount, null);
+
+  const thisWeek = processWeekStart(processToday());
+  const lastWeek = new Date(thisWeek.getTime() - 7 * 24 * 60 * 60 * 1000);
+  await prisma.habitTarget.updateMany({ where: { habitId: id }, data: { weekStartOn: lastWeek, weeklyCount: 2 } });
+  const processUpdate = (body: object) => processRequest(cookie, 'PATCH', `/habits/${id}`, body);
+  assert.equal((await processUpdate({ title: '헬스장 가기' })).status, 204);
+  assert.equal(await prisma.habitTarget.count({ where: { habitId: id } }), 1);
+
+  for (const weeklyCount of [5, 4]) assert.equal((await processUpdate({ weeklyCount })).status, 204);
+  const [habit] = await processHabits(cookie);
+  assert.deepEqual([habit.title, habit.weeklyCount], ['헬스장 가기', 4]);
+  assert.deepEqual(
+    await prisma.habitTarget.findMany({
+      where: { habitId: id },
+      select: { weekStartOn: true, weeklyCount: true },
+      orderBy: { weekStartOn: 'asc' },
+    }),
+    [
+      { weekStartOn: lastWeek, weeklyCount: 2 },
+      { weekStartOn: thisWeek, weeklyCount: 4 },
+    ],
+  );
+  assert.equal((await processUpdate({ weeklyCount: null })).status, 204);
+  assert.equal((await processHabits(cookie))[0].weeklyCount, null);
+
+  for (const body of [{ title: ' ' }, { title: 1 }, { weeklyCount: 0 }, { weeklyCount: 8 }, { weeklyCount: 1.5 }, { weeklyCount: '3' }]) {
+    assert.equal((await processUpdate(body)).status, 400, JSON.stringify(body));
+  }
+});
+
+test('다른 사람의 습관은 보거나 바꿀 수 없다', async () => {
+  const { cookie } = await processUser();
+  const id = await processCreate(cookie, { title: '물 마시기', weeklyCount: 7 });
+  const other = await processUser();
+  assert.deepEqual(await processHabits(other.cookie), []);
+  assert.equal((await processRequest(other.cookie, 'PATCH', `/habits/${id}`, { title: '바꾸기' })).status, 404);
+  assert.equal((await processRequest(other.cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 404);
+  assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 204);
+  assert.equal((await processRequest(other.cookie, 'DELETE', `/habits/${id}/logs/${processDays(0)}`)).status, 404);
+  assert.equal((await processRequest(other.cookie, 'DELETE', `/habits/${id}`)).status, 404);
+  assert.equal((await processRequest('', 'GET', '/habits')).status, 401);
+  assert.equal((await processHabits(cookie))[0].dates.length, 1);
+});

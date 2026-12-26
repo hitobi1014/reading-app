@@ -41,6 +41,7 @@ model User {
   usedInvite     InviteCode?
   goals          Goal[]
   bodyLogs       BodyLog[]
+  habits         Habit[]
   tasks          Task[]
   tags           Tag[]
   activityEvents ActivityEvent[]
@@ -187,13 +188,51 @@ model Tag {
   @@unique([userId, name])
 }
 
+/// 끝나는 날 없이 꾸준히 하는 습관과 취미
+model Habit {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  targets   HabitTarget[]
+  logs      HabitLog[]
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+/// 그 주부터 쓰는 주간 목표. 목표를 바꿔도 지난주의 결과가 그대로 남도록 주마다 따로 둔다
+model HabitTarget {
+  id          String   @id @default(uuid()) @db.Uuid
+  habitId     String   @db.Uuid
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  /// 월요일
+  weekStartOn DateTime @db.Date
+  /// 1~7회. 정하지 않았으면 비운다
+  weeklyCount Int?
+
+  @@unique([habitId, weekStartOn])
+}
+
+/// 꾸준히를 한 날. 하루에 여러 번 해도 하나만 남긴다
+model HabitLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  habitId   String   @db.Uuid
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([habitId, date])
+}
+
 enum ActivityType {
   TASK
   GOAL_LOG
   BODY_LOG
+  HABIT_LOG
 }
 
-/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록이다
+/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록이다
 model ActivityEvent {
   id     String       @id @default(uuid()) @db.Uuid
   userId String       @db.Uuid
