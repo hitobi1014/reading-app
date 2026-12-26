@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
+import { HelpButton } from '@/components/HelpButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DatePicker } from './DatePicker';
@@ -10,7 +11,7 @@ import { LazyDescriptionField } from './LazyDescriptionField';
 import { PriorityPicker } from './PriorityPicker';
 import { RepeatPicker } from './RepeatPicker';
 import { TagPicker } from './TagPicker';
-import { processRepeatPresets, processRepeatStart, processSavedText, processTaskRequest, processToday, type Task } from './task';
+import { PRIORITIES, processRepeatPresets, processRepeatStart, processSavedText, processTaskRequest, processToday, type Task } from './task';
 import { TitleField } from './TitleField';
 
 type Props = {
@@ -115,13 +116,35 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, onClose, onS
         aria-describedby={undefined}
         onKeyDown={handleKeyDown}
         onOpenAutoFocus={(event) => {
-          if (!task) return;
-          // 고칠 때는 제목이 모두 선택되거나 폰의 키보드가 바로 올라오지 않게 한다
           event.preventDefault();
-          (event.currentTarget as HTMLElement).focus();
+          const dialog = event.currentTarget as HTMLElement;
+          // 고칠 때는 제목이 모두 선택되거나 폰의 키보드가 바로 올라오지 않게 한다
+          if (task) dialog.focus();
+          // 그냥 두면 제목이 아니라 도움말 버튼에 초점이 간다
+          else dialog.querySelector('input')?.focus();
         }}
       >
-        <DialogTitle>{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
+        <div className="flex items-center">
+          <DialogTitle className="pr-0">{task ? '할 일 고치기' : '할 일 추가'}</DialogTitle>
+          <HelpButton name="할 일 쓰기">
+            <p>제목에서 바로 고를 수 있어요.</p>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt className="font-semibold">!</dt>
+              <dd>중요도</dd>
+              <dt className="font-semibold">#</dt>
+              <dd>태그</dd>
+            </dl>
+            <p className="mt-4">중요도는 중요한 일과 급한 일을 나눠요. 목록에서는 P1부터 위에 보여요.</p>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              {PRIORITIES.map(({ value, label, text, color }) => (
+                <div key={value} className="contents">
+                  <dt className={`font-semibold ${color}`}>{label}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </HelpButton>
+        </div>
         {/* form으로 만들면 제목에서 Enter만 눌러도 저장될 수 있다 */}
         <div className="grid min-w-0 gap-4">
           <div className="rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">

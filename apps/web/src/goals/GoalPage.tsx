@@ -11,6 +11,7 @@ import { TaskList } from '@/tasks/TaskList';
 import { type GoalDetail, processGoalLabel, processGoalRequest, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
 import { GoalDialog } from './GoalDialog';
+import { GoalHelp } from './GoalHelp';
 import { GoalLogs } from './GoalLogs';
 
 export const GoalPage = () => {
@@ -106,7 +107,10 @@ export const GoalPage = () => {
               ) : (
                 <strong className="text-5xl leading-none tabular-nums">{goal.percent}%</strong>
               )}
-              {label && <span className={`shrink-0 font-semibold ${label.color}`}>{label.label}</span>}
+              <span className="-mr-3.5 flex shrink-0 items-center">
+                {label && <span className={`font-semibold ${label.color}`}>{label.label}</span>}
+                <GoalHelp />
+              </span>
             </div>
             <GoalBar goal={goal} />
             <p className="text-muted-foreground empty:hidden">
