@@ -2,6 +2,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import type { Me } from '@/App';
 import { AccountSettings } from './AccountSettings';
+import { PushSettings } from './PushSettings';
 import { type Theme, ThemeSettings } from './ThemeSettings';
 
 type Props = { me: Me; onThemeChange: (change: Partial<Theme>) => void; onLogout: () => void };
@@ -18,6 +19,7 @@ export const SettingsPage = ({ me, onThemeChange, onLogout }: Props) => (
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <ThemeSettings theme={me} onChange={onThemeChange} />
+      <PushSettings />
       <AccountSettings me={me} onLogout={onLogout} />
     </div>
   </div>

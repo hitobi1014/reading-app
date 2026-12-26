@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react';
+import { processTimeText } from '@/books/book';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { processRequest } from '@/offline';
+import { LoadState } from '@/tasks/LoadState';
+import { processPushOff, processPushWorker, type PushSettings as Settings } from './push';
+
+const TIMES = Array.from({ length: 48 }, (_, index) => `${String(index >> 1).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
+
+const DENIED_MESSAGE = '브라우저가 이 앱의 알림을 막고 있어요. 브라우저의 사이트 설정에서 알림을 허용한 뒤 다시 켜 주세요.';
+const FAILED_MESSAGE = '저장하지 못했어요. 연결을 확인하고 다시 해 주세요.';
+
+/** 이 기기에서 알림을 받을 수 없는 이유. 받을 수 있으면 빈 글자 */
+const processBlockedText = (hasWorker: boolean, { publicKey }: Settings) => {
+  if (!publicKey) return '아직 알림을 준비하고 있어요.';
+  if (hasWorker) return '';
+  return /iPhone|iPad/.test(navigator.userAgent)
+    ? '아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요. 사파리의 공유 버튼에서 ‘홈 화면에 추가’를 누르고, 그 앱에서 켜 주세요.'
+    : '이 브라우저에서는 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어 주세요.';
+};
+
+export const PushSettings = () => {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  const [worker, setWorker] = useState<ServiceWorkerRegistration>();
+  const [isOn, setIsOn] = useState(false);
+  const [time, setTime] = useState('21:00');
+  const [isSending, setIsSending] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const processLoad = async () => {
+    const [response, registration] = await Promise.all([processRequest('GET', '/api/push'), processPushWorker()]);
+    setIsFailed(!response?.ok);
+    if (!response?.ok) return;
+    const loaded: Settings = await response.json();
+    const subscription = await registration?.pushManager.getSubscription();
+    setWorker(registration);
+    setIsOn(!!subscription && loaded.endpoints.includes(subscription.endpoint));
+    if (loaded.remindAt) setTime(loaded.remindAt);
+    setSettings(loaded);
+  };
+
+  useEffect(() => {
+    void processLoad();
+  }, []);
+
+  const processSave = async (remindAt: string, subscription: PushSubscription) =>
+    (await processRequest('PUT', '/api/push', { ...subscription.toJSON(), remindAt }))?.ok;
+
+  const handleOn = async () => {
+    setIsSending(true);
+    setMessage('');
+    try {
+      // 사파리는 누른 직후에만 물어볼 수 있어서 가장 먼저 부른다
+      if ((await Notification.requestPermission()) !== 'granted') {
+        setMessage(DENIED_MESSAGE);
+        return;
+      }
+      // 다른 사람이 켰거나 열쇠가 바뀐 주소가 남아 있으면 새로 받는다
+      await (await worker!.pushManager.getSubscription())?.unsubscribe();
+      const subscription = await worker!.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: settings!.publicKey,
+      });
+      const isSaved = await processSave(time, subscription);
+      if (!isSaved) await subscription.unsubscribe();
+      setIsOn(!!isSaved);
+      setMessage(isSaved ? '' : FAILED_MESSAGE);
+    } catch {
+      setMessage('알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleOff = async () => {
+    setIsSending(true);
+    setMessage('');
+    await processPushOff();
+    setIsOn(false);
+    setIsSending(false);
+  };
+
+  const handleTime = async (remindAt: string) => {
+    const before = time;
+    setTime(remindAt);
+    setMessage('');
+    if (!isOn) return;
+    const subscription = await worker!.pushManager.getSubscription();
+    if (subscription && (await processSave(remindAt, subscription))) return;
+    setTime(before);
+    setMessage(FAILED_MESSAGE);
+  };
+
+  const blockedText = settings && processBlockedText(!!worker, settings);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>알림</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground">
+          오늘 할 일, 습관, 독서 중 남은 것을 하루 한 번 모아서 알려 드려요. 다 한 날에는 알리지 않아요.
+        </p>
+        <LoadState name="알림 설정을" isLoaded={!!settings} isFailed={isFailed} onRetry={processLoad} />
+        {blockedText && <p>{blockedText}</p>}
+        {blockedText === '' && (
+          <>
+            <div className="flex items-end justify-between gap-3">
+              <label className="grid gap-1">
+                <span className="text-sm text-muted-foreground">알릴 시각</span>
+                <select
+                  value={time}
+                  onChange={(event) => handleTime(event.target.value)}
+                  className="h-12 rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3 focus-visible:outline-offset-2"
+                >
+                  {TIMES.map((value) => (
+                    <option key={value} value={value}>
+                      {processTimeText(value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                type="button"
+                variant={isOn ? 'outline' : 'default'}
+                disabled={isSending}
+                onClick={isOn ? handleOff : handleOn}
+              >
+                {isOn ? '알림 끄기' : '알림 켜기'}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {isOn ? '이 기기에서 알림을 받고 있어요. ' : '알림은 켠 기기에만 와요. '}
+              시각은 모든 기기에 함께 적용돼요.
+            </p>
+          </>
+        )}
+        <p role="alert" className="text-destructive empty:hidden">
+          {message}
+        </p>
+      </CardContent>
+    </Card>
+  );
+};
