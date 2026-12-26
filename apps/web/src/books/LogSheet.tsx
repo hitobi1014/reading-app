@@ -6,8 +6,10 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
+import { PENDING_TEXT, processCancel, processSend } from '@/offline';
 import {
   type Book,
+  BOOK_STATUSES,
   POSITION_UNITS,
   processBookRequest,
   processIsPositionText,
@@ -56,7 +58,9 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
   const endError = end === null ? '' : processEndError(end);
   const isFuture = date > today;
 
-  const handleUndo = async (logId?: string) => {
+  /** logId는 새로 쓴 독서 기록, pendingId는 연결이 안 돼 기기에 저장한 기록 */
+  const handleUndo = async (logId?: string, pendingId?: string) => {
+    if (pendingId && processCancel(pendingId)) return onChanged({ text: '되돌렸어요.' });
     const { status, startedOn, startedTime, finishedOn } = book;
     const response = await processBookRequest('PATCH', `/${book.id}`, { status, startedOn, startedTime, finishedOn });
     const isUndone = response?.ok && (!logId || (await processBookRequest('DELETE', `/${book.id}/logs/${logId}`))?.ok);
@@ -67,21 +71,23 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
     setIsSending(true);
     setMessage('');
     // 쓴 위치가 없으면 상태만 바꾼다
-    const response =
-      value === null
-        ? await processBookRequest('PATCH', `/${book.id}`, { status })
-        : await processBookRequest(log ? 'PATCH' : 'POST', `/${book.id}/logs${log ? `/${log.id}` : ''}`, {
-            date,
-            startValue: start,
-            endValue: value,
-            status,
-          });
+    const body = { date, startValue: start, endValue: value, status };
+    const response = log
+      ? await processBookRequest('PATCH', `/${book.id}/logs/${log.id}`, body)
+      : value === null
+        ? await processSend('PATCH', `/api/books/${book.id}`, {
+            body: { status, finishedOn: status === 'FINISHED' ? date : null },
+            label: `‘${book.title}’ ${BOOK_STATUSES.find((item) => item.value === status)!.label}`,
+          })
+        : await processSend('POST', `/api/books/${book.id}/logs`, { body, label: `‘${book.title}’ ${value}${unit}까지` });
     if (response?.ok) {
-      const logId: string | undefined = value !== null && !log ? (await response.json()).id : undefined;
+      const isPending = response.status === 202;
+      const id: string | undefined = isPending || (value !== null && !log) ? (await response.json()).id : undefined;
       onClose();
-      return (status === 'FINISHED' ? onFinished : onChanged)({
-        text: notice,
-        onUndo: log ? undefined : () => handleUndo(logId),
+      // 후기는 인터넷이 있어야 저장할 수 있다
+      return (status === 'FINISHED' && !isPending ? onFinished : onChanged)({
+        text: isPending ? `${notice} ${PENDING_TEXT}` : notice,
+        onUndo: log ? undefined : () => handleUndo(value === null ? undefined : id, isPending ? id : undefined),
       });
     }
     setMessage(

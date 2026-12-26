@@ -12,7 +12,7 @@ import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processTaskRequest, processToday, type Task } from '@/tasks/task';
+import { processPendingTasks, processSendDone, processToday, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import {
   type GoalDetail,
@@ -51,7 +51,7 @@ export const GoalPage = () => {
     if (request !== lastRequest.current) return;
     setIsMissing(response?.status === 404 || response?.status === 400);
     setIsFailed(!loaded);
-    if (loaded) setGoal(loaded);
+    if (loaded) setGoal({ ...loaded, tasks: processPendingTasks(loaded.tasks, ({ goal }) => goal?.id === id) });
   };
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export const GoalPage = () => {
         current && { ...current, tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, doneAt } : item)) },
     );
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
-    const response = await processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`);
+    const response = await processSendDone(task, doneAt);
     if (!response?.ok) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
     if (request === lastRequest.current) await processLoad();
   };

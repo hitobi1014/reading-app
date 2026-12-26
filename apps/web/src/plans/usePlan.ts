@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { processAddMonths } from '@/goals/goal';
+import { processAddDays, processPendingTasks } from '@/tasks/task';
 import { type CalendarPlan, type MonthPlan, processPlanRequest, type WeekPlan, type YearPlan } from './plan';
 
 type Plans = { week: WeekPlan; month: MonthPlan; year: YearPlan; calendar: CalendarPlan };
@@ -16,6 +18,11 @@ export const usePlan = <Period extends keyof Plans>(period: Period, startOn: str
     const loaded: Plans[Period] | null = response?.ok ? await response.json() : null;
     if (request !== lastRequest.current) return;
     setIsFailed(!loaded);
+    if (loaded && 'tasks' in loaded) {
+      // 캘린더에는 앞뒤 달의 날도 며칠 보이지만, 그날 추가한 할 일은 연결된 뒤에 나온다
+      const endOn = period === 'week' ? processAddDays(startOn, 7) : processAddMonths(startOn, 1);
+      loaded.tasks = processPendingTasks(loaded.tasks, ({ date }) => !!date && date >= startOn && date < endOn);
+    }
     if (loaded) setPlan(loaded);
   };
 

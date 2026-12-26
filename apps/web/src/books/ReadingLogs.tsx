@@ -4,6 +4,7 @@ import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processLongDate } from '@/goals/goal';
+import { processCancel } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import { type BookDetail, POSITION_UNITS, processBookRequest, type ReadingLog } from './book';
 
@@ -21,6 +22,7 @@ export const ReadingLogs = ({ book: { id, progressUnit, logs }, onEdit, onChange
   const unit = POSITION_UNITS[progressUnit];
 
   const handleDelete = async ({ id: logId, ...log }: ReadingLog) => {
+    if (processCancel(logId)) return onChanged({ text: '기록을 지웠어요.' });
     const response = await processBookRequest('DELETE', `/${id}/logs/${logId}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
     if (!response?.ok && response?.status !== 404) {

@@ -1,4 +1,5 @@
 import { processNumber, processValueText } from '@/goals/goal';
+import { processPending, processRequest } from '@/offline';
 import { processAddDays, processToday, processWeekday, WEEKDAYS } from '@/tasks/task';
 
 export type HabitLog = { date: string; amount: number | null; note: string | null; isDone: boolean };
@@ -91,8 +92,26 @@ export const processAmountText = ({ dailyAmount, unit }: Habit, amount: number) 
   `${processValueText(amount, null)}/${processValueText(dailyAmount!, unit)}`;
 
 export const processHabitRequest = (method: string, path = '', body?: object) =>
-  fetch(`/api/habits${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  }).catch(() => null);
+  processRequest(method, `/api/habits${path}`, body);
+
+/** 그날의 기록을 바꾼 습관. log가 없으면 기록을 지우고, note를 빼면 전에 쓴 메모를 그대로 둔다 */
+export const processChangeLog = (habit: Habit, date: string, log?: { amount: number | null; note?: string | null }): Habit => {
+  const before = processLog(habit, date);
+  const others = habit.logs.filter((item) => item.date !== date);
+  // 하루 목표를 바꾸기 전의 주라면 다를 수 있어, 저장한 뒤 서버가 판단한 값으로 바꾼다
+  const isDone = !!log && (log.amount === null || habit.dailyAmount === null || log.amount >= habit.dailyAmount);
+  return {
+    ...habit,
+    logs: log ? [...others, { date, amount: log.amount, note: log.note ?? before?.note ?? null, isDone }] : others,
+    doneCount: habit.doneCount + Number(isDone) - Number(!!before?.isDone),
+  };
+};
+
+/** 아직 서버에 보내지 못한 체크를 더한다 */
+export const processPendingHabits = (habits: Habit[]) =>
+  processPending().reduce((list, { method, url, body, error }) => {
+    const [, id, date] = url.match(/^\/api\/habits\/([^/]+)\/logs\/(.+)$/) ?? [];
+    if (!id || error) return list;
+    const log = method === 'PUT' ? (body as { amount: number | null; note?: string | null }) : undefined;
+    return list.map((habit) => (habit.id === id ? processChangeLog(habit, date, log) : habit));
+  }, habits);

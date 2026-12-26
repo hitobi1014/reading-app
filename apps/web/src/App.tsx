@@ -18,6 +18,7 @@ import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { StatsPage } from './stats/StatsPage';
 import type { Theme } from './settings/ThemeSettings';
+import { processFlush } from './offline';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import { TodayPage } from './TodayPage';
@@ -113,6 +114,13 @@ export const App = () => {
       localStorage.setItem(key, me[key]);
     }
   }, [me]);
+
+  useEffect(() => {
+    // 화면을 옮기지 않아도 연결되면 바로 못 보낸 기록을 보낸다
+    const handleOnline = () => void processFlush();
+    addEventListener('online', handleOnline);
+    return () => removeEventListener('online', handleOnline);
+  }, []);
 
   const handleLogout = () => {
     void processClearCache();

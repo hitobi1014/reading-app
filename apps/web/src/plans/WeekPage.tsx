@@ -7,7 +7,7 @@ import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import {
   processAddDays,
-  processTaskRequest,
+  processSendDone,
   processToday,
   processTypedDate,
   processWeekday,
@@ -49,7 +49,7 @@ export const WeekPage = () => {
         current && { ...current, tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, doneAt } : item)) },
     );
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
-    const response = await processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`);
+    const response = await processSendDone(task, doneAt);
     if (!response?.ok) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 체크해 주세요.' });
     if (request === lastRequest.current) await processLoad();
   };

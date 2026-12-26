@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { processSend } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processDateText, processToday } from '@/tasks/task';
 import {
   type Habit,
   processAmountText,
+  processChangeLog,
   processHabitRequest,
   processLog,
+  processPendingHabits,
   processWeekCount,
 } from './habit';
 
@@ -26,7 +29,7 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void, id?
     if (request !== lastRequest.current) return;
     setIsMissing(!!id && (response?.status === 404 || response?.status === 400));
     setIsFailed(!loaded);
-    if (loaded) setHabits(loaded);
+    if (loaded) setHabits(processPendingHabits(loaded));
   };
 
   useEffect(() => {
@@ -39,36 +42,30 @@ export const useHabits = (setNotice: (notice: NoticeContent | null) => void, id?
     return () => document.removeEventListener('visibilitychange', handleVisible);
   }, []);
 
-  /** 그날의 기록을 바꾼다. amount는 한 양 전체, 한 번 체크로 끝나는 습관이면 null. note를 빼면 전에 쓴 메모를 그대로 둔다. log가 없으면 기록을 지운다 */
+  /** 그날의 기록을 바꾼다. amount는 한 양 전체, 한 번 체크로 끝나는 습관이면 null */
   const handleLog = async (habit: Habit, date: string, log?: { amount: number | null; note?: string | null }) => {
     const request = ++lastRequest.current;
     const before = processLog(habit, date);
-    const others = habit.logs.filter((item) => item.date !== date);
-    // 하루 목표를 바꾸기 전의 주라면 다를 수 있어, 저장한 뒤 서버가 판단한 값으로 바꾼다
-    const isDone = !!log && (log.amount === null || habit.dailyAmount === null || log.amount >= habit.dailyAmount);
-    const changed = {
-      ...habit,
-      logs: log ? [...others, { date, amount: log.amount, note: log.note ?? before?.note ?? null, isDone }] : others,
-      doneCount: habit.doneCount + Number(isDone) - Number(!!before?.isDone),
-    };
+    const changed = processChangeLog(habit, date, log);
+    const isDone = !!processLog(changed, date)?.isDone;
     setHabits((current) => current && current.map((item) => (item.id === habit.id ? changed : item)));
 
     const processText = () => {
       const count = processWeekCount(changed);
       if (count === changed.weekTarget && count > processWeekCount(habit)) return '이번 주 목표를 채웠어요.';
       if (!log?.amount || habit.dailyAmount === null) return '기록했어요.';
-      return isDone
-        ? '하루 목표를 채웠어요.'
-        : `${processAmountText(habit, log.amount)} 했어요.`;
+      return isDone ? '하루 목표를 채웠어요.' : `${processAmountText(habit, log.amount)} 했어요.`;
     };
     setNotice({
       text: `‘${habit.title}’ ${date === processToday() ? '' : `${processDateText(date)} `}${log ? processText() : '기록을 지웠어요.'}`,
       onUndo: () => handleLog(changed, date, before),
     });
 
-    const path = `/${habit.id}/logs/${date}`;
     const sent = queue.current.then(() =>
-      log ? processHabitRequest('PUT', path, { amount: log.amount, note: log.note }) : processHabitRequest('DELETE', path),
+      processSend(log ? 'PUT' : 'DELETE', `/api/habits/${habit.id}/logs/${date}`, {
+        body: log && { amount: log.amount, note: log.note },
+        label: `습관 ‘${habit.title}’ ${processDateText(date)} ${log ? '기록' : '기록 지우기'}`,
+      }),
     );
     queue.current = sent;
     const response = await sent;

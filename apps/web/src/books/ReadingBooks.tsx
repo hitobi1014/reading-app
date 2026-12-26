@@ -4,7 +4,15 @@ import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
-import { type BookListItem, POSITION_UNITS, processBookRequest, processLimit, processPercent, processSortReading } from './book';
+import {
+  type BookListItem,
+  POSITION_UNITS,
+  processBookRequest,
+  processPendingBook,
+  processLimit,
+  processPercent,
+  processSortReading,
+} from './book';
 import { BookCover } from './BookCover';
 import { LogSheet } from './LogSheet';
 import { ProgressBar } from './ProgressBar';
@@ -28,7 +36,7 @@ export const ReadingBooks = ({ onChanged }: Props) => {
   const processLoad = async () => {
     const response = await processBookRequest('GET');
     setIsFailed(!response?.ok);
-    if (response?.ok) setBooks(await response.json());
+    if (response?.ok) setBooks(((await response.json()) as BookListItem[]).map(processPendingBook));
   };
 
   useEffect(() => {

@@ -6,7 +6,7 @@ import { processAddMonths } from '@/goals/goal';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processDateText, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
+import { processDateText, processSendDone, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
@@ -67,9 +67,8 @@ export const CalendarPage = () => {
 
   const handleCheck = async (task: Task, isDone: boolean) => {
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
-    await processSaveTask(task, { doneAt: isDone ? new Date().toISOString() : null }, () =>
-      processTaskRequest(isDone ? 'PUT' : 'DELETE', `/${task.id}/done`),
-    );
+    const doneAt = isDone ? new Date().toISOString() : null;
+    await processSaveTask(task, { doneAt }, () => processSendDone(task, doneAt));
   };
 
   const handleMoveTask = async (task: Task, date: string) => {
