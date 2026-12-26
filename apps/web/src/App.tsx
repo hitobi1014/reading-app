@@ -15,6 +15,7 @@ import { MonthPage } from './plans/MonthPage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
+import { StatsPage } from './stats/StatsPage';
 import type { Theme } from './settings/ThemeSettings';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
@@ -154,6 +155,7 @@ export const App = () => {
               />
             }
           />
+          <Route path="/stats" element={<StatsPage />} />
           <Route path="/me" element={<MePage me={me} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

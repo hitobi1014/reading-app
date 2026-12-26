@@ -12,6 +12,7 @@ import { InvitesController } from './invites/invites.controller.js';
 import { MeController } from './me.controller.js';
 import { PlansController } from './plans/plans.controller.js';
 import { PrismaService } from './prisma.service.js';
+import { StatsController } from './stats/stats.controller.js';
 import { TagsController } from './tasks/tags.controller.js';
 import { TasksController } from './tasks/tasks.controller.js';
 
@@ -31,6 +32,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     BooksController,
     ReadingLogsController,
     NotesController,
+    StatsController,
   ],
   providers: [PrismaService],
 })
