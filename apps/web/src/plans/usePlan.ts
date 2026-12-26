@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { type MonthPlan, processPlanRequest, type WeekPlan } from './plan';
+import { type MonthPlan, processPlanRequest, type WeekPlan, type YearPlan } from './plan';
 
-type Plans = { week: WeekPlan; month: MonthPlan };
+type Plans = { week: WeekPlan; month: MonthPlan; year: YearPlan };
 
 /** changes가 바뀌면 다시 불러온다 */
 export const usePlan = <Period extends keyof Plans>(period: Period, startOn: string, changes: unknown[] = []) => {
   const [plan, setPlan] = useState<Plans[Period] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
-  // 주나 달을 빠르게 넘기거나 여러 개를 체크할 때 마지막 요청의 결과만 반영한다
+  // 주나 달, 해를 빠르게 넘기거나 여러 개를 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
 
   const processLoad = async () => {

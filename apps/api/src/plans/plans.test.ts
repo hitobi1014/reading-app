@@ -320,3 +320,69 @@ test('지난달의 주별 한 일과 진행률의 변화를 보고, 이달의 �
   assert.equal(await processSave({ focusIds: [], resolution: 'ㄱ'.repeat(201) }), 400);
   assert.equal(await processSave({ focusIds: [] }, `/plans/month/${processMonthDate(-1, 2)}`), 400);
 });
+
+test('한 해에 기록한 날과 끝낸 것을 보고, 올해의 목표와 다짐을 정한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const today = processToday().toISOString().slice(0, 10);
+  const year = Number(today.slice(0, 4));
+  const processYear = async (value: number) =>
+    (await (await processRequest(cookie, 'GET', `/plans/year/${value}-01-01`)).json()) as {
+      resolution: string | null;
+      focuses: { id: string; dueOn: string | null; doneOn: string | null; count: number }[];
+      recordedDays: string[];
+      doneGoals: { id: string; doneOn: string }[];
+      taskCount: number;
+      habitCount: number;
+    };
+
+  const goalId = await processId(cookie, '/goals', { title: '이사', startOn: `${year - 2}-01-01`, dueOn: `${year + 1}-01-01` });
+  const guitarId = await processId(cookie, '/habits', {
+    title: '기타',
+    startOn: `${year - 2}-06-01`,
+    frequency: 'WEEKLY',
+    weeklyCount: 3,
+  });
+  // 지지난해 마지막 날, 지난해 첫날과 마지막 날
+  for (const date of [`${year - 2}-12-31`, `${year - 1}-01-01`, `${year - 1}-12-31`]) {
+    assert.equal((await processRequest(cookie, 'PUT', `/habits/${guitarId}/logs/${date}`)).status, 204);
+  }
+  const task = await prisma.task.create({ data: { userId, title: '짐 싸기', goalId, doneAt: new Date() } });
+  await prisma.activityEvent.create({
+    data: { userId, type: 'TASK', refId: task.id, goalId, date: new Date(`${year - 1}-01-01`) },
+  });
+
+  const last = await processYear(year - 1);
+  assert.deepEqual(last.recordedDays, [`${year - 1}-01-01`, `${year - 1}-12-31`]);
+  assert.deepEqual([last.taskCount, last.habitCount, last.doneGoals.length], [1, 2, 0]);
+
+  // 완료한 날은 오늘이고, 다른 값을 고쳐도 그대로이며, 다시 진행하면 비운다
+  const processPatch = async (body: object) => (await processRequest(cookie, 'PATCH', `/goals/${goalId}`, body)).status;
+  assert.equal(await processPatch({ status: 'DONE' }), 204);
+  assert.deepEqual(
+    (await processYear(year)).doneGoals.map(({ id, doneOn }) => [id, doneOn]),
+    [[goalId, today]],
+  );
+  await prisma.goal.update({ where: { id: goalId }, data: { doneOn: new Date(`${year - 1}-05-05`) } });
+  assert.equal(await processPatch({ title: '이사 마치기' }), 204);
+  assert.equal((await processYear(year - 1)).doneGoals[0].doneOn, `${year - 1}-05-05`);
+  assert.equal((await processYear(year)).doneGoals.length, 0);
+  assert.equal(await processPatch({ status: 'ACTIVE' }), 204);
+  assert.equal((await processYear(year - 1)).doneGoals.length, 0);
+
+  const processSave = async (path: string, body: object) =>
+    (await processRequest(cookie, 'PUT', `/plans/year/${path}`, body)).status;
+  assert.equal(await processSave(`${year - 1}-01-01`, { focusIds: [goalId, guitarId], resolution: '끝까지 하기' }), 204);
+  const saved = await processYear(year - 1);
+  assert.equal(saved.resolution, '끝까지 하기');
+  assert.deepEqual(
+    saved.focuses.map(({ id, dueOn, count }) => [id, dueOn, count]),
+    [
+      [goalId, `${year + 1}-01-01`, 0],
+      [guitarId, null, 2],
+    ],
+  );
+  assert.equal(await processSave(`${year}-02-01`, { focusIds: [] }), 400);
+
+  const { cookie: otherCookie } = await processUser();
+  assert.equal((await processRequest(otherCookie, 'PUT', `/plans/year/${year}-01-01`, { focusIds: [goalId] })).status, 400);
+});

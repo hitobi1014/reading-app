@@ -22,6 +22,12 @@ const processMonthStart = (value: string) => {
   return date;
 };
 
+const processYearStart = (value: string) => {
+  const date = processMonthStart(value);
+  if (date.getUTCMonth() !== 0) throw new BadRequestException('한 해는 1월 1일에 시작합니다');
+  return date;
+};
+
 const processDateText = (date: Date) => date.toISOString().slice(0, 10);
 
 const processLine = (value: unknown) => {
@@ -60,6 +66,19 @@ export class PlansController {
     ]);
     const undoneIds = habits.flatMap(processUndoneLogIds);
     return { habits, doneEvents: events.filter(({ refId }) => !undoneIds.includes(refId)) };
+  }
+
+  private async processSavePlan(userId: string, period: 'MONTH' | 'YEAR', startOn: Date, body: unknown) {
+    const input = (body ?? {}) as { focusIds?: unknown; resolution?: unknown };
+    const data = {
+      focusIds: await this.processFocusIds(input.focusIds, userId),
+      resolution: processLine(input.resolution),
+    };
+    await this.prisma.plan.upsert({
+      where: { userId_period_startOn: { userId, period, startOn } },
+      create: { userId, period, startOn, ...data },
+      update: data,
+    });
   }
 
   @Get('week/:startOn')
@@ -256,17 +275,51 @@ export class PlansController {
   @Put('month/:startOn')
   @HttpCode(204)
   async saveMonth(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
+    await this.processSavePlan(req.user.id, 'MONTH', processMonthStart(startOnText), body);
+  }
+
+  @Get('year/:startOn')
+  async getYear(@Req() req: LoginRequest, @Param('startOn') startOnText: string) {
     const userId = req.user.id;
-    const startOn = processMonthStart(startOnText);
-    const input = (body ?? {}) as { focusIds?: unknown; resolution?: unknown };
-    const data = {
-      focusIds: await this.processFocusIds(input.focusIds, userId),
-      resolution: processLine(input.resolution),
-    };
-    await this.prisma.plan.upsert({
-      where: { userId_period_startOn: { userId, period: 'MONTH', startOn } },
-      create: { userId, period: 'MONTH', startOn, ...data },
-      update: data,
+    const startOn = processYearStart(startOnText);
+    const period = { gte: startOn, lt: new Date(Date.UTC(startOn.getUTCFullYear() + 1, 0, 1)) };
+    const [plan, goals, recordedDays, { habits, doneEvents }] = await Promise.all([
+      this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'YEAR', startOn } } }),
+      this.prisma.goal.findMany({ where: { userId }, orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.activityEvent.groupBy({ by: ['date'], where: { userId, date: period }, orderBy: { date: 'asc' } }),
+      this.processDone(userId, period),
+    ]);
+
+    const focuses = (plan?.focusIds ?? []).flatMap((id) => {
+      const goal = goals.find((item) => item.id === id);
+      if (goal) {
+        const doneOn = goal.doneOn && processDateText(goal.doneOn);
+        return { id, type: 'GOAL', title: goal.title, dueOn: processDateText(goal.dueOn), doneOn, count: 0 };
+      }
+      const habit = habits.find((item) => item.id === id);
+      if (!habit) return [];
+      const count = doneEvents.filter(({ refId }) => habit.logs.some((log) => log.id === refId)).length;
+      return { id, type: 'HABIT', title: habit.title, dueOn: null, doneOn: null, count };
     });
+    const taskCount = doneEvents.filter(({ type }) => type === 'TASK').length;
+
+    return {
+      startOn: startOnText,
+      resolution: plan?.resolution ?? null,
+      focuses,
+      /** 할 일, 습관, 숫자, 체성분 중 무엇이든 기록한 날 */
+      recordedDays: recordedDays.map(({ date }) => processDateText(date)),
+      doneGoals: goals.flatMap(({ id, title, doneOn }) =>
+        doneOn && doneOn >= period.gte && doneOn < period.lt ? { id, title, doneOn: processDateText(doneOn) } : [],
+      ),
+      taskCount,
+      habitCount: doneEvents.length - taskCount,
+    };
+  }
+
+  @Put('year/:startOn')
+  @HttpCode(204)
+  async saveYear(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
+    await this.processSavePlan(req.user.id, 'YEAR', processYearStart(startOnText), body);
   }
 }

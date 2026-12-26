@@ -39,6 +39,24 @@ export type MonthPlan = {
   dues: { id: string; title: string; dueOn: string }[];
 };
 
+export type YearPlan = {
+  startOn: string;
+  resolution: string | null;
+  focuses: {
+    id: string;
+    type: 'GOAL' | 'HABIT';
+    title: string;
+    dueOn: string | null;
+    doneOn: string | null;
+    count: number;
+  }[];
+  /** 무엇이든 기록한 날. 날짜 순서 */
+  recordedDays: string[];
+  doneGoals: { id: string; title: string; doneOn: string }[];
+  taskCount: number;
+  habitCount: number;
+};
+
 export const MAX_FOCUS_COUNT = 3;
 
 export const processMonday = (date: string) => processAddDays(date, 1 - processWeekday(date));

@@ -3,7 +3,7 @@ import { NavLink } from 'react-router';
 import { Button } from '@/components/ui/button';
 
 type Props = {
-  /** 한 번에 넘길 단위. '주', '달' */
+  /** 한 번에 넘길 단위. '주', '달', '해' */
   unit: string;
   /** 지금 보는 기간 */
   text: string;
@@ -14,9 +14,10 @@ type Props = {
 const PERIODS = [
   { to: '/plan', label: '주간' },
   { to: '/plan/month', label: '월간' },
+  { to: '/plan/year', label: '연간' },
 ];
 
-/** onMove의 0은 지금이 든 주나 달로 돌아가는 것이다 */
+/** onMove의 0은 지금이 든 주나 달, 해로 돌아가는 것이다 */
 export const PlanHeader = ({ unit, text, isCurrent, onMove }: Props) => (
   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
     <div className="flex items-center gap-3">
@@ -54,7 +55,7 @@ export const PlanHeader = ({ unit, text, isCurrent, onMove }: Props) => (
       </Button>
       {!isCurrent && (
         <Button type="button" variant="ghost" className="text-primary" onClick={() => onMove(0)}>
-          이번 {unit}
+          {unit === '해' ? '올해' : `이번 ${unit}`}
         </Button>
       )}
     </div>

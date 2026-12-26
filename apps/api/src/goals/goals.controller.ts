@@ -107,6 +107,8 @@ const processGoalInput = (body: unknown, current?: Goal) => {
     status,
     startOn,
     dueOn,
+    // 완료한 프로젝트를 고쳐도 처음 완료한 날을 지킨다
+    doneOn: status !== 'DONE' ? null : current?.status === 'DONE' ? current.doneOn : processToday(),
     ...processMeasureInput(body, current),
   };
 };
