@@ -471,3 +471,51 @@ test('읽을 순서를 바꾸면 내 책에만 저장되고, 상태가 바뀌어
     assert.equal((await processRequest(cookie, 'PUT', '/books/order', { ids })).status, 400);
   }
 });
+
+test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const goal = await prisma.goal.create({ data: { userId, title: '글쓰기', startOn: new Date(today), dueOn: new Date(today) } });
+  const bookId = await processId(cookie, '/books', { ...PAPER, format: 'EBOOK', progressUnit: 'PAGE', total: 300 });
+  const path = `/books/${bookId}/notes`;
+  const processNotes = async () =>
+    ((await (await processRequest(cookie, 'GET', `/books/${bookId}`)).json()) as { notes: Record<string, unknown>[] }).notes;
+  const processEvents = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId, type: 'NOTE' } })).map(({ goalId, date }) => [
+      goalId,
+      date.toISOString().slice(0, 10),
+    ]);
+
+  const id = await processId(cookie, path, { type: 'QUOTE', content: ' 새는 알에서\n나오려고 투쟁한다 ', position: 123 });
+  assert.deepEqual(await processNotes(), [
+    { id, type: 'QUOTE', content: '새는 알에서\n나오려고 투쟁한다', position: 123, date: today },
+  ]);
+  assert.equal((await processRequest(cookie, 'PATCH', `/books/${bookId}`, { goalId: goal.id })).status, 204);
+  assert.deepEqual(await processEvents(), [[goal.id, today]]);
+  // 위치를 적은 메모가 있으면 쪽수를 %로 바꾸지 못한다
+  assert.equal((await processRequest(cookie, 'PATCH', `/books/${bookId}`, { progressUnit: 'PERCENT' })).status, 400);
+
+  assert.equal((await processRequest(cookie, 'PATCH', `${path}/${id}`, { type: 'THOUGHT', position: null })).status, 204);
+  const [saved] = await processNotes();
+  assert.deepEqual([saved.type, saved.content, saved.position], ['THOUGHT', '새는 알에서\n나오려고 투쟁한다', null]);
+
+  for (const body of [
+    { type: 'QUOTE', content: '  ' },
+    { type: 'QUOTE', content: 'a'.repeat(5001) },
+    { type: 'WRONG', content: '글' },
+    { type: 'QUOTE', content: '글', position: 301 },
+    { type: 'QUOTE', content: '글', date: '2999-01-01' },
+  ]) {
+    assert.equal((await processRequest(cookie, 'POST', path, body)).status, 400);
+  }
+  const other = await processUser();
+  assert.equal((await processRequest(other.cookie, 'POST', path, { type: 'QUOTE', content: '글' })).status, 404);
+  assert.equal((await processRequest(other.cookie, 'PATCH', `${path}/${id}`, { content: '글' })).status, 404);
+  assert.equal((await processRequest(other.cookie, 'DELETE', `${path}/${id}`)).status, 404);
+
+  assert.equal((await processRequest(cookie, 'DELETE', `${path}/${id}`)).status, 204);
+  assert.deepEqual([await processNotes(), await processEvents()], [[], []]);
+  await processId(cookie, path, { type: 'QUOTE', content: '되돌린 메모', date: yesterday });
+  assert.deepEqual(await processEvents(), [[goal.id, yesterday]]);
+  assert.equal((await processRequest(cookie, 'DELETE', `/books/${bookId}`)).status, 204);
+  assert.deepEqual(await processEvents(), []);
+});
