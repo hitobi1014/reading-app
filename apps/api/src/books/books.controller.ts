@@ -188,10 +188,14 @@ export class BooksController {
   async getBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const saved = await this.prisma.book.findUnique({
       where: { id, userId: req.user.id },
-      include: { ...GOAL_INCLUDE, logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] } },
+      include: {
+        ...GOAL_INCLUDE,
+        logs: { orderBy: [{ date: 'desc' }, { startValue: 'desc' }] },
+        notes: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
+      },
     });
     if (!saved) throw new NotFoundException('책이 없습니다');
-    const { logs, ...book } = saved;
+    const { logs, notes, ...book } = saved;
     return {
       ...processBook(book),
       position: Math.max(0, ...logs.map(({ endValue }) => endValue)),
@@ -200,6 +204,13 @@ export class BooksController {
         date: date.toISOString().slice(0, 10),
         startValue,
         endValue,
+      })),
+      notes: notes.map(({ id, type, content, position, date }) => ({
+        id,
+        type,
+        content,
+        position,
+        date: date.toISOString().slice(0, 10),
       })),
     };
   }
@@ -250,18 +261,25 @@ export class BooksController {
     const goalId = await processGoalId(this.prisma, body, userId);
 
     const { _max: last } = await this.prisma.readingLog.aggregate({ where: { bookId: id, userId }, _max: { endValue: true } });
+    if (data.progressUnit !== book.progressUnit) {
+      const placedNote = await this.prisma.note.findFirst({ where: { bookId: id, userId, position: { not: null } } });
+      if (last.endValue !== null || placedNote) throw new BadRequestException('기록을 남긴 책은 기록 단위를 바꿀 수 없습니다');
+    }
     if (last.endValue !== null) {
-      if (data.progressUnit !== book.progressUnit) throw new BadRequestException('기록을 남긴 책은 기록 단위를 바꿀 수 없습니다');
       if (data.progressUnit !== 'PERCENT' && data.total !== null && data.total < last.endValue) {
         throw new BadRequestException('전체 분량은 읽은 위치보다 작을 수 없습니다');
       }
     }
 
     await this.prisma.$transaction(async (tx) => {
-      const { goalId: newGoalId, logs } = await tx.book.update({
+      const {
+        goalId: newGoalId,
+        logs,
+        notes,
+      } = await tx.book.update({
         where,
         data: { ...data, goalId },
-        include: { logs: { select: { id: true } } },
+        include: { logs: { select: { id: true } }, notes: { select: { id: true } } },
       });
       const event = { userId, type: 'FINISH' as const, refId: id };
       if (data.status !== 'FINISHED' || !data.finishedOn) {
@@ -278,7 +296,11 @@ export class BooksController {
       }
       if (newGoalId !== book.goalId) {
         await tx.activityEvent.updateMany({
-          where: { userId, type: { in: ['READING', 'FINISH'] }, refId: { in: [id, ...logs.map((log) => log.id)] } },
+          where: {
+            userId,
+            type: { in: ['READING', 'FINISH', 'NOTE'] },
+            refId: { in: [id, ...[...logs, ...notes].map((item) => item.id)] },
+          },
           data: { goalId: newGoalId },
         });
       }
@@ -291,8 +313,13 @@ export class BooksController {
     const userId = req.user.id;
     await this.prisma.$transaction(async (tx) => {
       const logs = await tx.readingLog.findMany({ where: { bookId: id, userId }, select: { id: true, date: true } });
+      const notes = await tx.note.findMany({ where: { bookId: id, userId }, select: { id: true } });
       await tx.activityEvent.deleteMany({
-        where: { userId, type: { in: ['READING', 'FINISH'] }, refId: { in: [id, ...logs.map((log) => log.id)] } },
+        where: {
+          userId,
+          type: { in: ['READING', 'FINISH', 'NOTE'] },
+          refId: { in: [id, ...[...logs, ...notes].map((item) => item.id)] },
+        },
       });
       const { count } = await tx.book.deleteMany({ where: { id, userId } });
       if (count === 0) throw new NotFoundException('책이 없습니다');

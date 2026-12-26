@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { type Book, processBookRequest } from './book';
+import { type BookDetail, processBookRequest } from './book';
 
-type Props = { book: Book; onDeleted: () => void };
+type Props = { book: BookDetail; onDeleted: () => void };
 
 export const BookDeleteButton = ({ book, onDeleted }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -44,7 +44,7 @@ export const BookDeleteButton = ({ book, onDeleted }: Props) => {
         <div className="grid min-w-0 gap-4">
           <p className="font-semibold wrap-anywhere">{book.title}</p>
           <DialogDescription className="text-base">
-            {book.position > 0 && '독서 기록도 함께 사라져요. '}삭제한 책은 되돌릴 수 없어요.
+            {(book.logs.length > 0 || book.notes.length > 0) && '독서 기록과 메모도 함께 사라져요. '}삭제한 책은 되돌릴 수 없어요.
           </DialogDescription>
           <p role="alert" className="text-destructive empty:hidden">
             {message}

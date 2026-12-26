@@ -32,7 +32,16 @@ export type ReadingLog = {
 
 export type BookListItem = Book & { lastLogAt: string | null };
 
-export type BookDetail = Book & { logs: ReadingLog[] };
+export type Note = {
+  id: string;
+  type: 'QUOTE' | 'THOUGHT';
+  content: string;
+  /** 책의 기록 단위로 적은 위치. 적지 않았으면 null */
+  position: number | null;
+  date: string;
+};
+
+export type BookDetail = Book & { logs: ReadingLog[]; notes: Note[] };
 
 export type SearchItem = Pick<Book, 'title' | 'author' | 'publisher' | 'isbn13' | 'coverUrl' | 'sourceUrl' | 'total'> & {
   publishedOn: string | null;
@@ -53,6 +62,11 @@ export const BOOK_FORMATS = [
   { value: 'EBOOK', label: '전자책', unit: 'PERCENT' },
   { value: 'AUDIOBOOK', label: '오디오북', unit: 'MINUTE' },
   { value: 'WEB_NOVEL', label: '웹소설', unit: 'EPISODE' },
+] as const;
+
+export const NOTE_TYPES = [
+  { value: 'QUOTE', label: '인용구' },
+  { value: 'THOUGHT', label: '내 생각' },
 ] as const;
 
 /** 전체 분량을 세는 단위 */

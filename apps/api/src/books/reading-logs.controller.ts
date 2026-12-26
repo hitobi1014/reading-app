@@ -20,8 +20,11 @@ import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { MAX_TOTAL, processIsStatus } from './books.controller.js';
 
-const processIsPosition = (value: unknown): value is number =>
+export const processIsPosition = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && Number(value.toFixed(2)) === value;
+
+/** 끝까지 읽었을 때의 위치. 전체 분량을 모르면 받을 수 있는 가장 큰 값 */
+export const processLimit = ({ progressUnit, total }: Book) => (progressUnit === 'PERCENT' ? 100 : (total ?? MAX_TOTAL));
 
 // 요청에 없는 값은 saved에 있던 값을 쓰고, 새 기록이면 가장 멀리 읽은 위치에서 시작한다
 const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, saved?: ReadingLog) => {
@@ -31,7 +34,7 @@ const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, sav
 
   const startValue = input.startValue ?? saved?.startValue ?? Math.max(0, ...book.logs.map((log) => log.endValue));
   const endValue = input.endValue ?? saved?.endValue;
-  const limit = book.progressUnit === 'PERCENT' ? 100 : (book.total ?? MAX_TOTAL);
+  const limit = processLimit(book);
   if (!processIsPosition(startValue) || !processIsPosition(endValue) || endValue <= startValue || endValue > limit) {
     throw new BadRequestException(`읽은 위치는 시작보다 크고 ${limit}보다 크지 않은 숫자이며, 소수는 두 자리까지입니다`);
   }

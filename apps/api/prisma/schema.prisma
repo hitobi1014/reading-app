@@ -47,6 +47,7 @@ model User {
   tags           Tag[]
   books          Book[]
   readingLogs    ReadingLog[]
+  notes          Note[]
   activityEvents ActivityEvent[]
 
   @@unique([provider, providerUserId])
@@ -289,6 +290,30 @@ model Plan {
   @@unique([userId, period, startOn])
 }
 
+enum NoteType {
+  /// 인용구
+  QUOTE
+  /// 내 생각
+  THOUGHT
+}
+
+model Note {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String   @db.Uuid
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  type      NoteType
+  content   String
+  /// 책의 기록 단위(쪽, %, 분, 화)로 적는다. 적지 않으면 비어 있다
+  position  Float?
+  date      DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([bookId])
+  @@index([userId, date])
+}
+
 enum ActivityType {
   TASK
   GOAL_LOG
@@ -296,6 +321,7 @@ enum ActivityType {
   HABIT_LOG
   READING
   FINISH
+  NOTE
 }
 
 /// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록, 독서 기록이고, FINISH는 책이다
@@ -364,6 +390,7 @@ model Book {
   goal         Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
   logs         ReadingLog[]
+  notes        Note[]
 
   @@unique([userId, isbn13])
 }

@@ -19,6 +19,7 @@ import { BookCover } from './BookCover';
 import { BookDeleteButton } from './BookDeleteButton';
 import { BookDialog } from './BookDialog';
 import { LogSheet } from './LogSheet';
+import { Notes } from './Notes';
 import { ProgressCard } from './ProgressCard';
 import { ReadingLogs } from './ReadingLogs';
 import { StartSheet } from './StartSheet';
@@ -165,6 +166,7 @@ export const BookPage = () => {
               </Button>
             )}
           </div>
+          {(shownBook.status !== 'PLANNED' || shownBook.notes.length > 0) && <Notes book={shownBook} onChanged={handleChanged} />}
           {shownBook.logs.length > 0 && (
             <ReadingLogs book={shownBook} onEdit={(log) => setLogging({ log })} onChanged={handleChanged} />
           )}

@@ -6,13 +6,22 @@ import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
 import { GoalPicker } from '@/tasks/GoalPicker';
 import { processToday } from '@/tasks/task';
-import { type Book, BOOK_FORMATS, BOOK_STATUSES, processBookRequest, processNowTime, type SearchItem, TOTAL_UNITS } from './book';
+import {
+  type Book,
+  type BookDetail,
+  BOOK_FORMATS,
+  BOOK_STATUSES,
+  processBookRequest,
+  processNowTime,
+  type SearchItem,
+  TOTAL_UNITS,
+} from './book';
 import { BookCover } from './BookCover';
 import { TimeInput } from './TimeInput';
 
 type Props = {
   /** 고칠 책. 없으면 새로 추가한다 */
-  book?: Book;
+  book?: BookDetail;
   /** 검색해서 고른 책 */
   item?: SearchItem;
   /** 직접 입력할 때 미리 채울 제목 */
@@ -45,7 +54,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [message, setMessage] = useState('');
   const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
   // 남긴 기록의 뜻이 달라지지 않게 기록 단위는 그대로 둔다
-  const isUnitFixed = !!book?.position;
+  const isUnitFixed = !!book && (book.position > 0 || book.notes.some(({ position }) => position !== null));
   const isTotalWrong = total !== null && !(Number.isInteger(total) && total > 0 && total <= MAX_TOTAL);
   const startShown = startedOn ?? (status === 'READING' ? today : null);
   const isFinished = status === 'FINISHED';
