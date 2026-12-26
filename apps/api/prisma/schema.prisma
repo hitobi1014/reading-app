@@ -49,6 +49,9 @@ model User {
   readingLogs    ReadingLog[]
   notes          Note[]
   activityEvents ActivityEvent[]
+  badges         Badge[]
+  /// 화면에서 확인한 가장 높은 레벨. 지금 레벨이 더 높으면 새 레벨을 알린다
+  seenLevel      Int             @default(1)
 
   @@unique([provider, providerUserId])
 }
@@ -339,6 +342,19 @@ model ActivityEvent {
 
   @@unique([type, refId])
   @@index([userId, date])
+}
+
+/// 한번 열린 배지. 기록을 지워도 남는다
+model Badge {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// FIRST_NOTE, STREAK_7, SCIENCE_10처럼 조건을 나타내는 이름
+  key       String
+  isSeen    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, key])
 }
 
 enum BookFormat {
