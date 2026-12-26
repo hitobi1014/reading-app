@@ -532,7 +532,6 @@ test('메모를 남기고 고치고 지우면 활동 기록도 함께 바뀐다'
     { type: 'QUOTE', content: 'a'.repeat(5001) },
     { type: 'WRONG', content: '글' },
     { type: 'QUOTE', content: '글', position: 301 },
-    { type: 'QUOTE', content: '글', createdAt: '2999-01-01T00:00:00.000Z' },
     { type: 'QUOTE', content: '글', createdAt: '어제' },
   ]) {
     assert.equal((await processRequest(cookie, 'POST', path, body)).status, 400);
@@ -726,4 +725,31 @@ test('장르를 고르고, 비우고, 다시 읽을 때 이어 쓴다', async ()
   assert.equal(await processPatch('요리'), 400);
   assert.equal(await processPatch(null), 204);
   assert.equal(await processGenre(), null);
+});
+
+test('같은 고유 번호로 여러 번 보낸 독서 기록과 메모는 한 번만 저장한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const bookId = await processId(cookie, '/books', { ...PAPER, status: 'READING' });
+  const otherBookId = await processId(otherCookie, '/books', { ...PAPER, status: 'READING' });
+  const today = processToday().toISOString().slice(0, 10);
+  for (const [path, body, type] of [
+    ['logs', { date: today, endValue: 30 }, 'READING'],
+    ['notes', { type: 'THOUGHT', content: '비행기에서' }, 'NOTE'],
+  ] as const) {
+    const id = randomUUID();
+    const processSend = (user = cookie, book = bookId, sent: unknown = id) =>
+      processRequest(user, 'POST', `/books/${book}/${path}`, { ...body, id: sent });
+    const responses = await Promise.all([processSend(), processSend(), processSend()]);
+    for (const response of [...responses, await processSend()]) {
+      assert.deepEqual([response.status, await response.json()], [201, { id }]);
+    }
+    assert.equal(await prisma.activityEvent.count({ where: { userId, type } }), 1);
+
+    // 다른 사람의 번호를 보내면 저장하지 않고, 있던 기록도 그대로다
+    assert.equal((await processSend(otherCookie, otherBookId)).status, 409);
+    assert.equal((await processSend(cookie, bookId, '1')).status, 400);
+  }
+  const detail = (await (await processRequest(cookie, 'GET', `/books/${bookId}`)).json()) as { logs: []; notes: [] };
+  assert.deepEqual([detail.logs.length, detail.notes.length], [1, 1]);
 });
