@@ -3,7 +3,13 @@ import { LoginGuard, type LoginRequest } from './auth/login.guard.js';
 import { ThemeColor, ThemeMode, type User } from './generated/prisma/client.js';
 import { PrismaService } from './prisma.service.js';
 
-const processMe = ({ nickname, role, themeColor, themeMode }: User) => ({ nickname, role, themeColor, themeMode });
+const processMe = ({ id, nickname, role, themeColor, themeMode }: User) => ({
+  id,
+  nickname,
+  role,
+  themeColor,
+  themeMode,
+});
 
 const processThemeColor = (value: unknown) => {
   const color = Object.values(ThemeColor).find((item) => item === value);
