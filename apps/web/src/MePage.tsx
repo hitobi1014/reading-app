@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ChartColumn, ChevronRight, Settings } from 'lucide-react';
+import { Award, ChartColumn, ChevronRight, Settings } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { AdminInvites } from './AdminInvites';
@@ -17,7 +17,8 @@ export const MePage = ({ me }: Props) => {
 
   // 축하 화면을 한 번 보여 줬으니 다음에 들어올 때는 보이지 않는다
   useEffect(() => {
-    if (level && level.level > level.seenLevel) void fetch('/api/level/seen', { method: 'PUT' }).catch(() => null);
+    if (level && (level.level > level.seenLevel || level.badges.some(({ isSeen }) => !isSeen)))
+      void fetch('/api/level/seen', { method: 'PUT' }).catch(() => null);
   }, [level]);
 
   return (
@@ -38,6 +39,7 @@ export const MePage = ({ me }: Props) => {
           )}
           <ul className={LIST_CLASS}>
             {[
+              { to: '/badges', label: '컬렉션', Icon: Award },
               { to: '/stats', label: '통계', Icon: ChartColumn },
               { to: '/settings', label: '설정', Icon: Settings },
             ].map(({ to, label, Icon }) => (
