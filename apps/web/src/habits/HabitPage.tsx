@@ -8,7 +8,6 @@ import { processLongDate, processValueText } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processCalendarDate, processDateValue, processToday } from '@/tasks/task';
-import { AmountDialog } from './AmountDialog';
 import {
   processEndOn,
   processFrequencyText,
@@ -16,11 +15,14 @@ import {
   processIsEnded,
   processLog,
   processWeekCount,
-  processWeekTarget,
+  processHabitRequest,
 } from './habit';
 import { HabitDeleteButton } from './HabitDeleteButton';
 import { HabitDialog } from './HabitDialog';
+import { LogDialog } from './LogDialog';
 import { useHabits } from './useHabits';
+
+const RECENT_COUNT = 5;
 
 export const HabitPage = () => {
   const { id } = useParams();
@@ -28,9 +30,10 @@ export const HabitPage = () => {
   const isFromToday = !!useLocation().state?.isFromToday;
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed, isMissing, processLoad, handleLog } = useHabits(setNotice, id);
+  const [isAllShown, setIsAllShown] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  /** 양을 쓰려고 고른 날 */
-  const [countingDate, setCountingDate] = useState<string | null>(null);
+  /** 양이나 메모를 쓰려고 고른 날 */
+  const [loggingDate, setLoggingDate] = useState<string | null>(null);
 
   const today = processToday();
   const habit = isMissing ? undefined : habits?.[0];
@@ -39,9 +42,22 @@ export const HabitPage = () => {
 
   const handleDay = (date: string) => {
     if (!habit) return;
-    if (habit.dailyAmount !== null) setCountingDate(date);
+    if (habit.dailyAmount !== null) setLoggingDate(date);
     else void handleLog(habit, date, processLog(habit, date) ? undefined : { amount: null });
   };
+
+  const handlePause = async (isPaused: boolean) => {
+    const response = await processHabitRequest('PUT', `/${id}/paused`, { isPaused });
+    const text = isPaused ? '이번 주부터 쉬어요.' : '다시 시작했어요.';
+    setNotice(
+      response?.ok
+        ? { text, onUndo: () => handlePause(!isPaused) }
+        : { text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' },
+    );
+    if (response?.ok) await processLoad();
+  };
+
+  const logs = habit?.logs.toSorted((a, b) => b.date.localeCompare(a.date)) ?? [];
 
   return (
     <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
@@ -78,6 +94,16 @@ export const HabitPage = () => {
       ) : (
         <LoadState name="습관을" isLoaded={!!habit} isFailed={isFailed} onRetry={processLoad} />
       )}
+      {habit?.isPaused && !processIsEnded(habit) && (
+        <section aria-label="쉬는 중" className="grid gap-3 rounded-md border bg-card p-4">
+          <p>
+            <strong>쉬는 중이에요.</strong> 오늘 화면에 보이지 않고, 쉬는 주는 이어진 주를 끊지 않아요.
+          </p>
+          <Button type="button" onClick={() => handlePause(false)}>
+            다시 시작
+          </Button>
+        </section>
+      )}
       {habit && habit.startOn > today && (
         <p>아직 시작하지 않았어요. {processLongDate(habit.startOn)}부터 체크할 수 있어요.</p>
       )}
@@ -85,9 +111,10 @@ export const HabitPage = () => {
         <section className="grid gap-3">
           <h2 className="text-xl">
             지금까지 {habit.doneCount}일
-            {!processIsEnded(habit) && (
+            {!processIsEnded(habit) && !habit.isPaused && (
               <span className="ml-2 font-sans text-base font-normal text-muted-foreground">
-                이번 주 {processWeekCount(habit)}/{processWeekTarget(habit)}일
+                이번 주 {processWeekCount(habit)}/{habit.weekTarget}일
+                {habit.streakWeeks > 0 && `, ${habit.streakWeeks}주 이어짐`}
               </span>
             )}
           </h2>
@@ -115,6 +142,43 @@ export const HabitPage = () => {
           <p className="text-sm text-muted-foreground">시작일 전에 한 것도 남기려면 ‘수정’에서 시작일을 앞당겨 주세요.</p>
         </section>
       )}
+      {logs.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-xl">기록과 메모</h2>
+          <ul className="divide-y rounded-md border bg-card">
+            {logs.slice(0, isAllShown ? undefined : RECENT_COUNT).map(({ date, amount, note }) => (
+              <li key={date}>
+                <button
+                  type="button"
+                  onClick={() => setLoggingDate(date)}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                >
+                  <span className="grid min-w-0 flex-1">
+                    <span className="text-sm text-muted-foreground">{processLongDate(date)}</span>
+                    <span className={`wrap-anywhere ${note ? '' : 'text-muted-foreground'}`}>{note || '메모 쓰기'}</span>
+                  </span>
+                  {amount !== null && habit && (
+                    <strong className="shrink-0 tabular-nums">{processValueText(amount, habit.unit)}</strong>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!isAllShown && logs.length > RECENT_COUNT && (
+            <Button type="button" variant="ghost" onClick={() => setIsAllShown(true)}>
+              기록 {logs.length}개 모두 보기
+            </Button>
+          )}
+        </section>
+      )}
+      {habit && !habit.isPaused && !processIsEnded(habit) && (
+        <section className="flex items-center justify-between gap-3 border-t pt-6">
+          <p className="text-muted-foreground">바쁘거나 아플 때는 쉬어도 이어진 주가 끊기지 않아요.</p>
+          <Button type="button" variant="outline" onClick={() => handlePause(true)}>
+            이번 주부터 쉬기
+          </Button>
+        </section>
+      )}
       {isEditing && habit && (
         <HabitDialog
           habit={habit}
@@ -126,14 +190,14 @@ export const HabitPage = () => {
           }}
         />
       )}
-      {habit && countingDate && (
-        <AmountDialog
+      {habit && loggingDate && (
+        <LogDialog
           habit={habit}
-          date={countingDate}
-          onClose={() => setCountingDate(null)}
+          date={loggingDate}
+          onClose={() => setLoggingDate(null)}
           onSave={(log) => {
-            setCountingDate(null);
-            void handleLog(habit, countingDate, log);
+            setLoggingDate(null);
+            void handleLog(habit, loggingDate, log);
           }}
         />
       )}

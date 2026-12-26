@@ -41,7 +41,7 @@ export const TodayPage = () => {
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
   const doneHabits = habits?.filter((habit) => processLog(habit, today)?.isDone) ?? [];
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
-  const activeHabits = habits?.filter((habit) => processIsActive(habit, habitDate)) ?? [];
+  const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
   // 쉬는 날에 한 것도 보여 준다
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));

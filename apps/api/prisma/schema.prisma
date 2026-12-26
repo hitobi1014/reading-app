@@ -230,6 +230,8 @@ model HabitTarget {
   intervalDays Int?
   /// 하루에 채울 양. 비어 있으면 한 번 체크로 끝난다
   dailyAmount  Float?
+  /// 쉬는 중인 주는 이어진 주에 세지도, 끊지도 않는다
+  isPaused     Boolean        @default(false)
 
   @@unique([habitId, weekStartOn])
 }
@@ -242,6 +244,7 @@ model HabitLog {
   date      DateTime @db.Date
   /// 그날 한 양. 한 번 체크로 끝나는 습관이면 비어 있다
   amount    Float?
+  note      String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([habitId, date])

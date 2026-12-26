@@ -22,6 +22,7 @@ import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-
 const MAX_DURATION_DAYS = 3650;
 const MAX_INTERVAL_DAYS = 365;
 const MAX_UNIT_LENGTH = 10;
+const MAX_NOTE_LENGTH = 100;
 
 const processCount = (value: unknown, min: number, max: number, name: string) => {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
@@ -73,20 +74,65 @@ const processHabitInput = (body: unknown) => {
   };
 };
 
+// 보내지 않으면 undefined라서 전에 쓴 메모가 그대로 남는다
+const processNote = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (value !== null && (typeof value !== 'string' || value.length > MAX_NOTE_LENGTH)) {
+    throw new BadRequestException(`메모는 ${MAX_NOTE_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return value?.trim() || null;
+};
+
 const HABIT_INCLUDE = {
   targets: { orderBy: { weekStartOn: 'desc' } },
   logs: { orderBy: { date: 'asc' } },
 } satisfies Prisma.HabitInclude;
 
-const processHabit = (habit: Prisma.HabitGetPayload<{ include: typeof HABIT_INCLUDE }>) => {
+type HabitWithLogs = Prisma.HabitGetPayload<{ include: typeof HABIT_INCLUDE }>;
+
+// 그 주에 해야 하는 날의 수. 시작하거나 끝나는 주는 습관을 하는 날만 센다
+const processWeekTarget = ({ startOn, durationDays, targets }: HabitWithLogs, week: number) => {
+  const { frequency, weekdays, weeklyCount, intervalDays } =
+    targets.find(({ weekStartOn }) => weekStartOn.getTime() <= week) ?? targets.at(-1)!;
+  const start = startOn.getTime();
+  const end = durationDays ? start + durationDays * DAY : Infinity;
+  const days = [1, 2, 3, 4, 5, 6, 7].filter((day) => {
+    const time = week + (day - 1) * DAY;
+    return time >= start && time < end;
+  });
+  if (frequency === 'WEEKLY') return Math.min(weeklyCount!, days.length);
+  if (frequency === 'DAYS') return days.filter((day) => weekdays.includes(day)).length;
+  return days.filter((day) => (week + (day - 1) * DAY - start) % (intervalDays! * DAY) === 0).length;
+};
+
+// 이번 주부터 거꾸로, 목표를 채운 주가 몇 주 이어졌는지 센다
+const processStreakWeeks = (habit: HabitWithLogs, doneDates: string[]) => {
+  const processIsPaused = (week: number) =>
+    habit.targets.find(({ weekStartOn }) => weekStartOn.getTime() <= week)?.isPaused ?? false;
+  const doneWeeks = doneDates.map((date) => processWeekStart(new Date(date)).getTime());
+  const thisWeek = processWeekStart(processToday()).getTime();
+  const firstWeek = processWeekStart(habit.startOn).getTime();
+  let streak = 0;
+  for (let week = thisWeek; week >= firstWeek; week -= 7 * DAY) {
+    const target = processWeekTarget(habit, week);
+    if (!target || processIsPaused(week)) continue;
+    if (doneWeeks.filter((done) => done === week).length >= target) streak += 1;
+    // 이번 주는 아직 채울 수 있고, 쉬다가 다시 시작한 첫 주는 남은 날이 모자랄 수 있어 끊지 않는다
+    else if (week !== thisWeek && !processIsPaused(week - 7 * DAY)) break;
+  }
+  return streak;
+};
+
+const processHabit = (habit: HabitWithLogs) => {
   const { id, title, startOn, durationDays, unit, step, targets } = habit;
-  const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount } = targets[0];
-  const logs = habit.logs.map(({ date, amount }) => {
+  const { frequency, weekdays, weeklyCount, intervalDays, dailyAmount, isPaused } = targets[0];
+  const logs = habit.logs.map(({ date, amount, note }) => {
     // 그 주에 쓰던 하루 목표로 판단한다. 습관을 만들기 전의 주에는 처음 목표를 쓴다
     const target = targets.find(({ weekStartOn }) => weekStartOn <= date) ?? targets.at(-1)!;
     const isDone = amount === null || target.dailyAmount === null || amount >= target.dailyAmount;
-    return { date: date.toISOString().slice(0, 10), amount, isDone };
+    return { date: date.toISOString().slice(0, 10), amount, note, isDone };
   });
+  const doneDates = logs.filter(({ isDone }) => isDone).map(({ date }) => date);
   return {
     id,
     title,
@@ -99,7 +145,10 @@ const processHabit = (habit: Prisma.HabitGetPayload<{ include: typeof HABIT_INCL
     dailyAmount,
     unit,
     step,
-    doneCount: logs.filter(({ isDone }) => isDone).length,
+    isPaused,
+    weekTarget: processWeekTarget(habit, processWeekStart(processToday()).getTime()),
+    streakWeeks: processStreakWeeks(habit, doneDates),
+    doneCount: doneDates.length,
     logs,
   };
 };
@@ -146,7 +195,8 @@ export class HabitsController {
   async updateHabit(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     const where = { id, userId: req.user.id };
     const { habit, target } = processHabitInput(body);
-    if (!(await this.prisma.habit.findUnique({ where }))) throw new NotFoundException('습관이 없습니다');
+    const saved = await this.prisma.habit.findUnique({ where, include: HABIT_INCLUDE });
+    if (!saved) throw new NotFoundException('습관이 없습니다');
     const weekStartOn = processWeekStart(processToday());
     await this.prisma.habit.update({
       where,
@@ -155,11 +205,28 @@ export class HabitsController {
         targets: {
           upsert: {
             where: { habitId_weekStartOn: { habitId: id, weekStartOn } },
-            create: { ...target, weekStartOn },
+            create: { ...target, weekStartOn, isPaused: saved.targets[0].isPaused },
             update: target,
           },
         },
       },
+    });
+  }
+
+  // 이번 주부터 쉬거나 다시 시작한다
+  @Put(':id/paused')
+  @HttpCode(204)
+  async updatePaused(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { isPaused } = (body ?? {}) as Record<string, unknown>;
+    if (typeof isPaused !== 'boolean') throw new BadRequestException('쉴지 다시 시작할지 정해 주세요');
+    const habit = await this.prisma.habit.findUnique({ where: { id, userId: req.user.id }, include: HABIT_INCLUDE });
+    if (!habit) throw new NotFoundException('습관이 없습니다');
+    const { id: _, ...target } = habit.targets[0];
+    const weekStartOn = processWeekStart(processToday());
+    await this.prisma.habitTarget.upsert({
+      where: { habitId_weekStartOn: { habitId: id, weekStartOn } },
+      create: { ...target, weekStartOn, isPaused },
+      update: { isPaused },
     });
   }
 
@@ -192,13 +259,15 @@ export class HabitsController {
     if (date < startOn || (durationDays && date.getTime() >= startOn.getTime() + durationDays * DAY)) {
       throw new BadRequestException('습관을 하는 기간이 아닙니다');
     }
-    const amount = targets[0].dailyAmount === null ? null : processAmount((body as { amount?: unknown } | undefined)?.amount);
+    const input = (body ?? {}) as Record<string, unknown>;
+    const amount = targets[0].dailyAmount === null ? null : processAmount(input.amount);
+    const note = processNote(input.note);
 
     await this.prisma.$transaction(async (tx) => {
       const log = await tx.habitLog.upsert({
         where: { habitId_date: { habitId: id, date } },
-        create: { habitId: id, date, amount },
-        update: { amount },
+        create: { habitId: id, date, amount, note },
+        update: { amount, note },
       });
       await tx.activityEvent.upsert({
         where: { type_refId: { type: 'HABIT_LOG', refId: log.id } },
