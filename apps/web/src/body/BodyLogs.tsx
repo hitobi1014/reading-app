@@ -195,7 +195,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
                 <li key={log.date} className="flex items-center pr-1">
                   <button
                     type="button"
-                    aria-label={`${processLongDate(log.date)} 기록 고치기`}
+                    aria-label={`${processLongDate(log.date)} 기록 수정`}
                     className="grid min-h-14 min-w-0 flex-1 cursor-pointer content-center px-4 py-2 text-left hover:bg-accent/50"
                     onClick={() => {
                       processPickDate(log.date);

@@ -94,15 +94,16 @@ model Goal {
   targetValue Float?
   tasks       Task[]
   logs        GoalLog[]
+  milestones  Milestone[]
   createdAt   DateTime    @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
 }
 
 model Task {
-  id          String    @id @default(uuid()) @db.Uuid
-  userId      String    @db.Uuid
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   description String?
   /// 1 중요하고 급함, 2 중요함, 3 급함, 4 둘 다 아님
@@ -110,21 +111,38 @@ model Task {
   /// 같은 중요도 안에서 끌어서 정한 순서. 아직 정하지 않았으면 비어 있고 맨 뒤에 온다
   sortOrder   Int?
   tags        Tag[]
-  goalId      String?   @db.Uuid
-  goal        Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  date        DateTime? @db.Date
+  goalId      String?    @db.Uuid
+  goal        Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  /// goalId가 가리키는 프로젝트의 중간 목표
+  milestoneId String?    @db.Uuid
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  date        DateTime?  @db.Date
   /// DAILY, WEEKLY:1,3 (월요일이 1), MONTHLY:31, YEARLY:12-26 중 하나. WEEKLY/2:1처럼 쓰면 2주마다
   repeatRule  String?
-  doneAt      DateTime? @db.Timestamptz(3)
+  doneAt      DateTime?  @db.Timestamptz(3)
   /// 반복으로 생긴 할 일이면, 완료해서 이 할 일을 만든 앞의 할 일
-  previousId  String?   @unique @db.Uuid
-  previous    Task?     @relation("Repeat", fields: [previousId], references: [id], onDelete: SetNull)
-  next        Task?     @relation("Repeat")
+  previousId  String?    @unique @db.Uuid
+  previous    Task?      @relation("Repeat", fields: [previousId], references: [id], onDelete: SetNull)
+  next        Task?      @relation("Repeat")
   /// 앞의 할 일의 완료를 취소할 때, 손댄 할 일은 지우지 않기 위해 남긴다
-  isEdited    Boolean   @default(false)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  isEdited    Boolean    @default(false)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
 
   @@index([userId, doneAt])
+  @@index([goalId])
+  @@index([milestoneId])
+}
+
+/// 큰 프로젝트를 나눈 중간 목표. 날짜 순서로 보여 준다
+model Milestone {
+  id        String   @id @default(uuid()) @db.Uuid
+  goalId    String   @db.Uuid
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title     String
+  dueOn     DateTime @db.Date
+  tasks     Task[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
   @@index([goalId])
 }
 

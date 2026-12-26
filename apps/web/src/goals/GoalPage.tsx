@@ -11,9 +11,11 @@ import { processTaskRequest, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
 import { type GoalDetail, processGoalLabel, processGoalRequest, processHasTarget, processIsOpen, processLongDate, processNumberText } from './goal';
 import { GoalBar } from './GoalBar';
+import { GoalDeleteButton } from './GoalDeleteButton';
 import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
 import { GoalLogs } from './GoalLogs';
+import { Milestones } from './Milestones';
 
 export const GoalPage = () => {
   const { id } = useParams();
@@ -74,6 +76,11 @@ export const GoalPage = () => {
   const label = goal && processGoalLabel(goal);
   const open = goal?.tasks.filter(({ doneAt }) => !doneAt) ?? [];
   const done = goal?.tasks.filter(({ doneAt }) => doneAt) ?? [];
+  // 중간 목표에 묶은 할 일은 그 아래에 보여 주므로 따로 모은 목록에서는 뺀다
+  const looseOpen = open.filter(({ milestone }) => !milestone);
+  const looseDone = done.filter(({ milestone }) => !milestone);
+  // 날짜가 빠른 중간 목표의 할 일부터 권한다
+  const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
 
   return (
@@ -85,13 +92,16 @@ export const GoalPage = () => {
             목표
           </Link>
           {goal && !isMissing && (
-            <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
-              고치기
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+                수정
+              </Button>
+              <GoalDeleteButton goal={goal} onDeleted={() => navigate('/goals', { replace: true })} />
+            </div>
           )}
         </div>
         {goal && !isMissing && (
-          <div>
+          <div className="grid gap-1">
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
@@ -125,7 +135,7 @@ export const GoalPage = () => {
               {goal.status === 'ACTIVE' && (processHasTarget(goal) || goal.percent === null ? '어요.' : '고, ')}
               {!processHasTarget(goal) && goal.percent !== null && `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
             </p>
-            {isBehind && open.length > 0 && <p>다음으로 ‘{open[0].title}’부터 해 보세요.</p>}
+            {isBehind && next && <p>다음으로 ‘{next.title}’부터 해 보세요.</p>}
             {goal.pace === 'OVERDUE' && (
               <div className="grid gap-3 border-t pt-4">
                 <p>목표일이 지났어요. 다 했으면 완료하고, 더 필요하면 기간을 늘려 주세요.</p>
@@ -151,26 +161,27 @@ export const GoalPage = () => {
               <LazyDescriptionField key={goal.memo} name="메모와 링크" description={goal.memo} />
             </section>
           )}
+          <Milestones goal={goal} onCheck={handleCheck} onSaved={handleSaved} />
           <section className="grid gap-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl">할 일</h2>
+              <h2 className="text-xl">{goal.milestones.length ? '그 밖의 할 일' : '할 일'}</h2>
               <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
             </div>
-            {open.length > 0 ? (
-              <TaskList tasks={open} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+            {looseOpen.length > 0 ? (
+              <TaskList tasks={looseOpen} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
             ) : (
               <p className="text-muted-foreground">
-                {done.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
+                {goal.tasks.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
               </p>
             )}
             {!processHasTarget(goal) && open.some(({ repeatRule }) => repeatRule) && (
               <p className="text-sm text-muted-foreground">반복 할 일은 진행률에 넣지 않아요.</p>
             )}
           </section>
-          {done.length > 0 && (
+          {looseDone.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-xl">끝낸 할 일</h2>
-              <TaskList tasks={done} isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+              <TaskList tasks={looseDone} isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
             </section>
           )}
         </>
@@ -183,7 +194,6 @@ export const GoalPage = () => {
             setIsEditing(false);
             handleSaved('바꾼 내용을 저장했어요.');
           }}
-          onDeleted={() => navigate('/goals', { replace: true })}
         />
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />

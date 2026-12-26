@@ -11,7 +11,12 @@ import { PrismaService } from '../prisma.service.js';
 import { processToday } from '../tasks/task-date.js';
 import { processProgress } from './goal-progress.js';
 
-type Task = { id: string; title: string; goal: { id: string; title: string } | null };
+type Task = {
+  id: string;
+  title: string;
+  goal: { id: string; title: string } | null;
+  milestone: { id: string; title: string } | null;
+};
 type Goal = {
   id: string;
   title: string;
@@ -23,6 +28,7 @@ type Goal = {
   elapsedPercent: number;
   pace: string | null;
   tasks: Task[];
+  milestones: { id: string; title: string; dueOn: string }[];
   currentValue: number | null;
   logs: { date: string; value: number }[];
 };
@@ -269,4 +275,71 @@ test('재는 방식에 맞는 값만 받는다', async () => {
   assert.equal((await processRequest(cookie, 'PUT', path, { value: 25 })).status, 204);
   await processRequest(cookie, 'PATCH', `/goals/${id}`, { title: '여행 자금' });
   assert.equal((await processGoal(cookie, id)).percent, 25);
+});
+
+test('할 일을 중간 목표에 묶고, 중간 목표를 지워도 할 일은 프로젝트에 남는다', async () => {
+  const { cookie } = await processUser();
+  const period = { startOn: processDays(-10), dueOn: processDays(30) };
+  const { id } = await processCreate<Goal>(cookie, '/goals', { title: '이직 준비', ...period });
+  const other = await processCreate<Goal>(cookie, '/goals', { title: '이사', ...period });
+  const path = `/goals/${id}/milestones`;
+  const interview = await processCreate<{ id: string }>(cookie, path, { title: '면접', dueOn: processDays(30) });
+  const resume = await processCreate<{ id: string }>(cookie, path, { title: ' 이력서 ', dueOn: processDays(5) });
+  assert.deepEqual((await processGoal(cookie, id)).milestones, [
+    { id: resume.id, title: '이력서', dueOn: processDays(5) },
+    { id: interview.id, title: '면접', dueOn: processDays(30) },
+  ]);
+
+  const task = await processCreate<Task>(cookie, '/tasks', {
+    title: '초안 쓰기',
+    goalId: id,
+    milestoneId: resume.id,
+    date: processDays(0),
+    repeatRule: 'DAILY',
+  });
+  assert.deepEqual(task.milestone, { id: resume.id, title: '이력서' });
+  // 반복으로 생긴 다음 할 일도 같은 중간 목표에 묶인다
+  await processRequest(cookie, 'PUT', `/tasks/${task.id}/done`);
+  assert.deepEqual((await processGoal(cookie, id)).tasks.map(({ milestone }) => milestone?.id), [resume.id, resume.id]);
+
+  const processPatch = async (body: object) => {
+    const response = await processRequest(cookie, 'PATCH', `/tasks/${task.id}`, body);
+    assert.equal(response.status, 200);
+    return (await response.json()) as Task;
+  };
+  // 중간 목표를 모르는 전 화면이 프로젝트만 보내도 그대로 남는다
+  assert.equal((await processPatch({ title: '초안', goalId: id })).milestone?.id, resume.id);
+  assert.equal((await processPatch({ goalId: other.id })).milestone, null);
+  await processPatch({ goalId: id, milestoneId: resume.id });
+
+  assert.equal((await processRequest(cookie, 'DELETE', `${path}/${resume.id}`)).status, 204);
+  const goal = await processGoal(cookie, id);
+  assert.deepEqual([goal.milestones.length, goal.tasks.length, goal.tasks[0].milestone], [1, 2, null]);
+});
+
+test('중간 목표의 잘못된 값과 다른 프로젝트나 다른 사람의 것은 거절한다', async () => {
+  const { cookie } = await processUser();
+  const period = { startOn: processDays(0), dueOn: processDays(30) };
+  const { id } = await processCreate<Goal>(cookie, '/goals', { title: '이직 준비', ...period });
+  const other = await processCreate<Goal>(cookie, '/goals', { title: '이사', ...period });
+  const path = `/goals/${id}/milestones`;
+  for (const body of [{ title: ' ', dueOn: processDays(5) }, { title: '면접' }, { title: '면접', dueOn: processDays(31) }]) {
+    assert.equal((await processRequest(cookie, 'POST', path, body)).status, 400, JSON.stringify(body));
+  }
+  const milestone = await processCreate<{ id: string }>(cookie, path, { title: '면접', dueOn: processDays(5) });
+  assert.equal((await processRequest(cookie, 'PATCH', `${path}/${milestone.id}`, { dueOn: processDays(-1) })).status, 400);
+  assert.equal((await processRequest(cookie, 'PATCH', `${path}/${milestone.id}`, { title: '최종 면접' })).status, 204);
+  assert.deepEqual((await processGoal(cookie, id)).milestones[0].title, '최종 면접');
+
+  for (const body of [{ goalId: other.id, milestoneId: milestone.id }, { milestoneId: milestone.id }, { goalId: id, milestoneId: 'x' }]) {
+    assert.equal((await processRequest(cookie, 'POST', '/tasks', { title: '연습', ...body })).status, 400, JSON.stringify(body));
+  }
+  const wrongPath = `/goals/${other.id}/milestones/${milestone.id}`;
+  assert.equal((await processRequest(cookie, 'DELETE', wrongPath)).status, 404);
+
+  const stranger = await processUser();
+  const body = { title: '침입', dueOn: processDays(5) };
+  assert.equal((await processRequest(stranger.cookie, 'POST', path, body)).status, 404);
+  assert.equal((await processRequest(stranger.cookie, 'PATCH', `${path}/${milestone.id}`, body)).status, 404);
+  assert.equal((await processRequest(stranger.cookie, 'DELETE', `${path}/${milestone.id}`)).status, 404);
 });

@@ -6,6 +6,8 @@ export type Task = {
   tags: string[];
   /** 연결한 프로젝트 */
   goal: { id: string; title: string } | null;
+  /** 할 일을 묶은 중간 목표. 프로젝트 안에 있다 */
+  milestone: { id: string; title: string } | null;
   date: string | null;
   repeatRule: string | null;
   doneAt: string | null;

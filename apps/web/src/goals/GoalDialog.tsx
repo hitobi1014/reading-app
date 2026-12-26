@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
-import { DeleteButton } from '@/tasks/DeleteButton';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { processToday } from '@/tasks/task';
 import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest, processNumber } from './goal';
@@ -15,7 +14,6 @@ type Props = {
   goal?: Goal;
   onClose: () => void;
   onSaved: (id: string) => void;
-  onDeleted?: () => void;
 };
 
 const MAX_MEMO_LENGTH = 5000;
@@ -29,7 +27,7 @@ const MEASURES = [
 const OPTION_CLASS =
   'grid h-12 cursor-pointer place-items-center rounded-md outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2';
 
-export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
+export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
   const [title, setTitle] = useState(goal?.title ?? '');
   const [memo, setMemo] = useState(goal?.memo ?? '');
   const [status, setStatus] = useState(goal?.status ?? 'ACTIVE');
@@ -103,15 +101,6 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
     void processSave();
   };
 
-  const handleDelete = async () => {
-    setIsSending(true);
-    const response = await processGoalRequest('DELETE', `/${goal!.id}`);
-    // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
-    if (response?.ok || response?.status === 404) return onDeleted?.();
-    setMessage('삭제하지 못했어요. 연결을 확인하고 다시 삭제해 주세요.');
-    setIsSending(false);
-  };
-
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent
@@ -124,7 +113,7 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
           (event.currentTarget as HTMLElement).focus();
         }}
       >
-        <DialogTitle>{goal ? '프로젝트 고치기' : '프로젝트 추가'}</DialogTitle>
+        <DialogTitle>{goal ? '프로젝트 수정' : '프로젝트 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-4">
           <Input
             aria-label="프로젝트 이름"
@@ -264,19 +253,10 @@ export const GoalDialog = ({ goal, onClose, onSaved, onDeleted }: Props) => {
           <p role="alert" className="text-destructive empty:hidden">
             {processMessage()}
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
-            <Button type="button" className="sm:flex-1" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
-              {goal ? '바꾼 내용 저장' : '프로젝트 추가'}
-              <SaveShortcut />
-            </Button>
-            {goal && (
-              <DeleteButton
-                question="이 프로젝트를 삭제할까요? 연결한 할 일은 지우지 않고 연결만 풀어요."
-                isDisabled={isSending}
-                onDelete={handleDelete}
-              />
-            )}
-          </div>
+          <Button type="button" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
+            {goal ? '바꾼 내용 저장' : '프로젝트 추가'}
+            <SaveShortcut />
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
