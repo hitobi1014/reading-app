@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Plus } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { processLongDate, processValueText } from '@/goals/goal';
@@ -44,7 +44,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
     <>
       <ul className={LIST_CLASS}>
         {habits.map((habit) => {
-          const { id, title, dailyAmount, unit, step, isPaused, weekTarget } = habit;
+          const { id, title, isReading, dailyAmount, unit, step, isPaused, weekTarget } = habit;
           const count = processWeekCount(habit);
           // 쉬는 중이거나 하는 기간이 아니면 체크 칸을 보이지 않는다
           const logDate = !isPaused && date && processIsActive(habit, date) ? date : undefined;
@@ -52,7 +52,18 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
           const isDone = !!log?.isDone;
           return (
             <li key={id} className="flex">
-              {logDate && dailyAmount === null && (
+              {logDate && isReading && (
+                <span className="grid w-13 shrink-0 place-items-center">
+                  {isDone ? (
+                    <span className="grid size-6 place-items-center rounded-sm bg-primary text-primary-foreground">
+                      <Check aria-label="읽었어요" className="size-5" />
+                    </span>
+                  ) : (
+                    <BookOpen aria-hidden="true" className="size-6 text-muted-foreground" />
+                  )}
+                </span>
+              )}
+              {logDate && !isReading && dailyAmount === null && (
                 <label className="grid w-13 shrink-0 cursor-pointer place-items-center">
                   <input
                     type="checkbox"

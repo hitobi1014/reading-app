@@ -6,6 +6,8 @@ export type HabitLog = { date: string; amount: number | null; note: string | nul
 export type Habit = {
   id: string;
   title: string;
+  /** 서재의 독서 기록으로 저절로 세는 습관. 직접 체크하거나 삭제할 수 없다 */
+  isReading: boolean;
   startOn: string;
   /** 시작일부터 달력 날짜로 센 기간. 비어 있으면 계속한다 */
   durationDays: number | null;

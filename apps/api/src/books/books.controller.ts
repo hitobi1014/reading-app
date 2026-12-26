@@ -20,6 +20,7 @@ import {
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type BookFormat, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
+import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
@@ -253,12 +254,14 @@ export class BooksController {
   async deleteBook(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const userId = req.user.id;
     await this.prisma.$transaction(async (tx) => {
-      const logs = await tx.readingLog.findMany({ where: { bookId: id, userId }, select: { id: true } });
+      const logs = await tx.readingLog.findMany({ where: { bookId: id, userId }, select: { id: true, date: true } });
       await tx.activityEvent.deleteMany({
         where: { userId, type: { in: ['READING', 'FINISH'] }, refId: { in: [id, ...logs.map((log) => log.id)] } },
       });
       const { count } = await tx.book.deleteMany({ where: { id, userId } });
       if (count === 0) throw new NotFoundException('책이 없습니다');
+      const days = new Map(logs.map(({ date }) => [date.getTime(), date]));
+      for (const date of days.values()) await processReadingDay(tx, userId, date);
     });
   }
 }

@@ -7,7 +7,7 @@ import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
 import {
-  type BookDetail,
+  type Book,
   POSITION_UNITS,
   processBookRequest,
   processIsPositionText,
@@ -17,7 +17,8 @@ import {
 } from './book';
 
 type Props = {
-  book: BookDetail;
+  /** 새로 적을 때는 다른 기록이 필요 없다 */
+  book: Book & { logs?: ReadingLog[] };
   /** 고칠 기록. 없으면 지금까지 읽은 위치를 오늘 기록으로 새로 적는다 */
   log?: ReadingLog;
   onClose: () => void;
@@ -47,7 +48,7 @@ export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
   const processEndError = (value: number) => {
     const error = processPositionError(book, start, value);
     if (error) return error;
-    const overlap = book.logs.find((item) => item.id !== log?.id && item.startValue < value && item.endValue > start);
+    const overlap = book.logs?.find((item) => item.id !== log?.id && item.startValue < value && item.endValue > start);
     return overlap ? `${overlap.startValue}~${overlap.endValue}${unit} 기록과 겹쳐요. 겹치지 않게 써 주세요.` : '';
   };
   const endError = end === null ? '' : processEndError(end);
@@ -60,7 +61,7 @@ export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
     onChanged({ text: isUndone ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });
   };
 
-  const processSave = async (notice: string, value: number | null, status?: BookDetail['status']) => {
+  const processSave = async (notice: string, value: number | null, status?: Book['status']) => {
     setIsSending(true);
     setMessage('');
     // 쓴 위치가 없으면 상태만 바꾼다
@@ -102,7 +103,10 @@ export const LogSheet = ({ book, log, onClose, onChanged }: Props) => {
   return (
     <Sheet open onOpenChange={onClose}>
       <SheetContent aria-describedby={undefined}>
-        <SheetTitle>{log ? '독서 기록 수정' : '어디까지 읽었나요?'}</SheetTitle>
+        <div className="min-w-0">
+          <SheetTitle>{log ? '독서 기록 수정' : '어디까지 읽었나요?'}</SheetTitle>
+          <p className="truncate text-muted-foreground">{book.title}</p>
+        </div>
         {!log && (
           <div className="grid grid-cols-3 gap-2">
             {ACTIONS.map((action) => (

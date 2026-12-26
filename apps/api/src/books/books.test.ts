@@ -7,6 +7,7 @@ import type { Response as ExpressResponse } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createApp } from '../app.js';
 import { processSetCookie } from '../auth/signed-cookie.js';
+import { processReadingHabit } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processToday } from '../tasks/task-date.js';
 
@@ -372,4 +373,36 @@ test('읽기 시작한 시각을 남기고, 날짜가 바뀌면 모르는 시각
   assert.deepEqual(await processPatch({ status: 'PLANNED' }), [204, null]);
   const [, time] = await processPatch({ status: 'READING' });
   assert.match(String(time), /^\d{2}:\d{2}$/);
+});
+
+test('독서 기록이 있는 날은 독서 습관에 저절로 세고, 습관에서는 바꾸지 못한다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { id: habitId } = await prisma.habit.create({ data: { ...processReadingHabit(), userId } });
+  type Habit = { title: string; isReading: boolean; startOn: string; logs: { date: string }[] };
+  const processHabit = async () => (await (await processRequest(cookie, 'GET', `/habits/${habitId}`)).json()) as Habit;
+  const processDates = async () => (await processHabit()).logs.map(({ date }) => date);
+  const processEvents = () => prisma.activityEvent.count({ where: { userId, type: 'HABIT_LOG' } });
+
+  const firstId = await processId(cookie, '/books', PAPER);
+  const secondId = await processId(cookie, '/books', PAPER);
+  const logId = await processId(cookie, `/books/${firstId}/logs`, { date: today, endValue: 10 });
+  await processId(cookie, `/books/${secondId}/logs`, { date: today, endValue: 10 });
+  assert.deepEqual([await processDates(), await processEvents()], [[today], 1]);
+
+  // 다른 책의 기록이 남아 있으면 오늘도 그대로 센다
+  await processRequest(cookie, 'PATCH', `/books/${firstId}/logs/${logId}`, { date: yesterday });
+  assert.deepEqual([await processDates(), await processEvents()], [[yesterday, today], 2]);
+  assert.equal((await processHabit()).startOn, yesterday);
+  await processRequest(cookie, 'DELETE', `/books/${firstId}/logs/${logId}`);
+  assert.deepEqual([await processDates(), await processEvents()], [[today], 1]);
+  await processRequest(cookie, 'DELETE', `/books/${secondId}`);
+  assert.deepEqual([await processDates(), await processEvents()], [[], 0]);
+
+  const processStatus = async (method: string, path: string, body?: object) =>
+    (await processRequest(cookie, method, `/habits/${habitId}${path}`, body)).status;
+  const input = { title: '독서', startOn: yesterday, frequency: 'WEEKLY', weeklyCount: 5 };
+  assert.equal(await processStatus('PUT', `/logs/${today}`, {}), 400);
+  assert.equal(await processStatus('DELETE', ''), 404);
+  assert.equal(await processStatus('PUT', '', { ...input, title: '운동' }), 400);
+  assert.equal(await processStatus('PUT', '', input), 204);
 });

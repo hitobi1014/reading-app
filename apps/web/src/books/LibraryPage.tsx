@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
-import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent } from './book';
+import { BOOK_STATUSES, type BookListItem, processBookRequest, processPercent, processSortReading } from './book';
 import { BookCover } from './BookCover';
 import { ProgressBar } from './ProgressBar';
 
@@ -40,10 +40,10 @@ export const LibraryPage = () => {
     void processLoad();
   }, []);
 
-  const shown = books?.filter((book) => processTab(book) === tab) ?? [];
-  // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다. 읽는 중은 방금 기록한 책이 맨 앞이다
+  const tabBooks = books?.filter((book) => processTab(book) === tab) ?? [];
+  // 읽을 예정은 추가한 순서대로, 나머지는 최근 것부터 보여 준다
+  const shown = tab === 'PLANNED' ? tabBooks : processSortReading(tabBooks);
   if (tab === 'FINISHED') shown.sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
-  else if (tab !== 'PLANNED') shown.reverse().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">

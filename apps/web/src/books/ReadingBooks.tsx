@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router';
+import { LIST_CLASS } from '@/components/list';
+import { LoadState } from '@/tasks/LoadState';
+import type { NoticeContent } from '@/tasks/Notice';
+import { type BookListItem, POSITION_UNITS, processBookRequest, processLimit, processPercent, processSortReading } from './book';
+import { BookCover } from './BookCover';
+import { LogSheet } from './LogSheet';
+import { ProgressBar } from './ProgressBar';
+
+type Props = {
+  /** 독서 기록을 바꾼 뒤에 부른다. 결과를 알리고 독서 습관을 새로 불러와야 한다 */
+  onChanged: (notice: NoticeContent) => void;
+};
+
+const SHOWN_COUNT = 3;
+
+/** 오늘 화면에서 읽는 중인 책을 눌러 읽은 위치를 바로 기록한다 */
+export const ReadingBooks = ({ onChanged }: Props) => {
+  const [books, setBooks] = useState<BookListItem[] | null>(null);
+  const [isFailed, setIsFailed] = useState(false);
+  const [logging, setLogging] = useState<BookListItem | null>(null);
+
+  const processLoad = async () => {
+    const response = await processBookRequest('GET');
+    setIsFailed(!response?.ok);
+    if (response?.ok) setBooks(await response.json());
+  };
+
+  useEffect(() => {
+    void processLoad();
+  }, []);
+
+  const reading = processSortReading(books?.filter(({ status }) => status === 'READING') ?? []);
+
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-xl">읽는 중인 책</h2>
+      <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
+      {reading.length > 0 && (
+        <ul className={LIST_CLASS}>
+          {reading.slice(0, SHOWN_COUNT).map((book) => {
+            const percent = processPercent(book);
+            const unit = POSITION_UNITS[book.progressUnit];
+            return (
+              <li key={book.id} className="flex">
+                <button
+                  type="button"
+                  aria-label={`${book.title} 진행도 입력`}
+                  onClick={() => setLogging(book)}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                >
+                  <BookCover title={book.title} coverUrl={book.coverUrl} className="w-10" />
+                  <span className="grid min-w-0 flex-1 gap-1.5">
+                    <span className="truncate font-semibold">{book.title}</span>
+                    {percent !== null && <ProgressBar book={book} />}
+                    <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
+                      <span>
+                        {book.position}
+                        {book.progressUnit !== 'PERCENT' && percent !== null && ` / ${processLimit(book)}`}
+                        {unit}
+                      </span>
+                      {book.progressUnit !== 'PERCENT' && percent !== null && <span>{percent}%</span>}
+                    </span>
+                  </span>
+                </button>
+                <Link
+                  to={`/library/${book.id}`}
+                  state={{ back: { to: '/', label: '오늘' } }}
+                  onClick={() => scrollTo(0, 0)}
+                  aria-label={`${book.title} 자세히 보기`}
+                  className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {books && (reading.length === 0 || reading.length > SHOWN_COUNT) && (
+        <Link to="/library" className="flex min-h-12 items-center justify-between text-muted-foreground">
+          {reading.length ? `읽는 중인 책 ${reading.length}권 모두 보기` : '서재에서 다음에 읽을 책을 골라 보세요'}
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      )}
+      {logging && (
+        <LogSheet
+          book={logging}
+          onClose={() => setLogging(null)}
+          onChanged={(notice) => {
+            onChanged(notice);
+            void processLoad();
+          }}
+        />
+      )}
+    </section>
+  );
+};

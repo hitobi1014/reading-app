@@ -87,6 +87,10 @@ export const processPositionError = (book: Book, start: number, end: number) => 
   return end <= start ? `${start}${unit}보다 뒤를 써 주세요.` : '';
 };
 
+/** 방금 기록한 책이 맨 앞이고, 기록이 없으면 나중에 추가한 책이 앞이다 */
+export const processSortReading = (books: BookListItem[]) =>
+  books.toReversed().sort((a, b) => (b.lastLogAt ?? '').localeCompare(a.lastLogAt ?? ''));
+
 export const processBookRequest = (method: string, path = '', body?: object) =>
   fetch(`/api/books${path}`, {
     method,

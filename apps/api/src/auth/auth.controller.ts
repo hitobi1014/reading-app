@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Controller, Get, HttpCode, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { processReadingHabit } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processGoogleLoginUrl, processGoogleProfile, type OAuthAttempt } from './google.js';
 import { processClearCookie, processReadCookie, processSetCookie } from './signed-cookie.js';
@@ -48,11 +49,7 @@ export class AuthController {
     processClearCookie(res, 'session');
   }
 
-  private async processLogin(
-    attempt: OAuthAttempt | null,
-    signup: { inviteId: string } | null,
-    query: Record<string, unknown>,
-  ) {
+  private async processLogin(attempt: OAuthAttempt | null, signup: { inviteId: string } | null, query: Record<string, unknown>) {
     if (!attempt || query.state !== attempt.state) return 'expired' as const;
     if (query.error === 'access_denied') return 'cancelled' as const;
     if (typeof query.code !== 'string') return 'failed' as const;
@@ -68,7 +65,12 @@ export class AuthController {
     const admin = await this.prisma.user.upsert({
       where: { provider_providerUserId },
       update: {},
-      create: { ...provider_providerUserId, nickname: profile.name || '관리자', role: 'ADMIN' },
+      create: {
+        ...provider_providerUserId,
+        nickname: profile.name || '관리자',
+        role: 'ADMIN',
+        habits: { create: processReadingHabit() },
+      },
     });
     return { userId: admin.id };
   }
@@ -88,6 +90,7 @@ export class AuthController {
           providerUserId: profile.sub,
           nickname: profile.name || '독자',
           usedInvite: { connect: { id: inviteId } },
+          habits: { create: processReadingHabit() },
         },
       });
       return { userId: user.id };
