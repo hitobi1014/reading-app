@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processTimeText } from '@/tasks/task';
 import {
   type BookDetail,
   BOOK_FORMATS,
@@ -75,7 +74,7 @@ export const BookPage = () => {
   };
 
   const handleStatus = async (
-    { status: before, startedOn, startedTime, finishedOn }: BookDetail,
+    { status: before, startedOn, finishedOn }: BookDetail,
     status: BookDetail['status'],
     text: string,
   ) => {
@@ -84,7 +83,7 @@ export const BookPage = () => {
     (status === 'FINISHED' ? handleFinished : handleChanged)({
       text,
       onUndo: async () => {
-        const undone = await processBookRequest('PATCH', `/${id}`, { status: before, startedOn, startedTime, finishedOn });
+        const undone = await processBookRequest('PATCH', `/${id}`, { status: before, startedOn, finishedOn });
         handleChanged({ text: undone?.ok ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });
       },
     });
@@ -164,12 +163,7 @@ export const BookPage = () => {
                 {(shownBook.round > 1 || shownBook.rounds.length > 1) && `${shownBook.round}회차 `}
                 {BOOK_STATUSES.find(({ value }) => value === shownBook.status)!.label}
               </h2>
-              {shownBook.startedOn && (
-                <p className="text-muted-foreground">
-                  {processLongDate(shownBook.startedOn)}
-                  {shownBook.startedTime && ` ${processTimeText(shownBook.startedTime)}`}에 시작
-                </p>
-              )}
+              {shownBook.startedOn && <p className="text-muted-foreground">{processLongDate(shownBook.startedOn)}에 시작</p>}
               {shownBook.finishedOn && <p className="text-muted-foreground">{processLongDate(shownBook.finishedOn)}에 완독</p>}
               {shownBook.goal && (
                 <Link

@@ -18,7 +18,7 @@ import { processClientId } from '../client-id.js';
 import { type Book, Prisma, type ReadingLog } from '../generated/prisma/client.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processToday } from '../tasks/task-date.js';
+import { processDate, processNowTime, processToday, TIME } from '../tasks/task-date.js';
 import { MAX_TOTAL, processIsStatus } from './books.controller.js';
 
 export const processIsPosition = (value: unknown): value is number =>
@@ -29,9 +29,18 @@ export const processLimit = ({ progressUnit, total }: Book) => (progressUnit ===
 
 // 요청에 없는 값은 saved에 있던 값을 쓰고, 새 기록이면 가장 멀리 읽은 위치에서 시작한다
 const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, saved?: ReadingLog) => {
-  const input = (body ?? {}) as { date?: unknown; startValue?: unknown; endValue?: unknown };
+  const input = (body ?? {}) as { date?: unknown; time?: unknown; startValue?: unknown; endValue?: unknown };
   const date = input.date === undefined && saved ? saved.date : processDate(input.date);
   if (!date || date > processToday()) throw new BadRequestException('오늘이나 지난 날짜를 골라 주세요');
+
+  // 날짜만 바꾸면 전에 적은 시각은 맞지 않는다
+  const { time = saved?.date.getTime() === date.getTime() ? saved.time : null } = input;
+  if (time !== null && (typeof time !== 'string' || !TIME.test(time))) {
+    throw new BadRequestException('시각은 23:54처럼 써야 합니다');
+  }
+  // 기기 시계가 조금 빨라도 기록을 버리지 않고 지금으로 저장한다
+  const now = processNowTime();
+  const isFuture = time !== null && date.getTime() === processToday().getTime() && time > now;
 
   const startValue = input.startValue ?? saved?.startValue ?? Math.max(0, ...book.logs.map((log) => log.endValue));
   const endValue = input.endValue ?? saved?.endValue;
@@ -43,7 +52,7 @@ const processLogInput = (body: unknown, book: Book & { logs: ReadingLog[] }, sav
   if (book.logs.some((log) => log.id !== saved?.id && log.startValue < endValue && log.endValue > startValue)) {
     throw new ConflictException('다른 기록과 읽은 곳이 겹칩니다');
   }
-  return { date, startValue, endValue };
+  return { date, time: isFuture ? now : time, startValue, endValue };
 };
 
 const processConflict = (error: unknown): never => {
@@ -84,7 +93,7 @@ export class ReadingLogsController {
           data: {
             // 읽을 예정이던 책은 읽는 중이 되고, 시작한 날보다 앞선 기록이면 시작한 날을 당긴다
             status: picked ?? (isPlanned ? 'READING' : book.status),
-            ...((isPlanned || isEarlier) && { startedOn: data.date, startedTime: null }),
+            ...((isPlanned || isEarlier) && { startedOn: data.date }),
             ...(picked && { finishedOn: picked === 'FINISHED' ? data.date : null }),
           },
         });
@@ -127,7 +136,7 @@ export class ReadingLogsController {
         await processReadingDay(tx, userId, saved.date);
         await processReadingDay(tx, userId, data.date);
         if (book.startedOn && book.startedOn > data.date) {
-          await tx.book.update({ where: { id: bookId, userId }, data: { startedOn: data.date, startedTime: null } });
+          await tx.book.update({ where: { id: bookId, userId }, data: { startedOn: data.date } });
         }
       })
       .catch(processConflict);
