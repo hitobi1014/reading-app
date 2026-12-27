@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CARD_LINK_CLASS } from '@/components/list';
@@ -80,7 +80,15 @@ export const TodayPage = () => {
       <TodayCompanion tasks={tasks} habits={habits} level={level?.level} />
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
         <div className="grid items-center gap-4 @3xl:grid-cols-2">
-          <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+            {/* PC에서는 왼쪽 메뉴에 있다 */}
+            <Button asChild variant="ghost" size="icon" className="size-12 shrink-0 md:hidden">
+              <Link to="/search" aria-label="검색" onClick={() => scrollTo(0, 0)}>
+                <Search aria-hidden="true" className="size-6" />
+              </Link>
+            </Button>
+          </div>
           <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
           {level && <LevelLink level={level} />}
         </div>

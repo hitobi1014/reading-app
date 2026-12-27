@@ -6,6 +6,7 @@ import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { SearchPage } from './search/SearchPage';
 import { FeedbackPage } from './feedback/FeedbackPage';
 import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
@@ -160,6 +161,7 @@ export const App = () => {
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/plan" element={<WeekPage />} />
           <Route path="/plan/month" element={<MonthPage />} />
           <Route path="/plan/year" element={<YearPage />} />

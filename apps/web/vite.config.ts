@@ -33,7 +33,7 @@ export default defineConfig({
           {
             // 인터넷이 없을 때만 마지막으로 받은 내용을 보여 준다
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/api\/(?!auth|admin|export|invites|push|books\/search)/.test(url.pathname),
+              sameOrigin && /^\/api\/(?!auth|admin|export|invites|push|search|books\/search)/.test(url.pathname),
             handler: 'NetworkFirst',
             options: { cacheName: 'api', expiration: { maxEntries: 200 } },
           },
