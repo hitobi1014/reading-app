@@ -71,6 +71,7 @@ export const TaskList = ({ tasks, hasDate, isGoalHidden, isDoneDayHidden, onChec
                   canMove={!!onReorder && group.length > 1}
                   onCheck={onCheck}
                   onEdit={() => setEditing(task)}
+                  onSaved={onSaved}
                 />
               ))}
             </SortableContext>

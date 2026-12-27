@@ -124,6 +124,8 @@ model Task {
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   description String?
+  /// 이 할 일을 나눈 작은 일. [{ title, isDone }]. 늘 할 일과 함께 읽고 쓰므로 표를 따로 두지 않는다
+  checklist   Json       @default("[]")
   /// 1 중요하고 급함, 2 중요함, 3 급함, 4 둘 다 아님
   priority    Int?
   /// 같은 중요도 안에서 끌어서 정한 순서. 아직 정하지 않았으면 비어 있고 맨 뒤에 온다

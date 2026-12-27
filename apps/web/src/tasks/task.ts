@@ -1,9 +1,14 @@
 import { processPending, processRequest, processSend } from '@/offline';
 
+/** 할 일을 나눈 작은 일 */
+export type ChecklistItem = { title: string; isDone: boolean };
+
 export type Task = {
   id: string;
   title: string;
   description: string | null;
+  /** 전에 기기에 저장해 둔 할 일에는 없을 수 있다 */
+  checklist?: ChecklistItem[];
   priority: number | null;
   tags: string[];
   /** 연결한 프로젝트 */

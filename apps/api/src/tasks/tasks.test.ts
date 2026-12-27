@@ -14,6 +14,7 @@ type Task = {
   id: string;
   title: string;
   description: string | null;
+  checklist: { title: string; isDone: boolean }[];
   priority: number | null;
   tags: string[];
   date: string | null;
@@ -271,6 +272,36 @@ test('설명, 중요도, 태그를 저장하고 고치며, 다음 반복에도 �
   await processRequest(cookie, 'PUT', `/${task.id}/done`);
   const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
   assert.deepEqual([next.title, next.description, next.priority, next.tags], ['아침 스트레칭', null, 2, ['운동']]);
+});
+
+test('체크리스트를 저장하고, 다음 반복에는 체크를 비워 이어 간다', async () => {
+  const { cookie } = await processUser();
+  const checklist = [
+    { title: '여권', isDone: true },
+    { title: '충전기', isDone: false },
+  ];
+  const task = await processCreate(cookie, { title: '짐 싸기', date: processDays(0), repeatRule: 'DAILY', checklist });
+  // 보내지 않으면 그대로 둔다
+  assert.deepEqual(
+    (await (await processRequest(cookie, 'PATCH', `/${task.id}`, { title: '짐 챙기기' })).json()).checklist,
+    checklist,
+  );
+  await processRequest(cookie, 'PUT', `/${task.id}/done`);
+  const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
+  assert.deepEqual(
+    next.checklist,
+    checklist.map(({ title }) => ({ title, isDone: false })),
+  );
+  for (const wrong of [
+    'x',
+    [{ title: ' ', isDone: false }],
+    [{ title: '가'.repeat(101), isDone: false }],
+    [{ title: '여권' }],
+    [null],
+    Array.from({ length: 31 }, () => checklist[0]),
+  ]) {
+    assert.equal((await processRequest(cookie, 'PATCH', `/${task.id}`, { checklist: wrong })).status, 400);
+  }
 });
 
 test('중요도 순서로 묶고, 정하지 않은 것은 맨 뒤에 둔다', async () => {

@@ -5,6 +5,7 @@ import { HelpButton } from '@/components/HelpButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { processCancel, processSend } from '@/offline';
+import { ChecklistField } from './ChecklistField';
 import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
 import { GoalPicker } from './GoalPicker';
@@ -32,6 +33,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
   const descriptionEditor = useRef<Editor>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
+  const [checklist, setChecklist] = useState(task?.checklist ?? []);
   const [date, setDate] = useState(task ? task.date : defaultDate);
   const [priority, setPriority] = useState(task?.priority ?? null);
   const [tags, setTags] = useState(task?.tags ?? []);
@@ -87,7 +89,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
     setIsSending(true);
-    const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null, milestoneId: milestone?.id ?? null };
+    const body = { title, description, checklist: checklist.filter((item) => item.title.trim()), date, priority, tags, repeatRule, goalId: goal?.id ?? null, milestoneId: milestone?.id ?? null };
     const response = task
       ? await processTaskRequest('PATCH', `/${task.id}`, body)
       : await processSend('POST', '/api/tasks', { body, label: `할 일 ‘${title}’ 추가`, preview: { goal, milestone } });
@@ -171,6 +173,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
               onChange={setDescription}
             />
           </div>
+          <ChecklistField items={checklist} onChange={setChecklist} />
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} onTyping={setIsTypingDate} />
             <PriorityPicker priority={priority} onChange={setPriority} />
