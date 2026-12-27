@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddHabitButton } from '@/habits/AddHabitButton';
@@ -60,7 +61,10 @@ export const GoalsPage = () => {
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="flex min-h-12 items-center justify-between gap-3">
-        <h1 className="text-3xl">목표</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-3xl">목표</h1>
+          <PageGuide page="목표" />
+        </div>
         <AddTaskButton
           defaultDate={processToday()}
           onSaved={(text) => {

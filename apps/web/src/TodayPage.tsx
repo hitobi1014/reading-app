@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
+import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { CARD_LINK_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
@@ -92,7 +93,10 @@ export const TodayPage = () => {
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
         <div className="grid items-center gap-4 @3xl:grid-cols-2">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+            <div className="flex items-center gap-1">
+              <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+              <PageGuide page="오늘" />
+            </div>
             {/* PC에서는 왼쪽 메뉴에 있다 */}
             <Button asChild variant="ghost" size="icon" className="size-12 shrink-0 md:hidden">
               <Link to="/search" aria-label="검색" onClick={() => scrollTo(0, 0)}>
