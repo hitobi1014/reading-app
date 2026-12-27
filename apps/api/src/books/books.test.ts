@@ -59,6 +59,7 @@ const processId = async (cookie: string, path: string, body: object) => {
 };
 
 type Book = {
+  genre: string | null;
   id: string;
   title: string;
   author: string | null;
@@ -180,6 +181,32 @@ test('YES24의 분류로 장르를 정하고, 맞는 장르가 없으면 비워 
     found.map(({ genre }) => genre),
     Object.values(genres),
   );
+});
+
+test('이미 등록한 책의 빈 장르만 YES24의 분류로 채운다', async () => {
+  const { cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const id = await processId(cookie, '/books', { ...PAPER, isbn13: '9788966260959' });
+  const pickedId = await processId(cookie, '/books', { ...PAPER, isbn13: '9788937460449', genre: 'ART' });
+  const noIsbnId = await processId(cookie, '/books', PAPER);
+  const processFill = (bookId: string, by = cookie) => processRequest(by, 'POST', `/books/${bookId}/genre`);
+
+  // 맞는 장르가 없거나 YES24에 없는 책은 그대로 둔다
+  processYes24(() => Response.json({ data: { items: [{ title: '책', goodsSortNm: '국내도서-여행' }] } }));
+  assert.deepEqual(await (await processFill(id)).json(), { genre: null });
+  processYes24(() => Response.json({}, { status: 404 }));
+  assert.deepEqual(await (await processFill(id)).json(), { genre: null });
+  processYes24(() => Response.json({}, { status: 500 }));
+  assert.equal((await processFill(id)).status, 502);
+
+  const requests = processYes24(() => Response.json({ data: { items: [{ title: '책', goodsSortNm: '국내도서-IT 모바일' }] } }));
+  assert.equal((await processFill(id, otherCookie)).status, 404);
+  assert.deepEqual(await (await processFill(noIsbnId)).json(), { genre: null });
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await (await processFill(id)).json(), { genre: 'IT' });
+  assert.equal(requests[0].url.searchParams.get('query'), '9788966260959');
+  await processFill(pickedId);
+  assert.deepEqual([(await processBook(cookie, id)).genre, (await processBook(cookie, pickedId)).genre], ['IT', 'ART']);
 });
 
 test('검색 결과가 없는 것과 검색에 실패한 것을 구분한다', async () => {

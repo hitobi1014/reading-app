@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
-import { LIST_CLASS } from '@/components/list';
+import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import {
@@ -46,56 +47,60 @@ export const ReadingBooks = ({ onChanged }: Props) => {
   const reading = processSortReading(books?.filter(({ status }) => status === 'READING') ?? []);
 
   return (
-    <section className="grid gap-3">
-      <h2 className="text-xl">읽는 중인 책</h2>
-      <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
-      {reading.length > 0 && (
-        <ul className={LIST_CLASS}>
-          {reading.slice(0, SHOWN_COUNT).map((book) => {
-            const percent = processPercent(book);
-            const unit = POSITION_UNITS[book.progressUnit];
-            return (
-              <li key={book.id} className="flex">
-                <button
-                  type="button"
-                  aria-label={`${book.title} 진행도 입력`}
-                  onClick={() => setLogging(book)}
-                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3"
-                >
-                  <BookCover title={book.title} coverUrl={book.coverUrl} className="w-10" />
-                  <span className="grid min-w-0 flex-1 gap-1.5">
-                    <span className="truncate font-semibold">{book.title}</span>
-                    {percent !== null && <ProgressBar book={book} />}
-                    <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
-                      <span>
-                        {book.position}
-                        {book.progressUnit !== 'PERCENT' && percent !== null && ` / ${processLimit(book)}`}
-                        {unit}
+    <Card>
+      <CardHeader>
+        <CardTitle>읽는 중인 책</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
+        {reading.length > 0 && (
+          <ul className={LIST_CLASS}>
+            {reading.slice(0, SHOWN_COUNT).map((book) => {
+              const percent = processPercent(book);
+              const unit = POSITION_UNITS[book.progressUnit];
+              return (
+                <li key={book.id} className="flex">
+                  <button
+                    type="button"
+                    aria-label={`${book.title} 진행도 입력`}
+                    onClick={() => setLogging(book)}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                  >
+                    <BookCover title={book.title} coverUrl={book.coverUrl} className="w-10" />
+                    <span className="grid min-w-0 flex-1 gap-1.5">
+                      <span className="truncate font-semibold">{book.title}</span>
+                      {percent !== null && <ProgressBar book={book} />}
+                      <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
+                        <span>
+                          {book.position}
+                          {book.progressUnit !== 'PERCENT' && percent !== null && ` / ${processLimit(book)}`}
+                          {unit}
+                        </span>
+                        {book.progressUnit !== 'PERCENT' && percent !== null && <span>{percent}%</span>}
                       </span>
-                      {book.progressUnit !== 'PERCENT' && percent !== null && <span>{percent}%</span>}
                     </span>
-                  </span>
-                </button>
-                <Link
-                  to={`/library/${book.id}`}
-                  state={{ back: { to: '/', label: '오늘' } }}
-                  onClick={() => scrollTo(0, 0)}
-                  aria-label={`${book.title} 자세히 보기`}
-                  className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {books && (reading.length === 0 || reading.length > SHOWN_COUNT) && (
-        <Link to="/library" className="flex min-h-12 items-center justify-between text-muted-foreground">
-          {reading.length ? `읽는 중인 책 ${reading.length}권 모두 보기` : '서재에서 다음에 읽을 책을 골라 보세요'}
-          <ChevronRight aria-hidden="true" />
-        </Link>
-      )}
+                  </button>
+                  <Link
+                    to={`/library/${book.id}`}
+                    state={{ back: { to: '/', label: '오늘' } }}
+                    onClick={() => scrollTo(0, 0)}
+                    aria-label={`${book.title} 자세히 보기`}
+                    className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {books && (reading.length === 0 || reading.length > SHOWN_COUNT) && (
+          <Link to="/library" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
+            {reading.length ? `읽는 중인 책 ${reading.length}권 모두 보기` : '서재에서 다음에 읽을 책을 골라 보세요'}
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        )}
+      </CardContent>
       {logging && (
         <LogSheet
           book={logging}
@@ -124,6 +129,6 @@ export const ReadingBooks = ({ onChanged }: Props) => {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 };

@@ -8,6 +8,7 @@ import { BookshopScene } from './BookshopScene';
 import { LevelCard } from './level/LevelCard';
 import { QuestCard } from './level/QuestCard';
 import { useLevel } from './level/useLevel';
+import { Raccoon } from './Raccoon';
 import { LoadState } from './tasks/LoadState';
 
 type Props = { me: Me };
@@ -23,7 +24,9 @@ export const MePage = ({ me }: Props) => {
 
   return (
     <>
-      <BookshopScene level={level?.level} />
+      <BookshopScene>
+        <Raccoon level={level?.level} className="h-29" />
+      </BookshopScene>
       <div className="mx-auto grid max-w-2xl gap-10 px-5 py-6">
         <div className="grid gap-4">
           <div>

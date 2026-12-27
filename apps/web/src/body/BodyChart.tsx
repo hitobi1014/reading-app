@@ -1,4 +1,4 @@
-import { type PointerEvent, useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { processLongDate, processValueText } from '@/goals/goal';
 
 type Point = { date: string; value: number };
@@ -33,7 +33,7 @@ export const BodyChart = ({ label, unit, points, target = null }: Props) => {
   // 값이 모두 같으면 가운데에 긋는다
   const processTop = (value: number) => (max === min ? 50 : ((max - value) / (max - min)) * 100);
 
-  const handlePoint = ({ clientX, currentTarget }: PointerEvent) => {
+  const handlePoint = ({ clientX, currentTarget }: MouseEvent) => {
     const { left, width } = currentTarget.parentElement!.getBoundingClientRect();
     const time = start + ((clientX - left) / width) * (end - start);
     const processGap = ({ date }: Point) => Math.abs(processTime(date) - time);
@@ -131,12 +131,7 @@ export const BodyChart = ({ label, unit, points, target = null }: Props) => {
               onChange={(event) => setPickedDate(points[Number(event.target.value)].date)}
               className="sr-only"
             />
-            <div
-              className="absolute -inset-3 cursor-crosshair touch-pan-y"
-              onPointerDown={handlePoint}
-              onPointerMove={handlePoint}
-              onPointerLeave={(event) => event.pointerType === 'mouse' && setPickedDate(null)}
-            />
+            <div className="absolute -inset-3 cursor-pointer" onClick={handlePoint} />
           </div>
           <div className="col-start-2 flex justify-between gap-2">
             <span>{processLongDate(first.date)}</span>

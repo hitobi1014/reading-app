@@ -27,7 +27,7 @@ import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { processOrderIds } from '../tasks/tasks.controller.js';
-import { processIsbn13, processIsSearchType, processYes24Search, processYes24Url } from './yes24.js';
+import { processIsbn13, processIsSearchType, type SearchType, processYes24Search, processYes24Url } from './yes24.js';
 
 const MAX_TITLE_LENGTH = 300;
 const MAX_NAME_LENGTH = 300;
@@ -184,21 +184,24 @@ export class BooksController {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private async searchYes24(text: string, type: SearchType) {
+    if (!process.env.YES24_API_KEY) {
+      this.logger.error('YES24_API_KEY가 비어 있어 책을 검색할 수 없습니다');
+      throw new ServiceUnavailableException('책 검색이 아직 설정되지 않았습니다');
+    }
+    return processYes24Search(text, type).catch((error: unknown) => {
+      this.logger.error('YES24 검색 실패', error instanceof Error ? error.stack : error);
+      throw new BadGatewayException('YES24에서 책을 찾지 못했습니다');
+    });
+  }
+
   @Get('search')
   async searchBooks(@Req() req: LoginRequest, @Query('q') q: unknown, @Query('type') type: unknown) {
     if (typeof q !== 'string' || !q.trim() || q.length > MAX_QUERY_LENGTH) {
       throw new BadRequestException(`검색어는 1자부터 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
     }
     if (!processIsSearchType(type)) throw new BadRequestException('검색할 종류가 올바르지 않습니다');
-    if (!process.env.YES24_API_KEY) {
-      this.logger.error('YES24_API_KEY가 비어 있어 책을 검색할 수 없습니다');
-      throw new ServiceUnavailableException('책 검색이 아직 설정되지 않았습니다');
-    }
-
-    const items = await processYes24Search(q.trim(), type).catch((error: unknown) => {
-      this.logger.error('YES24 검색 실패', error instanceof Error ? error.stack : error);
-      throw new BadGatewayException('YES24에서 책을 찾지 못했습니다');
-    });
+    const items = await this.searchYes24(q.trim(), type);
     const isbns = items.flatMap(({ isbn13 }) => isbn13 ?? []);
     const books = await this.prisma.book.findMany({
       where: { userId: req.user.id, isbn13: { in: isbns } },
@@ -311,6 +314,19 @@ export class BooksController {
       if (!isbn13 || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
       throw processExists((await processSaved())?.id);
     }
+  }
+
+  // 장르를 저장하기 전에 등록한 책을 YES24의 분류로 채운다. 화면이 한 권씩 부른다
+  @Post(':id/genre')
+  async fillGenre(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
+    const userId = req.user.id;
+    const book = await this.prisma.book.findUnique({ where: { id, userId } });
+    if (!book) throw new NotFoundException('책이 없습니다');
+    // ISBN이 없으면 같은 책인지 알 수 없어 찾지 않는다
+    const genre = book.isbn13 ? ((await this.searchYes24(book.isbn13, 'BOOK'))[0]?.genre ?? null) : null;
+    // 찾는 사이에 직접 고른 장르는 덮어쓰지 않는다
+    if (genre) await this.prisma.book.updateMany({ where: { id, userId, genre: null }, data: { genre } });
+    return { genre };
   }
 
   // 다시 읽기는 책을 새로 만들어 지난 회차의 기록, 메모, 후기를 그대로 둔다

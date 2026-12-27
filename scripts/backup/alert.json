@@ -1,0 +1,20 @@
+{
+  "displayName": "DB 백업 실패",
+  "documentation": {
+    "content": "오늘 새벽의 DB 백업이 실패했습니다. [Cloud Run 작업](https://console.cloud.google.com/run/jobs)의 db-backup > 로그에서 원인을 보고, 고친 뒤 **실행**을 눌러 다시 백업하세요.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "백업 작업이나 예약 실행의 오류",
+      "conditionMatchedLog": {
+        "filter": "severity>=ERROR AND ((resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"db-backup\" AND log_id(\"cloudaudit.googleapis.com/system_event\")) OR (resource.type=\"cloud_scheduler_job\" AND resource.labels.job_id=\"db-backup\"))"
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": { "period": "3600s" },
+    "autoClose": "86400s"
+  }
+}

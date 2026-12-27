@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'react';
+import { BookshopScene } from './BookshopScene';
+import { type Habit, processIsDue, processLog, processWeekCount } from './habits/habit';
+import { Raccoon } from './Raccoon';
+import { processIsDoneToday, processToday, type Task } from './tasks/task';
+
+type Props = {
+  /** 불러오기 전이면 null */
+  tasks: Task[] | null;
+  habits: Habit[] | null;
+  level?: number;
+};
+
+const CHEER_MS = 2500;
+
+// 줄이 바뀔 때 ‘부터’만 다음 줄로 떨어지지 않게 끝에 보이지 않는 이음표를 붙인다
+const processShortTitle = (title: string) => `‘${title.length > 20 ? `${title.slice(0, 20)}…` : title}’\u2060`;
+
+/** 지금 할 말을 급한 것부터 고른다. 단추를 누르면 다음 말로 넘어간다 */
+const processLines = (tasks: Task[], habits: Habit[]) => {
+  const today = processToday();
+  const hour = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }));
+  const todayTasks = tasks.filter(({ date, doneAt }) => date === today && !doneAt);
+  const lateCount = tasks.filter(({ date, doneAt }) => date && date < today && !doneAt).length;
+  // 이번 주 목표를 채운 습관은 오늘 더 하지 않아도 된다
+  const leftHabits = habits.filter(
+    (habit) =>
+      !habit.isPaused &&
+      processIsDue(habit, today) &&
+      !processLog(habit, today)?.isDone &&
+      processWeekCount(habit) < habit.weekTarget,
+  );
+  const leftCount = todayTasks.length + leftHabits.length;
+  const doneCount = tasks.filter(processIsDoneToday).length + habits.filter((habit) => processLog(habit, today)?.isDone).length;
+  const longest = habits
+    .filter(({ isPaused, streakWeeks }) => !isPaused && streakWeeks > 1)
+    .toSorted((a, b) => b.streakWeeks - a.streakWeeks)[0];
+
+  const lines: string[] = [];
+  if (!leftCount && doneCount) lines.push('오늘 할 일을 모두 끝냈어요. 이제 마음 편히 쉬어요.');
+  if (leftCount && hour >= 22) lines.push(`할 일과 습관이 ${leftCount}개 남았지만 늦었어요. 내일로 옮겨도 괜찮아요.`);
+  if (todayTasks.length)
+    lines.push(`오늘 할 일이 ${todayTasks.length}개 남았어요. ${processShortTitle(todayTasks[0].title)}부터 해 볼까요?`);
+  if (leftHabits.length) lines.push(`${processShortTitle(leftHabits[0].title)}, 오늘도 잊지 않았죠?`);
+  if (lateCount) lines.push(`지난 할 일이 ${lateCount}개 있어요. 꼭 할 것만 남기고 옮겨 볼까요?`);
+  if (longest) lines.push(`${processShortTitle(longest.title)}, ${longest.streakWeeks}주째 이어 가고 있어요. 꾸준함이 보여요.`);
+  if (!leftCount && !doneCount) lines.push('오늘은 비어 있네요. 하고 싶은 일을 하나만 적어 볼까요?');
+  lines.push(
+    doneCount ? `오늘 끝낸 일이 제 옆에 책 ${doneCount}권으로 쌓였어요.` : '할 일이나 습관을 끝내면 제 옆에 책이 한 권씩 쌓여요.',
+  );
+  return { lines, leftCount, doneCount };
+};
+
+/** 오늘 화면 맨 위에서 오늘의 상황을 말해 주는 단추 */
+export const TodayCompanion = ({ tasks, habits, level }: Props) => {
+  const [index, setIndex] = useState(0);
+  /** 방금 하나를 끝냈을 때의 칭찬. 다음에 단추를 누를 때까지 보인다 */
+  const [praise, setPraise] = useState<string | null>(null);
+  /** 폴짝 뛸 때마다 늘린다 */
+  const [hopCount, setHopCount] = useState(0);
+  const [isCheering, setIsCheering] = useState(false);
+  /** 화면을 내려 단추가 보이지 않을 때 끝냈으면 아래에서 고개를 내민다 */
+  const [isPeeking, setIsPeeking] = useState(false);
+  const scene = useRef<HTMLDivElement>(null);
+  const { lines, leftCount, doneCount } =
+    tasks && habits ? processLines(tasks, habits) : { lines: [], leftCount: 0, doneCount: null };
+  const lastDoneCount = useRef(doneCount);
+
+  useEffect(() => {
+    const before = lastDoneCount.current;
+    lastDoneCount.current = doneCount;
+    if (before === null || doneCount === null || doneCount === before) return;
+    setIndex(0);
+    if (doneCount < before) return setPraise(null);
+    setPraise(
+      leftCount
+        ? `하나 끝냈네요, 잘했어요! 이제 할 일과 습관이 ${leftCount}개 남았어요.`
+        : '해냈어요! 오늘 할 일을 모두 끝냈어요.',
+    );
+    setHopCount((count) => count + 1);
+    setIsCheering(true);
+    setIsPeeking(scene.current!.getBoundingClientRect().bottom < 0);
+  }, [doneCount]);
+
+  useEffect(() => {
+    if (!isCheering) return;
+    const timer = setTimeout(() => setIsCheering(false), CHEER_MS);
+    return () => clearTimeout(timer);
+  }, [isCheering, hopCount]);
+
+  const line = praise ?? lines[index % lines.length] ?? '잠깐만요, 오늘 기록을 살펴볼게요.';
+
+  const handleNext = () => {
+    setPraise(null);
+    setIndex(praise ? 0 : index + 1);
+    setHopCount(hopCount + 1);
+  };
+
+  return (
+    <div ref={scene} className="relative">
+      <BookshopScene bookCount={doneCount ?? 0}>
+        <button
+          type="button"
+          aria-label="단추의 다음 말 듣기"
+          disabled={!lines.length}
+          onClick={handleNext}
+          className="block rounded-md outline-ring focus-visible:outline-3"
+        >
+          <span key={hopCount} className={`block ${hopCount ? 'raccoon-hop' : ''}`}>
+            <Raccoon level={level} isHappy={isCheering || (!!doneCount && !leftCount)} className="h-29" />
+          </span>
+        </button>
+      </BookshopScene>
+      {/* 폰에서는 단추 아래, 넓은 화면에서는 단추 왼쪽에 말풍선을 둔다 */}
+      <p
+        aria-live="polite"
+        className="relative mx-5 mt-3 grid min-h-18 content-center rounded-md border bg-card px-4 py-3 md:absolute md:right-40 md:bottom-12 md:mx-0 md:mt-0 md:min-h-0 md:max-w-sm"
+      >
+        <span
+          aria-hidden="true"
+          className="absolute -top-[7px] right-12 size-3 rotate-45 border-t border-l bg-card md:top-1/2 md:-right-[7px] md:-translate-y-1/2 md:border-l-0 md:border-r"
+        />
+        <span key={line} className="block motion-safe:animate-in motion-safe:fade-in">
+          {line}
+        </span>
+      </p>
+      {/* 끝냈다는 알림 위에 올라선다 */}
+      {isCheering && isPeeking && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-4 bottom-33 z-10 mx-auto max-w-md motion-safe:animate-in motion-safe:slide-in-from-bottom-16 md:bottom-19"
+        >
+          <Raccoon level={level} isHappy className="ml-auto h-24" />
+        </div>
+      )}
+    </div>
+  );
+};

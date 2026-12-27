@@ -1,4 +1,4 @@
-import { Raccoon } from './Raccoon';
+import type { ReactNode } from 'react';
 
 const BOOKS = [
   { x: 0, width: 9, height: 28, color: '#6FA287' },
@@ -33,9 +33,13 @@ const STACK = [
   { color: '#3F7F8C', width: 84, left: 25 },
 ];
 
-type Props = { bookCount?: number; level?: number };
+type Props = {
+  bookCount?: number;
+  /** 오른쪽에 서 있는 단추 */
+  children: ReactNode;
+};
 
-export const BookshopScene = ({ bookCount = 0, level }: Props) => (
+export const BookshopScene = ({ bookCount = 0, children }: Props) => (
   <div className="relative h-44 overflow-hidden bg-wall">
     <svg width="100%" height="176" aria-hidden="true" className="absolute inset-0">
       <defs>
@@ -67,6 +71,6 @@ export const BookshopScene = ({ bookCount = 0, level }: Props) => (
         ))}
       </svg>
     </svg>
-    <Raccoon level={level} className="absolute right-5 bottom-3 h-29" />
+    <div className="absolute right-5 bottom-3">{children}</div>
   </div>
 );
