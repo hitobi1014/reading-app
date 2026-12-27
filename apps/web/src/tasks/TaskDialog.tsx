@@ -15,6 +15,7 @@ import { RepeatPicker } from './RepeatPicker';
 import { TagPicker } from './TagPicker';
 import { TimePicker } from './TimePicker';
 import {
+  MANY_POSTPONES,
   PRIORITIES,
   processRepeatPresets,
   processRepeatStart,
@@ -192,6 +193,12 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
             />
             <LazyDescriptionField name="설명" description={description} editorRef={descriptionEditor} onChange={setDescription} />
           </div>
+          {task && !task.doneAt && (task.postponeCount ?? 0) >= MANY_POSTPONES && (
+            <p className="border-l-2 border-primary pl-3 text-sm text-muted-foreground">
+              {task.postponeCount}번 미룬 일이에요. 작은 일로 나눠 하나만 먼저 해 보세요. 지금 할 일이 아니면 날짜를 지워 보관함에
+              두거나 삭제해도 괜찮아요.
+            </p>
+          )}
           <ChecklistField items={checklist} onChange={setChecklist} />
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} onTyping={setIsTypingDate} />

@@ -19,6 +19,7 @@ type Task = {
   tags: string[];
   date: string | null;
   time: string | null;
+  postponeCount: number;
   repeatRule: string | null;
   doneAt: string | null;
 };
@@ -375,6 +376,24 @@ test('시각을 저장하고, 날짜를 지우면 함께 지우며, 다음 반�
   for (const time of ['24:00', '8:30', 830]) {
     assert.equal((await processRequest(cookie, 'PATCH', `/${next.id}`, { time })).status, 400);
   }
+});
+
+test('할 날이 된 뒤에 날짜를 미룬 횟수만 세고, 다음 반복은 0부터 센다', async () => {
+  const { cookie } = await processUser();
+  const { id } = await processCreate(cookie, { title: '방 정리', date: processDays(-2) });
+  const processMove = async (body: object) =>
+    ((await (await processRequest(cookie, 'PATCH', `/${id}`, body)).json()) as Task).postponeCount;
+  assert.equal(await processMove({ date: processDays(0) }), 1);
+  assert.equal(await processMove({ title: '방 치우기' }), 1);
+  assert.equal(await processMove({ date: processDays(3) }), 2);
+  // 아직 오지 않은 날을 바꾸거나 앞당기거나 날짜를 지우는 것은 미룬 것이 아니다
+  assert.equal(await processMove({ date: processDays(5) }), 2);
+  assert.equal(await processMove({ date: processDays(0) }), 2);
+  assert.equal(await processMove({ date: null }), 2);
+
+  await processMove({ date: processDays(0), repeatRule: 'DAILY' });
+  await processRequest(cookie, 'PUT', `/${id}/done`);
+  assert.equal((await processList(cookie)).find((task) => task.id !== id)!.postponeCount, 0);
 });
 
 test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로 옮기면 맨 뒤로 간다', async () => {

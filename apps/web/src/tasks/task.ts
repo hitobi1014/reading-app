@@ -18,9 +18,14 @@ export type Task = {
   date: string | null;
   /** 그날 할 시각(15:00). 이때 알린다. 전에 저장해 둔 할 일에는 없을 수 있다 */
   time?: string | null;
+  /** 할 날이 된 뒤에 날짜를 미룬 횟수 */
+  postponeCount?: number;
   repeatRule: string | null;
   doneAt: string | null;
 };
+
+/** 이만큼 미루면 목록에 횟수를 보여 주고 다른 방법을 권한다 */
+export const MANY_POSTPONES = 3;
 
 export const PRIORITIES = [
   { value: 1, label: 'P1', text: '중요하고 급함', color: 'text-p1' },

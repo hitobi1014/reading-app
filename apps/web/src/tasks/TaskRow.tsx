@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, Clock, Flag, GripVertical, Target } from 'lucide-react';
 import {
+  MANY_POSTPONES,
   PRIORITIES,
   processDateText,
   processDoneDay,
@@ -95,6 +96,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
               </span>
             )}
             {!isDoneDayHidden && task.doneAt && <span>{processPastDayText(processDoneDay(task.doneAt))} 완료</span>}
+            {!task.doneAt && (task.postponeCount ?? 0) >= MANY_POSTPONES && <span>{task.postponeCount}번 미룸</span>}
             {task.repeatRule && <span>{processRepeatText(task.repeatRule)} 반복</span>}
             {!isGoalHidden && task.goal && (
               <span className="flex min-w-0 items-center gap-1">

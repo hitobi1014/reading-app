@@ -72,6 +72,7 @@ export const processTask = ({
   milestone,
   date,
   time,
+  postponeCount,
   repeatRule,
   doneAt,
 }: Task & { tags: Tag[]; goal: Goal | null; milestone: Milestone | null }) => ({
@@ -85,6 +86,7 @@ export const processTask = ({
   milestone: milestone && { id: milestone.id, title: milestone.title },
   date: date && date.toISOString().slice(0, 10),
   time,
+  postponeCount,
   repeatRule,
   doneAt,
 });
@@ -283,6 +285,8 @@ export class TasksController {
     const checklist = processChecklistInput(body);
     const goalInput = await this.processGoalInput(body, req.user.id, task);
     const isDateMoved = input.date?.getTime() !== task.date?.getTime();
+    // 미리 계획을 바꾼 것은 미룬 것으로 세지 않는다
+    const isPostponed = !!task.date && !!input.date && task.date <= processToday() && input.date > task.date;
     const isMoved = input.priority !== task.priority || isDateMoved;
     const [updated] = await this.prisma.$transaction([
       this.prisma.task.update({
@@ -294,6 +298,7 @@ export class TasksController {
           checklist,
           sortOrder: isMoved ? null : task.sortOrder,
           isEdited: true,
+          postponeCount: isPostponed ? { increment: 1 } : undefined,
           isReminded: isDateMoved || input.time !== task.time ? processIsReminded(input) : task.isReminded,
           tags: tags && { set: [], connectOrCreate: tags },
         },
