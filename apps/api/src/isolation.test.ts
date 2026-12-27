@@ -142,6 +142,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     ['DELETE', `/goals/${goalId}`],
     ['DELETE', `/tasks/${taskId}`],
     ['DELETE', `/habits/${habitId}`],
+    ['POST', `/books/${bookId}/genre`],
     ['DELETE', `/books/${bookId}`],
   ];
   const processIsRoute = (pattern: string, path: string) => new RegExp(`^${pattern.replace(/:\w+/g, '[^/]+')}$`).test(path);

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { BADGE_GROUPS, GENRE_BADGES, processBadge } from './badge';
 import { BadgeItem } from './BadgeItem';
+import { GenreFill } from './GenreFill';
 import { useLevel } from './useLevel';
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long' });
@@ -64,6 +65,7 @@ export const BadgesPage = () => {
               <p className="text-muted-foreground">
                 한 장르에서 5, 10, 30, 50, 100, 500, 1000권을 완독할 때마다 배지가 올라가요. 책의 장르는 책 수정에서 골라요.
               </p>
+              <GenreFill onFilled={processLoad} />
               <ul className={`${LIST_CLASS} lg:grid lg:grid-cols-2 lg:divide-y-0`}>
                 {BOOK_GENRES.map(({ value: genre, label }) => {
                   const steps = badges.filter(({ key }) => key.startsWith(`${genre}_`));
