@@ -30,7 +30,8 @@ export const useTasks = () => {
 
   const handleCheck = async (task: Task, isDone: boolean) => {
     const request = ++lastRequest.current;
-    const doneAt = isDone ? new Date().toISOString() : null;
+    // 완료를 취소했다가 되돌리면 처음 끝낸 때를 그대로 쓴다
+    const doneAt = isDone ? (task.doneAt ?? new Date().toISOString()) : null;
     setTasks((current) => current && current.map((item) => (item.id === task.id ? { ...item, doneAt } : item)));
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
 

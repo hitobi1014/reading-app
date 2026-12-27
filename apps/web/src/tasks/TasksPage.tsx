@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { AddTaskButton } from './AddTaskButton';
+import { DoneTasks } from './DoneTasks';
 import { LoadState } from './LoadState';
 import { Notice } from './Notice';
 import { processToday } from './task';
@@ -12,9 +13,7 @@ export const TasksPage = () => {
   const today = processToday();
   const stored = tasks?.filter(({ date, doneAt }) => !date && !doneAt) ?? [];
   const upcoming =
-    tasks
-      ?.filter(({ date, doneAt }) => date && date > today && !doneAt)
-      .sort((a, b) => a.date!.localeCompare(b.date!)) ?? [];
+    tasks?.filter(({ date, doneAt }) => date && date > today && !doneAt).sort((a, b) => a.date!.localeCompare(b.date!)) ?? [];
 
   const handleSaved = (text: string) => {
     setNotice({ text });
@@ -29,7 +28,7 @@ export const TasksPage = () => {
           오늘
         </Link>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-3xl">나중에 할 일</h1>
+          <h1 className="text-3xl">할 일 모아 보기</h1>
           <AddTaskButton defaultDate={null} onSaved={handleSaved} />
         </div>
       </div>
@@ -52,6 +51,15 @@ export const TasksPage = () => {
               <p className="text-muted-foreground">내일부터 할 일이 아직 없어요.</p>
             )}
           </section>
+          <DoneTasks
+            tasks={tasks}
+            onCheck={(task, isDone) => {
+              void handleCheck(task, isDone);
+              // 날짜가 지난 할 일은 이 화면에 보이지 않으므로 어떻게 됐는지 알려 준다
+              if (!isDone) setNotice({ text: `‘${task.title}’ 완료를 취소했어요.`, onUndo: () => handleCheck(task, true) });
+            }}
+            onSaved={handleSaved}
+          />
         </>
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />

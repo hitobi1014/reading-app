@@ -11,6 +11,7 @@ type Props = {
   tasks: Task[];
   hasDate?: boolean;
   isGoalHidden?: boolean;
+  isDoneDayHidden?: boolean;
   onCheck: (task: Task, isDone: boolean) => void;
   /** 없으면 순서를 바꿀 수 없다 */
   onReorder?: (ids: string[]) => void;
@@ -26,13 +27,13 @@ const processCollision: CollisionDetection = (args) => {
   });
 };
 
-export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onSaved }: Props) => {
+export const TaskList = ({ tasks, hasDate, isGoalHidden, isDoneDayHidden, onCheck, onReorder, onSaved }: Props) => {
   const [editing, setEditing] = useState<Task | null>(null);
   const sensors = useSortSensors();
-  // 날짜별로 늘어놓은 목록에서는 날짜와 중요도가 모두 같아야 한 묶음이다
+  // 날짜별로 늘어놓은 목록에서는 날짜와 중요도가 모두 같아야 한 묶음이다. 옮길 수 없는 목록은 받은 순서를 지킨다
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
-    const key = `${hasDate ? task.date : ''}/${task.priority}`;
+    const key = onReorder ? `${hasDate ? task.date : ''}/${task.priority}` : '';
     groups.set(key, [...(groups.get(key) ?? []), task]);
   }
 
@@ -66,6 +67,7 @@ export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onS
                   task={task}
                   hasDate={hasDate}
                   isGoalHidden={isGoalHidden}
+                  isDoneDayHidden={isDoneDayHidden}
                   canMove={!!onReorder && group.length > 1}
                   onCheck={onCheck}
                   onEdit={() => setEditing(task)}
@@ -75,9 +77,7 @@ export const TaskList = ({ tasks, hasDate, isGoalHidden, onCheck, onReorder, onS
           ))}
         </ul>
       </DndContext>
-      {editing && (
-        <TaskDialog task={editing} defaultDate={null} onClose={() => setEditing(null)} onSaved={handleSaved} />
-      )}
+      {editing && <TaskDialog task={editing} defaultDate={null} onClose={() => setEditing(null)} onSaved={handleSaved} />}
     </>
   );
 };

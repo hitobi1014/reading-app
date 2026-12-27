@@ -30,8 +30,11 @@ const dayFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'lo
 
 export const processToday = () => seoulFormat.format(new Date());
 
+/** 할 일을 끝낸 날 */
+export const processDoneDay = (doneAt: string) => seoulFormat.format(new Date(doneAt));
+
 /** 오늘 끝낸 할 일인지 */
-export const processIsDoneToday = ({ doneAt }: Task) => !!doneAt && seoulFormat.format(new Date(doneAt)) === processToday();
+export const processIsDoneToday = ({ doneAt }: Task) => !!doneAt && processDoneDay(doneAt) === processToday();
 
 export const processAddDays = (date: string, days: number) => {
   const next = new Date(date);
@@ -83,6 +86,17 @@ export const processFirstLine = (description: string) =>
     .replaceAll('&amp;', '&');
 
 export const processDateText = (date: string) => dayFormat.format(new Date(date));
+
+/** 지나간 날을 부르는 말. 일주일 전까지는 어제, 이번 주 화요일, 지난주 금요일이고 그 전은 날짜다. 한 주는 월요일에 시작한다 */
+export const processPastDayText = (date: string) => {
+  const today = processToday();
+  const days = (Date.parse(date) - Date.parse(today)) / -86_400_000;
+  if (days <= 0) return '오늘';
+  if (days === 1) return '어제';
+  if (days <= 7) return `${days < processWeekday(today) ? '이번 주' : '지난주'} ${WEEKDAYS[processWeekday(date) - 1]}요일`;
+  const year = date.slice(0, 4);
+  return `${year === today.slice(0, 4) ? '' : `${year}년 `}${processDateText(date)}`;
+};
 
 /** 규칙은 DAILY, WEEKLY:1,3, MONTHLY:26, YEARLY:12-26이고, 2주마다처럼 건너뛰면 WEEKLY/2:1,3으로 쓴다 */
 export const processRepeatRule = (repeatRule: string) => {

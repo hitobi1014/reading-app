@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CARD_LINK_CLASS } from '@/components/list';
@@ -19,6 +19,8 @@ import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
 import { RecentGrass } from './stats/RecentGrass';
+import { FoldButton } from './components/FoldButton';
+import { useFold } from './components/useFold';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
@@ -46,11 +48,14 @@ export const TodayPage = () => {
   const [readingVersion, setReadingVersion] = useState(0);
   // 할 일, 습관, 독서 기록이 바뀌면 XP도 바뀐다
   const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion]);
+  const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', true);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter((task) => task.date === today || processIsDoneToday(task)) ?? [];
+  const openTasks = todayTasks.filter(({ doneAt }) => !doneAt);
+  const doneTasks = todayTasks.filter(({ doneAt }) => doneAt);
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
   const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
@@ -104,12 +109,26 @@ export const TodayPage = () => {
               </CardHeader>
               <CardContent>
                 <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
-                {todayTasks.length > 0 && (
-                  <TaskList tasks={todayTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                {openTasks.length > 0 && (
+                  <TaskList tasks={openTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
                 )}
-                {tasks && !todayTasks.length && <p className="text-muted-foreground">오늘 할 일이 아직 없어요.</p>}
+                {tasks && !openTasks.length && (
+                  <p className="text-muted-foreground">
+                    {doneTasks.length ? '오늘 할 일을 모두 끝냈어요.' : '오늘 할 일이 아직 없어요.'}
+                  </p>
+                )}
+                {doneTasks.length > 0 && (
+                  <>
+                    <FoldButton isOpen={isDoneShown} onToggle={() => setIsDoneShown(!isDoneShown)}>
+                      오늘 완료한 할 일 {doneTasks.length}개
+                    </FoldButton>
+                    {isDoneShown && (
+                      <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />
+                    )}
+                  </>
+                )}
                 <Link to="/tasks" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
-                  나중에 할 일{!!laterCount && ` ${laterCount}개`}
+                  나중에 할 일{!!laterCount && ` ${laterCount}개`}, 완료한 할 일
                   <ChevronRight aria-hidden="true" />
                 </Link>
               </CardContent>
@@ -151,16 +170,9 @@ export const TodayPage = () => {
                 )}
                 {restHabits.length > 0 && (
                   <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="-mx-3 justify-between px-3 text-muted-foreground has-[>svg]:px-3"
-                      aria-expanded={isRestShown}
-                      onClick={() => setIsRestShown(!isRestShown)}
-                    >
+                    <FoldButton isOpen={isRestShown} onToggle={() => setIsRestShown(!isRestShown)}>
                       {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
-                      <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
-                    </Button>
+                    </FoldButton>
                     {isRestShown && (
                       <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
                     )}

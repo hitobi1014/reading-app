@@ -1,18 +1,27 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Flag, GripVertical, Target } from 'lucide-react';
-import { PRIORITIES, processDateText, processFirstLine, processRepeatText, type Task } from './task';
+import {
+  PRIORITIES,
+  processDateText,
+  processDoneDay,
+  processFirstLine,
+  processPastDayText,
+  processRepeatText,
+  type Task,
+} from './task';
 
 type Props = {
   task: Task;
   hasDate?: boolean;
   isGoalHidden?: boolean;
+  isDoneDayHidden?: boolean;
   canMove: boolean;
   onCheck: (task: Task, isDone: boolean) => void;
   onEdit: () => void;
 };
 
-export const TaskRow = ({ task, hasDate, isGoalHidden, canMove, onCheck, onEdit }: Props) => {
+export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove, onCheck, onEdit }: Props) => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     disabled: !canMove,
@@ -52,6 +61,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, canMove, onCheck, onEdit 
             </span>
           ))}
           {hasDate && task.date && <span>{processDateText(task.date)}</span>}
+          {!isDoneDayHidden && task.doneAt && <span>{processPastDayText(processDoneDay(task.doneAt))} 완료</span>}
           {task.repeatRule && <span>{processRepeatText(task.repeatRule)} 반복</span>}
           {!isGoalHidden && task.goal && (
             <span className="flex min-w-0 items-center gap-1">
