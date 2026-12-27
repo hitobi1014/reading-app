@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processLongDate } from '@/goals/goal';
 import { processCancel } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
+import { processTimeText } from '@/tasks/task';
 import { type BookDetail, POSITION_UNITS, processBookRequest, type ReadingLog } from './book';
 
 type Props = {
@@ -16,6 +17,9 @@ type Props = {
 };
 
 const RECENT_COUNT = 5;
+
+/** 12월 27일 일요일 오후 10:01 */
+const processWhen = ({ date, time }: ReadingLog) => `${processLongDate(date)}${time ? ` ${processTimeText(time)}` : ''}`;
 
 export const ReadingLogs = ({ book: { id, progressUnit, logs }, onEdit, onChanged }: Props) => {
   const [isAllShown, setIsAllShown] = useState(false);
@@ -49,9 +53,9 @@ export const ReadingLogs = ({ book: { id, progressUnit, logs }, onEdit, onChange
               <button
                 type="button"
                 onClick={() => onEdit(log)}
-                className="flex min-h-14 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3"
+                className="grid min-h-14 min-w-0 flex-1 items-center gap-x-3 px-4 py-2 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3 sm:flex sm:justify-between"
               >
-                <span className="text-muted-foreground">{processLongDate(log.date)}</span>
+                <span className="text-muted-foreground">{processWhen(log)}</span>
                 <span className="tabular-nums">
                   {log.startValue}~{log.endValue}
                   {unit}
@@ -62,7 +66,7 @@ export const ReadingLogs = ({ book: { id, progressUnit, logs }, onEdit, onChange
                 variant="ghost"
                 size="icon"
                 className="size-12"
-                aria-label={`${processLongDate(log.date)} ${log.startValue}~${log.endValue}${unit} 기록 지우기`}
+                aria-label={`${processWhen(log)} ${log.startValue}~${log.endValue}${unit} 기록 지우기`}
                 onClick={() => handleDelete(log)}
               >
                 <Trash2 aria-hidden="true" className="text-muted-foreground" />

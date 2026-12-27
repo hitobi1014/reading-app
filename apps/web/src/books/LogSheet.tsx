@@ -3,6 +3,7 @@ import { BookCheck, BookX, CirclePause } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { TimeInput } from '@/components/TimeInput';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
@@ -14,6 +15,7 @@ import {
   processBookRequest,
   processIsPositionText,
   processLimit,
+  processNowTime,
   processPositionError,
   type ReadingLog,
 } from './book';
@@ -21,7 +23,7 @@ import {
 type Props = {
   /** 새로 적을 때는 다른 기록이 필요 없다 */
   book: Book & { logs?: ReadingLog[] };
-  /** 고칠 기록. 없으면 지금까지 읽은 위치를 오늘 기록으로 새로 적는다 */
+  /** 고칠 기록. 없으면 지금까지 읽은 위치를 지금 날짜와 시각으로 새로 적는다 */
   log?: ReadingLog;
   onClose: () => void;
   /** 저장한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
@@ -40,6 +42,7 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
   const today = processToday();
   const [endText, setEndText] = useState(log?.endValue.toString() ?? '');
   const [date, setDate] = useState(log?.date ?? today);
+  const [time, setTime] = useState(log?.time ?? null);
   const [isTypingDate, setIsTypingDate] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
@@ -56,13 +59,13 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
     return overlap ? `${overlap.startValue}~${overlap.endValue}${unit} 기록과 겹쳐요. 겹치지 않게 써 주세요.` : '';
   };
   const endError = end === null ? '' : processEndError(end);
-  const isFuture = date > today;
+  const isFuture = date > today || (date === today && !!time && time > processNowTime());
 
   /** logId는 새로 쓴 독서 기록, pendingId는 연결이 안 돼 기기에 저장한 기록 */
   const handleUndo = async (logId?: string, pendingId?: string) => {
     if (pendingId && processCancel(pendingId)) return onChanged({ text: '되돌렸어요.' });
-    const { status, startedOn, startedTime, finishedOn } = book;
-    const response = await processBookRequest('PATCH', `/${book.id}`, { status, startedOn, startedTime, finishedOn });
+    const { status, startedOn, finishedOn } = book;
+    const response = await processBookRequest('PATCH', `/${book.id}`, { status, startedOn, finishedOn });
     const isUndone = response?.ok && (!logId || (await processBookRequest('DELETE', `/${book.id}/logs/${logId}`))?.ok);
     onChanged({ text: isUndone ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });
   };
@@ -71,12 +74,13 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
     setIsSending(true);
     setMessage('');
     // 쓴 위치가 없으면 상태만 바꾼다
-    const body = { date, startValue: start, endValue: value, status };
+    const at = log ? { date, time } : { date: processToday(), time: processNowTime() };
+    const body = { ...at, startValue: start, endValue: value, status };
     const response = log
       ? await processBookRequest('PATCH', `/${book.id}/logs/${log.id}`, body)
       : value === null
         ? await processSend('PATCH', `/api/books/${book.id}`, {
-            body: { status, finishedOn: status === 'FINISHED' ? date : null },
+            body: { status, finishedOn: status === 'FINISHED' ? at.date : null },
             label: `‘${book.title}’ ${BOOK_STATUSES.find((item) => item.value === status)!.label}`,
           })
         : await processSend('POST', `/api/books/${book.id}/logs`, { body, label: `‘${book.title}’ ${value}${unit}까지` });
@@ -162,20 +166,26 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
             </p>
           </div>
           {log && (
-            <div className="grid gap-1">
-              <span className="text-sm text-muted-foreground">읽은 날</span>
-              <DatePicker
-                name="읽은 날"
-                date={date}
-                text={date}
-                shortcuts={[]}
-                onChange={(picked) => picked && setDate(picked)}
-                onTyping={setIsTypingDate}
-              />
+            <div className="flex flex-wrap gap-x-2 gap-y-4">
+              <div className="grid content-start gap-1">
+                <span className="text-sm text-muted-foreground">읽은 날</span>
+                <DatePicker
+                  name="읽은 날"
+                  date={date}
+                  text={date}
+                  shortcuts={[]}
+                  onChange={(picked) => picked && setDate(picked)}
+                  onTyping={setIsTypingDate}
+                />
+              </div>
+              <div className="grid content-start gap-1">
+                <span className="text-sm text-muted-foreground">시각 (선택)</span>
+                <TimeInput name="읽은 시각" time={time} onChange={setTime} />
+              </div>
             </div>
           )}
           <p role="alert" className="text-destructive empty:hidden">
-            {isFuture ? '오늘이나 지난 날짜를 골라 주세요.' : message}
+            {isFuture ? '지금보다 앞선 날짜와 시각을 골라 주세요.' : message}
           </p>
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <Button type="button" variant="outline" onClick={onClose}>

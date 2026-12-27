@@ -13,12 +13,10 @@ import {
   BOOK_GENRES,
   BOOK_STATUSES,
   processBookRequest,
-  processNowTime,
   type SearchItem,
   TOTAL_UNITS,
 } from './book';
 import { BookCover } from './BookCover';
-import { TimeInput } from '@/components/TimeInput';
 
 type Props = {
   /** 고칠 책. 없으면 새로 추가한다 */
@@ -46,7 +44,6 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [totalText, setTotalText] = useState((book?.total ?? item?.total)?.toString() ?? '');
   const [status, setStatus] = useState<Book['status']>(book?.status ?? 'PLANNED');
   const [startedOn, setStartedOn] = useState(book?.startedOn ?? null);
-  const [startedTime, setStartedTime] = useState(book?.startedTime ?? null);
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today);
   const [genre, setGenre] = useState(book?.genre ?? item?.genre ?? null);
   const [goal, setGoal] = useState(book?.goal ?? null);
@@ -64,8 +61,6 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const processDateMessage = () => {
     if (status === 'PLANNED') return '';
     if ((startShown && startShown > today) || (isFinished && finishedOn > today)) return '오늘까지의 날짜로 골라 주세요.';
-    if (startShown === today && startedTime && startedTime > processNowTime())
-      return '아직 오지 않은 시각이에요. 지금보다 앞선 시각을 골라 주세요.';
     return isFinished && startShown && finishedOn < startShown ? '다 읽은 날을 시작한 날과 같거나 뒤로 골라 주세요.' : '';
   };
   const processInputMessage = () => {
@@ -100,7 +95,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
       total,
       status,
       goalId: goal?.id ?? null,
-      ...(status !== 'PLANNED' && { startedOn: startShown, startedTime }),
+      ...(status !== 'PLANNED' && { startedOn: startShown }),
       ...(isFinished && { finishedOn }),
       ...(item && { isbn13: item.isbn13, coverUrl: item.coverUrl, sourceUrl: item.sourceUrl }),
     };
@@ -242,11 +237,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
                   name="book-status"
                   className="sr-only"
                   checked={status === value}
-                  onChange={() => {
-                    setStatus(value);
-                    // 지금 읽기 시작한 책이면 시각도 지금으로 채운다
-                    if (value === 'READING' && !startedOn) setStartedTime(processNowTime());
-                  }}
+                  onChange={() => setStatus(value)}
                 />
                 {label}
               </label>
@@ -266,12 +257,6 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
                     onChange={setStartedOn}
                     onTyping={setIsTypingStart}
                   />
-                </dd>
-              </div>
-              <div className="grid content-start gap-1">
-                <dt className="text-sm text-muted-foreground">시각 (선택)</dt>
-                <dd>
-                  <TimeInput name="시작한 시각" time={startedTime} onChange={setStartedTime} />
                 </dd>
               </div>
               {isFinished && (

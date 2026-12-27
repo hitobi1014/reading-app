@@ -9,7 +9,7 @@ import { createApp } from '../app.js';
 import { processSetCookie } from '../auth/signed-cookie.js';
 import { processReadingHabit } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
-import { DAY, processToday } from '../tasks/task-date.js';
+import { DAY, processNowTime, processToday } from '../tasks/task-date.js';
 
 const realFetch = globalThis.fetch;
 const createdUserIds: string[] = [];
@@ -68,10 +68,9 @@ type Book = {
   total: number | null;
   status: string;
   startedOn: string | null;
-  startedTime: string | null;
   finishedOn: string | null;
   position: number;
-  logs: { id: string; date: string; startValue: number; endValue: number }[];
+  logs: { id: string; date: string; time: string | null; startValue: number; endValue: number }[];
 };
 
 const PAPER = { title: '클린 코드', format: 'PAPER', progressUnit: 'PAGE', status: 'PLANNED' };
@@ -313,8 +312,8 @@ test('읽은 위치를 기록하면 이어서 시작하고, 읽을 예정이던 
   assert.deepEqual(
     book.logs.map(({ id: _id, ...log }) => log),
     [
-      { date: today, startValue: 30, endValue: 45.25 },
-      { date: yesterday, startValue: 0, endValue: 30 },
+      { date: today, time: null, startValue: 30, endValue: 45.25 },
+      { date: yesterday, time: null, startValue: 0, endValue: 30 },
     ],
   );
   const [listed] = (await (await processRequest(cookie, 'GET', '/books')).json()) as Book[];
@@ -415,20 +414,27 @@ test('기록하면서 상태를 함께 바꾼다', async () => {
   assert.deepEqual(await processStatus(), ['FINISHED', yesterday, yesterday, 1]);
 });
 
-test('읽기 시작한 시각을 남기고, 날짜가 바뀌면 모르는 시각은 비운다', async () => {
+test('독서 기록에 시각을 남기고, 날짜만 바꾸면 비운다', async () => {
   const { cookie } = await processUser();
   const id = await processId(cookie, '/books', PAPER);
+  const processTime = async () => (await processBook(cookie, id)).logs[0].time;
+  const logId = await processId(cookie, `/books/${id}/logs`, { date: yesterday, time: '21:10', endValue: 10 });
   const processPatch = async (body: object) => {
-    const { status } = await processRequest(cookie, 'PATCH', `/books/${id}`, body);
-    return [status, (await processBook(cookie, id)).startedTime];
+    const { status } = await processRequest(cookie, 'PATCH', `/books/${id}/logs/${logId}`, body);
+    return [status, await processTime()];
   };
-  assert.deepEqual(await processPatch({ status: 'READING', startedOn: yesterday, startedTime: '21:10' }), [204, '21:10']);
-  assert.deepEqual(await processPatch({ status: 'PAUSED' }), [204, '21:10']);
-  assert.deepEqual(await processPatch({ startedTime: '24:00' }), [400, '21:10']);
-  assert.deepEqual(await processPatch({ startedOn: today }), [204, null]);
-  assert.deepEqual(await processPatch({ status: 'PLANNED' }), [204, null]);
-  const [, time] = await processPatch({ status: 'READING' });
-  assert.match(String(time), /^\d{2}:\d{2}$/);
+  assert.equal(await processTime(), '21:10');
+  assert.deepEqual(await processPatch({ endValue: 12 }), [204, '21:10']);
+  assert.deepEqual(await processPatch({ time: '24:00' }), [400, '21:10']);
+  assert.deepEqual(await processPatch({ time: '23:54' }), [204, '23:54']);
+  assert.deepEqual(await processPatch({ date: today }), [204, null]);
+  // 시계가 빠른 기기의 시각은 지금으로 저장한다
+  const before = processNowTime();
+  const [, time] = await processPatch({ time: '23:59' });
+  assert.ok(String(time) >= before && String(time) <= processNowTime());
+  // 시각을 보내지 않는 옛 화면의 기록도 저장한다
+  await processId(cookie, `/books/${id}/logs`, { date: today, endValue: 20 });
+  assert.equal(await processTime(), null);
 });
 
 test('독서 기록이 있는 날은 독서 습관에 저절로 세고, 습관에서는 바꾸지 못한다', async () => {

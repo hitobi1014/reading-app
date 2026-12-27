@@ -16,8 +16,6 @@ export type Book = {
   total: number | null;
   status: 'PLANNED' | 'READING' | 'PAUSED' | 'FINISHED' | 'DROPPED';
   startedOn: string | null;
-  /** 읽기 시작한 시각. 23:54. 모르면 null */
-  startedTime: string | null;
   finishedOn: string | null;
   /** 몇 번째 읽는지 */
   round: number;
@@ -38,6 +36,8 @@ export type Book = {
 export type ReadingLog = {
   id: string;
   date: string;
+  /** 기록한 시각. 23:54. 모르면 null */
+  time: string | null;
   startValue: number;
   endValue: number;
 };
