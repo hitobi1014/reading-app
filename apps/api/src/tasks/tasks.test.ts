@@ -106,6 +106,36 @@ test('어제 끝낸 할 일은 목록에 없고, 끝내지 않은 지난 할 일
   assert.deepEqual(await processList(cookie), [late]);
 });
 
+test('끝낸 할 일은 최근에 끝낸 것부터 정한 수만큼 나오고, 끝낸 때를 지정해 되돌릴 수 있다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const processDone = async (request = cookie, query = '') =>
+    (await (await processRequest(request, 'GET', `/done${query}`)).json()) as { count: number; tasks: Task[] };
+  await processCreate(cookie, { title: '아직 안 한 일' });
+  const ids: string[] = [];
+  for (const days of [-40, -8, -1]) {
+    const { id } = await processCreate(cookie, { title: `${days}일` });
+    ids.push(id);
+    await processRequest(cookie, 'PUT', `/${id}/done`, { doneAt: `${processDays(days)}T12:00:00Z` });
+  }
+  const { count, tasks } = await processDone(cookie, '?limit=2');
+  assert.equal(count, 3);
+  assert.deepEqual(
+    tasks.map(({ title }) => title),
+    ['-1일', '-8일'],
+  );
+  assert.deepEqual(await processDone(other.cookie), { count: 0, tasks: [] });
+
+  await processRequest(cookie, 'DELETE', `/${ids[0]}/done`);
+  assert.equal((await processDone()).count, 2);
+  await processRequest(cookie, 'PUT', `/${ids[0]}/done`, { doneAt: `${processDays(-40)}T12:00:00Z` });
+  assert.equal((await processDone()).tasks.at(-1)!.title, '-40일');
+
+  for (const limit of ['0', '-1', 'x', '1.5']) {
+    assert.equal((await processRequest(cookie, 'GET', `/done?limit=${limit}`)).status, 400, limit);
+  }
+});
+
 test('반복 할 일을 끝내면 다음 할 일이 하나 생기고, 취소하면 손대지 않은 것만 지운다', async () => {
   const { cookie } = await processUser();
   const task = await processCreate(cookie, { title: '화분 물 주기', date: processDays(0), repeatRule: 'DAILY' });

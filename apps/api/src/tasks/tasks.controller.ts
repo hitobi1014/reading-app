@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 2000;
 const MAX_TAG_COUNT = 10;
 const MAX_ORDER_COUNT = 500;
+const DONE_LIMIT = 30;
 // 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
 const TAG_NAME = /^[^\s#]{1,30}$/;
 // WEEKLY:1,3은 매주 월요일과 수요일, WEEKLY/2:1,3은 2주마다 월요일과 수요일이다
@@ -169,6 +171,23 @@ export class TasksController {
       orderBy: TASK_ORDER,
     });
     return tasks.map(processTask);
+  }
+
+  /** 끝낸 할 일. 최근에 끝낸 것부터 limit개와 모두 몇 개인지 */
+  @Get('done')
+  async getDoneTasks(@Req() req: LoginRequest, @Query('limit') limit = String(DONE_LIMIT)) {
+    if (!/^[1-9]\d{0,5}$/.test(limit)) throw new BadRequestException('불러올 수가 올바르지 않습니다');
+    const where = { userId: req.user.id, doneAt: { not: null } };
+    const [count, tasks] = await Promise.all([
+      this.prisma.task.count({ where }),
+      this.prisma.task.findMany({
+        where,
+        include: TASK_INCLUDE,
+        orderBy: [{ doneAt: 'desc' }, { id: 'asc' }],
+        take: Number(limit),
+      }),
+    ]);
+    return { count, tasks: tasks.map(processTask) };
   }
 
   @Post()
