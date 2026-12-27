@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
+import { processTimeText } from '@/tasks/task';
 import {
   type BookDetail,
   BOOK_FORMATS,
@@ -13,7 +14,6 @@ import {
   processBookRequest,
   processLimit,
   processPendingBook,
-  processTimeText,
   type ReadingLog,
   TOTAL_UNITS,
 } from './book';

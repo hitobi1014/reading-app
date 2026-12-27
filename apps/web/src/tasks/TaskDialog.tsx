@@ -5,6 +5,7 @@ import { HelpButton } from '@/components/HelpButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { processCancel, processSend } from '@/offline';
+import { ChecklistField } from './ChecklistField';
 import { DatePicker } from './DatePicker';
 import { DeleteButton } from './DeleteButton';
 import { GoalPicker } from './GoalPicker';
@@ -12,7 +13,17 @@ import { LazyDescriptionField } from './LazyDescriptionField';
 import { PriorityPicker } from './PriorityPicker';
 import { RepeatPicker } from './RepeatPicker';
 import { TagPicker } from './TagPicker';
-import { PRIORITIES, processRepeatPresets, processRepeatStart, processSavedText, processTaskRequest, processToday, type Task } from './task';
+import { TimePicker } from './TimePicker';
+import {
+  MANY_POSTPONES,
+  PRIORITIES,
+  processRepeatPresets,
+  processRepeatStart,
+  processSavedText,
+  processTaskRequest,
+  processToday,
+  type Task,
+} from './task';
 import { TitleField } from './TitleField';
 
 type Props = {
@@ -32,7 +43,9 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
   const descriptionEditor = useRef<Editor>(null);
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
+  const [checklist, setChecklist] = useState(task?.checklist ?? []);
   const [date, setDate] = useState(task ? task.date : defaultDate);
+  const [time, setTime] = useState(task?.time ?? null);
   const [priority, setPriority] = useState(task?.priority ?? null);
   const [tags, setTags] = useState(task?.tags ?? []);
   const [repeatRule, setRepeatRule] = useState(task?.repeatRule ?? null);
@@ -58,7 +71,10 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
 
   const handleDate = (value: string | null) => {
     setDate(value);
-    if (!value) return setRepeatRule(null);
+    if (!value) {
+      setTime(null);
+      return setRepeatRule(null);
+    }
     // 매주 (토)처럼 날짜에 맞춰 고른 반복은 새 날짜를 따라간다
     const index = date ? processRepeatPresets(date).findIndex(({ rule }) => rule === repeatRule) : -1;
     if (index >= 0) setRepeatRule(processRepeatPresets(value)[index].rule);
@@ -87,7 +103,18 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
     setIsSending(true);
-    const body = { title, description, date, priority, tags, repeatRule, goalId: goal?.id ?? null, milestoneId: milestone?.id ?? null };
+    const body = {
+      title,
+      description,
+      checklist: checklist.filter((item) => item.title.trim()),
+      date,
+      time,
+      priority,
+      tags,
+      repeatRule,
+      goalId: goal?.id ?? null,
+      milestoneId: milestone?.id ?? null,
+    };
     const response = task
       ? await processTaskRequest('PATCH', `/${task.id}`, body)
       : await processSend('POST', '/api/tasks', { body, label: `할 일 ‘${title}’ 추가`, preview: { goal, milestone } });
@@ -164,15 +191,18 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
               // commands.focus()는 한 박자 늦어서, 이어서 친 글자가 제목에 들어간다
               onEnter={() => descriptionEditor.current?.view.focus()}
             />
-            <LazyDescriptionField
-              name="설명"
-              description={description}
-              editorRef={descriptionEditor}
-              onChange={setDescription}
-            />
+            <LazyDescriptionField name="설명" description={description} editorRef={descriptionEditor} onChange={setDescription} />
           </div>
+          {task && !task.doneAt && (task.postponeCount ?? 0) >= MANY_POSTPONES && (
+            <p className="border-l-2 border-primary pl-3 text-sm text-muted-foreground">
+              {task.postponeCount}번 미룬 일이에요. 작은 일로 나눠 하나만 먼저 해 보세요. 지금 할 일이 아니면 날짜를 지워 보관함에
+              두거나 삭제해도 괜찮아요.
+            </p>
+          )}
+          <ChecklistField items={checklist} onChange={setChecklist} />
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} onTyping={setIsTypingDate} />
+            {date && <TimePicker time={time} onChange={setTime} />}
             <PriorityPicker priority={priority} onChange={setPriority} />
             <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
             <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />
@@ -190,13 +220,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
           </p>
           {/* 폰에서는 저장 아래에 삭제, 넓은 화면에서는 저장 왼쪽에 삭제를 둔다 */}
           <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
-            <Button
-              type="button"
-              className="sm:flex-1"
-              disabled={!canSave}
-              onClick={processSave}
-              aria-keyshortcuts={SAVE_KEYS}
-            >
+            <Button type="button" className="sm:flex-1" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
               {task ? '바꾼 내용 저장' : '할 일 추가'}
               <SaveShortcut />
             </Button>

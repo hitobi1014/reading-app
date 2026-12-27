@@ -1,9 +1,10 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { FoldButton } from '@/components/FoldButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { LoadState } from '@/tasks/LoadState';
-import { processAddDays } from '@/tasks/task';
+import { processAddDays, processDateText, processDoneDay } from '@/tasks/task';
 import { processFocusText } from './FocusList';
 import { FocusPicker } from './FocusPicker';
 import { MAX_FOCUS_COUNT, processPlanRequest, processSummary, processThisWeek, type WeekPlan } from './plan';
@@ -14,6 +15,8 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
   const nextWeek = processAddDays(plan.startOn, 7);
   // 오래된 주를 돌아볼 때는 이미 지나간 다음 주의 목표를 바꾸지 않는다
   const canPickNext = nextWeek >= processThisWeek();
+  const doneTasks = plan.doneTasks ?? [];
+  const [isDoneOpen, setIsDoneOpen] = useState(false);
   const [good, setGood] = useState(plan.good ?? '');
   const [change, setChange] = useState(plan.change ?? '');
   const [nextIds, setNextIds] = useState<string[] | null>(null);
@@ -62,6 +65,28 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
               </li>
             ))}
           </ul>
+        )}
+        {doneTasks.length > 0 && (
+          <div className="grid gap-2">
+            <FoldButton isOpen={isDoneOpen} onToggle={() => setIsDoneOpen(!isDoneOpen)}>
+              끝낸 할 일 {doneTasks.length}개
+            </FoldButton>
+            {isDoneOpen &&
+              [...new Set(doneTasks.map(({ doneAt }) => processDoneDay(doneAt)))].map((day) => (
+                <section key={day}>
+                  <h3 className="text-sm text-muted-foreground">{processDateText(day)}</h3>
+                  <ul className="list-disc pl-5">
+                    {doneTasks
+                      .filter(({ doneAt }) => processDoneDay(doneAt) === day)
+                      .map(({ id, title }) => (
+                        <li key={id} className="wrap-anywhere">
+                          {title}
+                        </li>
+                      ))}
+                  </ul>
+                </section>
+              ))}
+          </div>
         )}
         <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
           <label className="grid gap-1">

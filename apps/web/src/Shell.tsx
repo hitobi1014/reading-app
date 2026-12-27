@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   ShieldCheck,
   UserRound,
@@ -27,8 +28,10 @@ type Props = { me: Me; children: ReactNode };
 
 export const Shell = ({ me, children }: Props) => {
   const tabs = [
+    // 폰의 하단 탭에는 자리가 없어 검색은 오늘 화면, 관리와 설정은 프로필 화면에서 들어간다
+    { to: '/search', label: '검색', Icon: Search, className: 'hidden' },
     ...TABS.map((tab) => ({ ...tab, className: 'flex' })),
-    // 폰의 하단 탭에는 자리가 없어 프로필 화면에서 들어간다. PC에서는 첫 번째 것부터 메뉴의 맨 아래에 붙인다
+    // PC에서는 첫 번째 것부터 메뉴의 맨 아래에 붙인다
     ...(me.role === 'ADMIN' ? [{ to: '/admin', label: '관리', Icon: ShieldCheck, className: 'hidden md:mt-auto' }] : []),
     { to: '/settings', label: '설정', Icon: Settings, className: me.role === 'ADMIN' ? 'hidden' : 'hidden md:mt-auto' },
   ];

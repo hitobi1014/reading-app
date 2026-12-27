@@ -88,7 +88,7 @@ export class PlansController {
     const startOn = processMonday(startOnText);
     const nextStartOn = new Date(startOn.getTime() + 7 * DAY);
     const period = { gte: startOn, lt: nextStartOn };
-    const [plan, tasks, goals, { habits, doneEvents }] = await Promise.all([
+    const [plan, tasks, goals, { habits, doneEvents }, doneTasks] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'WEEK', startOn } } }),
       this.prisma.task.findMany({
         where: { userId, date: period },
@@ -97,6 +97,14 @@ export class PlansController {
       }),
       this.prisma.goal.findMany({ where: { userId } }),
       this.processDone(userId, period),
+      this.prisma.task.findMany({
+        where: {
+          userId,
+          doneAt: { gte: new Date(startOn.getTime() - SEOUL_OFFSET), lt: new Date(nextStartOn.getTime() - SEOUL_OFFSET) },
+        },
+        select: { id: true, title: true, doneAt: true },
+        orderBy: { doneAt: 'asc' },
+      }),
     ]);
 
     // 프로젝트는 그 주의 할 일과 연결한 습관으로, 습관은 그 주에 한 날로 얼마나 했는지 본다
@@ -147,6 +155,8 @@ export class PlansController {
       startOn: startOnText,
       focuses,
       tasks: tasks.map(processTask),
+      /** 날짜가 다른 주여도 그 주에 끝낸 할 일 */
+      doneTasks,
       doneCount: doneEvents.length,
       focusDoneCount,
       /** 집중할 목표가 아닌 곳에 한 일 */

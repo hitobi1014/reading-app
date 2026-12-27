@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 
+/** 지금 서울의 시각. 21:05 */
+export const processNowTime = () => new Date(Date.now() + SEOUL_OFFSET).toISOString().slice(11, 16);
+
+export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export const DAY = 24 * 60 * 60 * 1000;
 /** 서울의 하루가 시작하는 시각을 구할 때 날짜에서 뺀다 */
 export const SEOUL_OFFSET = 9 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { ChevronRight, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CARD_LINK_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
@@ -19,6 +19,8 @@ import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
 import { RecentGrass } from './stats/RecentGrass';
+import { FoldButton } from './components/FoldButton';
+import { useFold } from './components/useFold';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
@@ -40,17 +42,23 @@ export const TodayPage = () => {
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
+  const [params, setParams] = useSearchParams();
+  // 앱 아이콘의 바로가기로 열었으면 할 일(task)이나 독서 기록(reading) 창을 함께 연다
+  const [adding] = useState(() => params.get('add'));
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
   const [readingVersion, setReadingVersion] = useState(0);
   // 할 일, 습관, 독서 기록이 바뀌면 XP도 바뀐다
   const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion]);
+  const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', true);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter((task) => task.date === today || processIsDoneToday(task)) ?? [];
+  const openTasks = todayTasks.filter(({ doneAt }) => !doneAt);
+  const doneTasks = todayTasks.filter(({ doneAt }) => doneAt);
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
   const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
@@ -58,6 +66,11 @@ export const TodayPage = () => {
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
+
+  useEffect(() => {
+    // 새로고침했을 때 창이 다시 열리지 않게 한다
+    if (adding) setParams({}, { replace: true });
+  }, []);
 
   const handleSaved = (text: string) => {
     setIsSorting(false);
@@ -75,7 +88,15 @@ export const TodayPage = () => {
       <TodayCompanion tasks={tasks} habits={habits} level={level?.level} />
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
         <div className="grid items-center gap-4 @3xl:grid-cols-2">
-          <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+            {/* PC에서는 왼쪽 메뉴에 있다 */}
+            <Button asChild variant="ghost" size="icon" className="size-12 shrink-0 md:hidden">
+              <Link to="/search" aria-label="검색" onClick={() => scrollTo(0, 0)}>
+                <Search aria-hidden="true" className="size-6" />
+              </Link>
+            </Button>
+          </div>
           <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
           {level && <LevelLink level={level} />}
         </div>
@@ -100,16 +121,28 @@ export const TodayPage = () => {
             <Card>
               <CardHeader>
                 <CardTitle>할 일</CardTitle>
-                <AddTaskButton defaultDate={today} onSaved={handleSaved} />
+                <AddTaskButton isOpenAtFirst={adding === 'task'} defaultDate={today} onSaved={handleSaved} />
               </CardHeader>
               <CardContent>
                 <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
-                {todayTasks.length > 0 && (
-                  <TaskList tasks={todayTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                {openTasks.length > 0 && (
+                  <TaskList tasks={openTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
                 )}
-                {tasks && !todayTasks.length && <p className="text-muted-foreground">오늘 할 일이 아직 없어요.</p>}
+                {tasks && !openTasks.length && (
+                  <p className="text-muted-foreground">
+                    {doneTasks.length ? '오늘 할 일을 모두 끝냈어요.' : '오늘 할 일이 아직 없어요.'}
+                  </p>
+                )}
+                {doneTasks.length > 0 && (
+                  <>
+                    <FoldButton isOpen={isDoneShown} onToggle={() => setIsDoneShown(!isDoneShown)}>
+                      오늘 완료한 할 일 {doneTasks.length}개
+                    </FoldButton>
+                    {isDoneShown && <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />}
+                  </>
+                )}
                 <Link to="/tasks" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
-                  나중에 할 일{!!laterCount && ` ${laterCount}개`}
+                  나중에 할 일{!!laterCount && ` ${laterCount}개`}, 완료한 할 일
                   <ChevronRight aria-hidden="true" />
                 </Link>
               </CardContent>
@@ -151,16 +184,9 @@ export const TodayPage = () => {
                 )}
                 {restHabits.length > 0 && (
                   <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="-mx-3 justify-between px-3 text-muted-foreground has-[>svg]:px-3"
-                      aria-expanded={isRestShown}
-                      onClick={() => setIsRestShown(!isRestShown)}
-                    >
+                    <FoldButton isOpen={isRestShown} onToggle={() => setIsRestShown(!isRestShown)}>
                       {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
-                      <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
-                    </Button>
+                    </FoldButton>
                     {isRestShown && (
                       <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
                     )}
@@ -189,6 +215,7 @@ export const TodayPage = () => {
           </div>
           <div className="grid min-w-0 gap-4">
             <ReadingBooks
+              isLogging={adding === 'reading'}
               onChanged={(content) => {
                 setNotice(content);
                 setReadingVersion((version) => version + 1);

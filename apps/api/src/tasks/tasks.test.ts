@@ -14,9 +14,12 @@ type Task = {
   id: string;
   title: string;
   description: string | null;
+  checklist: { title: string; isDone: boolean }[];
   priority: number | null;
   tags: string[];
   date: string | null;
+  time: string | null;
+  postponeCount: number;
   repeatRule: string | null;
   doneAt: string | null;
 };
@@ -104,6 +107,36 @@ test('어제 끝낸 할 일은 목록에 없고, 끝내지 않은 지난 할 일
     data: { doneAt: new Date(new Date(`${processDays(0)}T00:00:00+09:00`).getTime() - 1) },
   });
   assert.deepEqual(await processList(cookie), [late]);
+});
+
+test('끝낸 할 일은 최근에 끝낸 것부터 정한 수만큼 나오고, 끝낸 때를 지정해 되돌릴 수 있다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const processDone = async (request = cookie, query = '') =>
+    (await (await processRequest(request, 'GET', `/done${query}`)).json()) as { count: number; tasks: Task[] };
+  await processCreate(cookie, { title: '아직 안 한 일' });
+  const ids: string[] = [];
+  for (const days of [-40, -8, -1]) {
+    const { id } = await processCreate(cookie, { title: `${days}일` });
+    ids.push(id);
+    await processRequest(cookie, 'PUT', `/${id}/done`, { doneAt: `${processDays(days)}T12:00:00Z` });
+  }
+  const { count, tasks } = await processDone(cookie, '?limit=2');
+  assert.equal(count, 3);
+  assert.deepEqual(
+    tasks.map(({ title }) => title),
+    ['-1일', '-8일'],
+  );
+  assert.deepEqual(await processDone(other.cookie), { count: 0, tasks: [] });
+
+  await processRequest(cookie, 'DELETE', `/${ids[0]}/done`);
+  assert.equal((await processDone()).count, 2);
+  await processRequest(cookie, 'PUT', `/${ids[0]}/done`, { doneAt: `${processDays(-40)}T12:00:00Z` });
+  assert.equal((await processDone()).tasks.at(-1)!.title, '-40일');
+
+  for (const limit of ['0', '-1', 'x', '1.5']) {
+    assert.equal((await processRequest(cookie, 'GET', `/done?limit=${limit}`)).status, 400, limit);
+  }
 });
 
 test('반복 할 일을 끝내면 다음 할 일이 하나 생기고, 취소하면 손대지 않은 것만 지운다', async () => {
@@ -243,6 +276,36 @@ test('설명, 중요도, 태그를 저장하고 고치며, 다음 반복에도 �
   assert.deepEqual([next.title, next.description, next.priority, next.tags], ['아침 스트레칭', null, 2, ['운동']]);
 });
 
+test('체크리스트를 저장하고, 다음 반복에는 체크를 비워 이어 간다', async () => {
+  const { cookie } = await processUser();
+  const checklist = [
+    { title: '여권', isDone: true },
+    { title: '충전기', isDone: false },
+  ];
+  const task = await processCreate(cookie, { title: '짐 싸기', date: processDays(0), repeatRule: 'DAILY', checklist });
+  // 보내지 않으면 그대로 둔다
+  assert.deepEqual(
+    (await (await processRequest(cookie, 'PATCH', `/${task.id}`, { title: '짐 챙기기' })).json()).checklist,
+    checklist,
+  );
+  await processRequest(cookie, 'PUT', `/${task.id}/done`);
+  const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
+  assert.deepEqual(
+    next.checklist,
+    checklist.map(({ title }) => ({ title, isDone: false })),
+  );
+  for (const wrong of [
+    'x',
+    [{ title: ' ', isDone: false }],
+    [{ title: '가'.repeat(101), isDone: false }],
+    [{ title: '여권' }],
+    [null],
+    Array.from({ length: 31 }, () => checklist[0]),
+  ]) {
+    assert.equal((await processRequest(cookie, 'PATCH', `/${task.id}`, { checklist: wrong })).status, 400);
+  }
+});
+
 test('중요도 순서로 묶고, 정하지 않은 것은 맨 뒤에 둔다', async () => {
   const { cookie } = await processUser();
   for (const priority of [null, 4, 1, 3, 1]) await processCreate(cookie, { title: '일', priority });
@@ -262,6 +325,75 @@ test('태그 목록에는 내 태그만 하나씩 나온다', async () => {
   assert.deepEqual(await processTags(mine.cookie), ['공부', '집']);
   assert.deepEqual(await processTags(other.cookie), ['비밀', '집']);
   assert.equal((await fetch(`${baseUrl}/api/tags`)).status, 401);
+});
+
+test('태그 이름을 바꾸거나 합치고, 삭제해도 할 일은 남는다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const processRename = (name: string, newName: unknown) =>
+    fetch(`${baseUrl}/api/tags`, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name, newName }),
+    });
+  const processDelete = (name: string, request = cookie) =>
+    fetch(`${baseUrl}/api/tags?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: { cookie: request } });
+  await processCreate(cookie, { title: '달리기', tags: ['운동', '아침'] });
+  const done = await processCreate(cookie, { title: '수영', tags: ['헬스'] });
+  await processRequest(cookie, 'PUT', `/${done.id}/done`);
+  await processCreate(other.cookie, { title: '남의 일', tags: ['운동'] });
+
+  assert.equal((await processRename('아침', '아침/저녁')).status, 204);
+  assert.deepEqual(await processTags(cookie), ['아침/저녁', '운동', '헬스']);
+  // 이미 있는 이름으로 바꾸면 합친다
+  assert.equal((await processRename('헬스', '운동')).status, 204);
+  assert.deepEqual(await processTags(cookie), ['아침/저녁', '운동']);
+  const processDone = async (tag: string) =>
+    ((await (await processRequest(cookie, 'GET', `/done?tag=${encodeURIComponent(tag)}`)).json()) as { count: number }).count;
+  assert.equal(await processDone('운동'), 1);
+  assert.equal(await processDone('헬스'), 0);
+
+  for (const name of ['', '두 말', '#운동', '가'.repeat(31), 1]) {
+    assert.equal((await processRename('운동', name)).status, 400);
+  }
+  assert.equal((await processRename('없음', '새이름')).status, 404);
+  assert.equal((await processDelete('아침/저녁', other.cookie)).status, 404);
+  assert.equal((await processDelete('아침/저녁')).status, 204);
+  assert.equal((await processDelete('운동')).status, 204);
+  assert.ok((await processList(cookie)).every(({ tags }) => tags.length === 0));
+  assert.deepEqual(await processTags(other.cookie), ['운동']);
+});
+
+test('시각을 저장하고, 날짜를 지우면 함께 지우며, 다음 반복에 이어 간다', async () => {
+  const { cookie } = await processUser();
+  const task = await processCreate(cookie, { title: '약 먹기', date: processDays(0), time: '08:30', repeatRule: 'DAILY' });
+  assert.equal(task.time, '08:30');
+  await processRequest(cookie, 'PUT', `/${task.id}/done`);
+  const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
+  assert.equal(next.time, '08:30');
+  const cleared = await processRequest(cookie, 'PATCH', `/${next.id}`, { date: null, repeatRule: null });
+  assert.equal(((await cleared.json()) as Task).time, null);
+  for (const time of ['24:00', '8:30', 830]) {
+    assert.equal((await processRequest(cookie, 'PATCH', `/${next.id}`, { time })).status, 400);
+  }
+});
+
+test('할 날이 된 뒤에 날짜를 미룬 횟수만 세고, 다음 반복은 0부터 센다', async () => {
+  const { cookie } = await processUser();
+  const { id } = await processCreate(cookie, { title: '방 정리', date: processDays(-2) });
+  const processMove = async (body: object) =>
+    ((await (await processRequest(cookie, 'PATCH', `/${id}`, body)).json()) as Task).postponeCount;
+  assert.equal(await processMove({ date: processDays(0) }), 1);
+  assert.equal(await processMove({ title: '방 치우기' }), 1);
+  assert.equal(await processMove({ date: processDays(3) }), 2);
+  // 아직 오지 않은 날을 바꾸거나 앞당기거나 날짜를 지우는 것은 미룬 것이 아니다
+  assert.equal(await processMove({ date: processDays(5) }), 2);
+  assert.equal(await processMove({ date: processDays(0) }), 2);
+  assert.equal(await processMove({ date: null }), 2);
+
+  await processMove({ date: processDays(0), repeatRule: 'DAILY' });
+  await processRequest(cookie, 'PUT', `/${id}/done`);
+  assert.equal((await processList(cookie)).find((task) => task.id !== id)!.postponeCount, 0);
 });
 
 test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로 옮기면 맨 뒤로 간다', async () => {

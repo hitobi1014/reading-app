@@ -18,6 +18,15 @@ export default defineConfig({
         lang: 'ko',
         theme_color: '#115e59',
         background_color: '#f2f6f5',
+        // 폰에서 앱 아이콘을 길게 누르면 나온다. 끌어서 홈 화면에 따로 둘 수도 있다
+        shortcuts: [
+          { name: '할 일 추가', url: '/?add=task', icon: 'task' },
+          { name: '독서 기록', url: '/?add=reading', icon: 'reading' },
+          { name: '검색', url: '/search', icon: 'search' },
+        ].map(({ icon, ...shortcut }) => ({
+          ...shortcut,
+          icons: [{ src: `/shortcut-${icon}.png`, sizes: '192x192', type: 'image/png' }],
+        })),
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -33,7 +42,7 @@ export default defineConfig({
           {
             // 인터넷이 없을 때만 마지막으로 받은 내용을 보여 준다
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/api\/(?!auth|admin|export|invites|push|books\/search)/.test(url.pathname),
+              sameOrigin && /^\/api\/(?!auth|admin|export|invites|push|search|books\/search)/.test(url.pathname),
             handler: 'NetworkFirst',
             options: { cacheName: 'api', expiration: { maxEntries: 200 } },
           },
