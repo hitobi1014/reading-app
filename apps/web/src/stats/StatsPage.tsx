@@ -13,7 +13,8 @@ export const StatsPage = () => {
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
       <div>
         <Link to="/me" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
-          <ChevronLeft aria-hidden="true" />나
+          <ChevronLeft aria-hidden="true" />
+          프로필
         </Link>
         <h1 className="text-3xl">통계</h1>
       </div>

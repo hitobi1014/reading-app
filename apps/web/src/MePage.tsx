@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Award, ChartColumn, ChevronRight, Settings } from 'lucide-react';
+import { Award, ChartColumn, ChevronRight, MessageSquareText, Settings } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { AdminInvites } from './AdminInvites';
@@ -44,6 +44,7 @@ export const MePage = ({ me }: Props) => {
             {[
               { to: '/badges', label: '컬렉션', Icon: Award },
               { to: '/stats', label: '통계', Icon: ChartColumn },
+              { to: '/feedback', label: '의견 보내기', Icon: MessageSquareText },
               { to: '/settings', label: '설정', Icon: Settings },
             ].map(({ to, label, Icon }) => (
               <li key={to}>

@@ -13,7 +13,8 @@ export const SettingsPage = ({ me, onThemeChange, onLogout }: Props) => (
     <div>
       {/* PC에서는 왼쪽 메뉴로 바로 들어온다 */}
       <Link to="/me" className="flex min-h-12 items-center gap-1 justify-self-start pr-3 text-muted-foreground md:hidden">
-        <ChevronLeft aria-hidden="true" />나
+        <ChevronLeft aria-hidden="true" />
+        프로필
       </Link>
       <h1 className="text-3xl">설정</h1>
     </div>

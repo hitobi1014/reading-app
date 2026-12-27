@@ -5,6 +5,7 @@ import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { FeedbackPage } from './feedback/FeedbackPage';
 import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
@@ -176,6 +177,7 @@ export const App = () => {
           <Route path="/badges" element={<BadgesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/me" element={<MePage me={me} />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>

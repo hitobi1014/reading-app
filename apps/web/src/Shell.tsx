@@ -7,8 +7,8 @@ const TABS = [
   { to: '/plan', label: '플랜', Icon: LayoutGrid },
   { to: '/goals', label: '목표', Icon: Flag },
   { to: '/library', label: '서재', Icon: BookOpen },
-  { to: '/me', label: '나', Icon: UserRound },
-  // 폰의 하단 탭에는 자리가 없어 나 화면에서 들어간다
+  { to: '/me', label: '프로필', Icon: UserRound },
+  // 폰의 하단 탭에는 자리가 없어 프로필 화면에서 들어간다
   { to: '/settings', label: '설정', Icon: Settings, isWide: true },
 ];
 
