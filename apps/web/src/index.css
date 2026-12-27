@@ -269,3 +269,100 @@
     opacity: 0;
   }
 }
+
+/* 단추의 움직임. 움직임 줄이기를 켠 기기에서는 가만히 있는다 */
+@media (prefers-reduced-motion: no-preference) {
+  .raccoon-head {
+    transform-origin: 120px 150px;
+    animation: raccoon-head 6s ease-in-out infinite;
+  }
+
+  .raccoon-tail {
+    transform-origin: 160px 222px;
+    animation: raccoon-tail 3s ease-in-out infinite alternate;
+  }
+
+  .raccoon-eyes {
+    transform-origin: 120px 107px;
+    animation: raccoon-blink 4.5s linear infinite;
+  }
+
+  .raccoon-flame {
+    transform-origin: 43px 238px;
+    animation: raccoon-flame 1.6s ease-in-out infinite alternate;
+  }
+
+  .raccoon-wave {
+    animation: raccoon-wave 0.35s ease-in-out infinite alternate;
+  }
+
+  .raccoon-hop {
+    animation: raccoon-hop 0.45s ease-out 2;
+  }
+}
+
+@keyframes raccoon-head {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+
+  55%,
+  85% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes raccoon-tail {
+  from {
+    transform: rotate(-4deg);
+  }
+
+  to {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes raccoon-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+
+  97% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes raccoon-flame {
+  from {
+    transform: scale(0.9, 0.85);
+  }
+
+  to {
+    transform: scale(1.05, 1.1);
+  }
+}
+
+@keyframes raccoon-wave {
+  from {
+    transform: rotate(-7deg);
+  }
+
+  to {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes raccoon-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  45% {
+    transform: translateY(-14px);
+  }
+}

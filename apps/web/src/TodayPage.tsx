@@ -7,7 +7,6 @@ import { OPTION_CLASS } from '@/components/option';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadingBooks } from './books/ReadingBooks';
 import { TodayNote } from './books/TodayNote';
-import { BookshopScene } from './BookshopScene';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
 import { processIsActive, processIsDue, processLog } from './habits/habit';
@@ -27,6 +26,7 @@ import { Notice } from './tasks/Notice';
 import { processAddDays, processIsDoneToday, processToday, processWeekday } from './tasks/task';
 import { TaskList } from './tasks/TaskList';
 import { useTasks } from './tasks/useTasks';
+import { TodayCompanion } from './TodayCompanion';
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -52,14 +52,12 @@ export const TodayPage = () => {
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter((task) => task.date === today || processIsDoneToday(task)) ?? [];
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
-  const doneHabits = habits?.filter((habit) => processLog(habit, today)?.isDone) ?? [];
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
   const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
   // 쉬는 날에 한 것도 보여 준다
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
-  const doneCount = todayTasks.filter(({ doneAt }) => doneAt).length + doneHabits.length;
 
   const handleSaved = (text: string) => {
     setIsSorting(false);
@@ -74,24 +72,17 @@ export const TodayPage = () => {
 
   return (
     <>
-      <BookshopScene bookCount={doneCount} level={level?.level} />
+      <TodayCompanion tasks={tasks} habits={habits} level={level?.level} />
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
         <div className="grid items-center gap-4 @3xl:grid-cols-2">
-          <div>
-            <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
-            {tasks && habits && (
-              <p className="text-muted-foreground">
-                {doneCount ? `오늘 끝낸 일이 책 ${doneCount}권으로 쌓였어요.` : '할 일을 끝내면 책이 한 권씩 쌓여요.'}
-              </p>
-            )}
-          </div>
+          <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
           <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
           {level && <LevelLink level={level} />}
         </div>
         <PendingCard />
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
         {/* 메뉴를 접으면 자리가 늘어나므로 화면이 아니라 이 칸의 너비로 열 수를 정한다. 두 열일 때 독서는 할 일 아래로 간다 */}
-        <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @6xl:grid-cols-3 @6xl:grid-rows-none">
+        <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @min-[68rem]:grid-cols-3 @min-[68rem]:grid-rows-none">
           <div className="grid min-w-0 gap-4">
             {late.length > 0 && (
               <Card>
@@ -124,7 +115,7 @@ export const TodayPage = () => {
               </CardContent>
             </Card>
           </div>
-          <div className="grid min-w-0 gap-4 @3xl:row-span-2 @6xl:row-span-1">
+          <div className="grid min-w-0 gap-4 @3xl:row-span-2 @min-[68rem]:row-span-1">
             <Card>
               <CardHeader>
                 <CardTitle>꾸준히</CardTitle>
