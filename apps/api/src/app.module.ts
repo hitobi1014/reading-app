@@ -6,6 +6,8 @@ import { ExportController } from './export.controller.js';
 import { LevelController } from './level/level.controller.js';
 import { NotesController } from './books/notes.controller.js';
 import { ReadingLogsController } from './books/reading-logs.controller.js';
+import { AdminFeedbackController } from './feedback/admin-feedback.controller.js';
+import { FeedbackController } from './feedback/feedback.controller.js';
 import { GoalsController } from './goals/goals.controller.js';
 import { HabitsController } from './habits/habits.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -15,6 +17,7 @@ import { MeController } from './me.controller.js';
 import { PlansController } from './plans/plans.controller.js';
 import { PrismaService } from './prisma.service.js';
 import { PushController } from './push/push.controller.js';
+import { PushService } from './push/push.service.js';
 import { StatsController } from './stats/stats.controller.js';
 import { TagsController } from './tasks/tags.controller.js';
 import { TasksController } from './tasks/tasks.controller.js';
@@ -39,7 +42,9 @@ import { TasksController } from './tasks/tasks.controller.js';
     StatsController,
     LevelController,
     PushController,
+    FeedbackController,
+    AdminFeedbackController,
   ],
-  providers: [PrismaService],
+  providers: [PrismaService, PushService],
 })
 export class AppModule {}

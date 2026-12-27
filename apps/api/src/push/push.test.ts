@@ -68,7 +68,7 @@ const processDevice = () => {
 };
 
 /** 그 기기가 받은 알림들. 브라우저가 하는 것처럼 암호를 푼다 (RFC 8291) */
-const processReceived = (endpoint: string): { title: string; body: string }[] => {
+const processReceived = (endpoint: string): { title: string; body: string; url?: string }[] => {
   const { curve, auth } = deviceKeys.get(endpoint)!;
   return sent
     .filter(({ url }) => url === endpoint)
@@ -297,4 +297,26 @@ test('올바르지 않은 시각과 기기 주소는 받지 않는다', async ()
     assert.equal((await request('PUT', cookie, { ...device, remindAt: '21:00', ...change })).status, 400, JSON.stringify(change));
   }
   assert.equal(sent.length, 0);
+});
+
+test('의견을 보내면 관리자의 기기에만 바로 알린다', async () => {
+  const [admin, member] = [await processReadyUser(), await processReadyUser()];
+  await prisma.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
+  const processFeedback = (content: string) =>
+    realFetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { cookie: member.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'BUG', content }),
+    });
+  assert.equal((await processFeedback('표지를 누르면 흰 화면이 나와요')).status, 201);
+  assert.deepEqual(processReceived(admin.device.endpoint), [
+    { title: '지은 님이 버그를 알려 줬어요', body: '표지를 누르면 흰 화면이 나와요', url: '/admin' },
+  ]);
+  assert.equal(processSentTo(member.device.endpoint), 0);
+
+  // 알림을 보내지 못해도 의견은 남는다
+  pushStatus = 503;
+  assert.equal((await processFeedback('가'.repeat(1000))).status, 201);
+  assert.equal(processReceived(admin.device.endpoint)[1].body, `${'가'.repeat(200)}…`);
+  assert.equal(await prisma.feedback.count({ where: { userId: member.id } }), 2);
 });
