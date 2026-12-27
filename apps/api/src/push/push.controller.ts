@@ -19,7 +19,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { HABIT_INCLUDE, processIsLeft } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
-import { processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
+import { processNowTime, processToday, TIME } from '../tasks/task-date.js';
 import { type Message, PushService } from './push.service.js';
 
 // 크롬과 삼성 인터넷, 파이어폭스, 사파리, 엣지의 알림 서버. 받은 주소로 서버가 요청을 보내므로 이곳만 허락한다
@@ -52,6 +52,8 @@ const processDevice = (body: unknown) => {
 
 /** 다음 날 아침에 어제 일을 알리지 않게 오래 기다리지 않는다 */
 const WAIT_HOURS = 3;
+/** 정한 시각에 서버가 잠깐 멈춰 있었으면 이만큼 늦게라도 알린다 */
+const MAX_DELAY_MINUTES = 10;
 /** 알림에 한 줄씩 적는 할 일의 수. 나머지는 몇 개인지만 적는다 */
 const MAX_LINE_COUNT = 5;
 /** 폰 화면에서 두 줄로 넘어가지 않게 제목을 줄인다 */
@@ -66,8 +68,11 @@ const processTaskLine = ({ title, date }: { title: string; date: Date | null }, 
   return `${text}, ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
 };
 
-/** 지금 서울의 시각. 21:05 */
-const processNowTime = () => new Date(Date.now() + SEOUL_OFFSET).toISOString().slice(11, 16);
+/** 15:00를 오후 3:00로 쓴다 */
+const processTimeText = (time: string) => {
+  const hour = Number(time.slice(0, 2));
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${time.slice(2)}`;
+};
 
 @Controller('push')
 export class PushController {
@@ -96,7 +101,7 @@ export class PushController {
     if (!process.env.VAPID_PUBLIC_KEY) throw new ServiceUnavailableException('알림이 준비되지 않았습니다');
     const userId = req.user.id;
     const { remindAt } = (body ?? {}) as { remindAt?: unknown };
-    if (typeof remindAt !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(remindAt)) {
+    if (typeof remindAt !== 'string' || !TIME.test(remindAt)) {
       throw new BadRequestException('알릴 시각은 21:05처럼 써야 합니다');
     }
     const device = processDevice(body);
@@ -146,7 +151,7 @@ export class PushController {
     if (!(await this.push.processSend(device, message, WAIT_HOURS))) throw new BadGatewayException('알림을 보내지 못했습니다');
   }
 
-  /** Cloud Scheduler가 1분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을 알린다 */
+  /** Cloud Scheduler가 1분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을, 정한 시각이 된 할 일은 따로 알린다 */
   @Post('send')
   @HttpCode(204)
   async sendReminders(@Headers('x-push-secret') secret = '') {
@@ -155,8 +160,9 @@ export class PushController {
       throw new UnauthorizedException();
     }
     const today = processToday();
+    const now = processNowTime();
     const where = {
-      remindAt: { lte: processNowTime() },
+      remindAt: { lte: now },
       OR: [{ remindedOn: null }, { remindedOn: { lt: today } }],
       pushDevices: { some: {} },
     };
@@ -167,6 +173,27 @@ export class PushController {
         const { count } = await this.prisma.user.updateMany({ where: { ...where, id }, data: { remindedOn: today } });
         const message = count > 0 && (await this.processLeft(id, today));
         if (message) await Promise.all(pushDevices.map((device) => this.push.processSend(device, message, WAIT_HOURS)));
+      }),
+    );
+
+    const [hour, minute] = now.split(':').map(Number);
+    const from = Math.max(hour * 60 + minute - MAX_DELAY_MINUTES, 0);
+    const taskWhere = {
+      date: today,
+      time: { gte: [Math.floor(from / 60), from % 60].map((part) => String(part).padStart(2, '0')).join(':'), lte: now },
+      isReminded: false,
+      doneAt: null,
+      user: { pushDevices: { some: {} } },
+    };
+    const tasks = await this.prisma.task.findMany({
+      where: taskWhere,
+      select: { id: true, title: true, time: true, user: { select: { pushDevices: true } } },
+    });
+    await Promise.all(
+      tasks.map(async ({ id, title, time, user }) => {
+        const { count } = await this.prisma.task.updateMany({ where: { ...taskWhere, id }, data: { isReminded: true } });
+        const message = { title, body: `${processTimeText(time!)}에 하기로 한 일이에요.`, url: '/' };
+        if (count > 0) await Promise.all(user.pushDevices.map((device) => this.push.processSend(device, message, WAIT_HOURS)));
       }),
     );
   }

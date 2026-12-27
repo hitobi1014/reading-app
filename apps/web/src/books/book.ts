@@ -124,12 +124,6 @@ const seoulTimeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul
 /** 지금 시각. 23:54 */
 export const processNowTime = () => seoulTimeFormat.format(new Date());
 
-/** 23:54를 오후 11:54로 쓴다 */
-export const processTimeText = (time: string) => {
-  const hour = Number(time.slice(0, 2));
-  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${time.slice(2)}`;
-};
-
 /** 위치를 저장할 수 없는 이유. 괜찮으면 빈 글자 */
 export const processPositionError = (book: Book, start: number, end: number) => {
   const unit = POSITION_UNITS[book.progressUnit];

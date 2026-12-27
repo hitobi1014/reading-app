@@ -138,9 +138,7 @@ export const TodayPage = () => {
                     <FoldButton isOpen={isDoneShown} onToggle={() => setIsDoneShown(!isDoneShown)}>
                       오늘 완료한 할 일 {doneTasks.length}개
                     </FoldButton>
-                    {isDoneShown && (
-                      <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />
-                    )}
+                    {isDoneShown && <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />}
                   </>
                 )}
                 <Link to="/tasks" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>

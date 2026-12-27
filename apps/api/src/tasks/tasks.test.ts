@@ -18,6 +18,7 @@ type Task = {
   priority: number | null;
   tags: string[];
   date: string | null;
+  time: string | null;
   repeatRule: string | null;
   doneAt: string | null;
 };
@@ -360,6 +361,20 @@ test('태그 이름을 바꾸거나 합치고, 삭제해도 할 일은 남는다
   assert.equal((await processDelete('운동')).status, 204);
   assert.ok((await processList(cookie)).every(({ tags }) => tags.length === 0));
   assert.deepEqual(await processTags(other.cookie), ['운동']);
+});
+
+test('시각을 저장하고, 날짜를 지우면 함께 지우며, 다음 반복에 이어 간다', async () => {
+  const { cookie } = await processUser();
+  const task = await processCreate(cookie, { title: '약 먹기', date: processDays(0), time: '08:30', repeatRule: 'DAILY' });
+  assert.equal(task.time, '08:30');
+  await processRequest(cookie, 'PUT', `/${task.id}/done`);
+  const next = (await processList(cookie)).find(({ id }) => id !== task.id)!;
+  assert.equal(next.time, '08:30');
+  const cleared = await processRequest(cookie, 'PATCH', `/${next.id}`, { date: null, repeatRule: null });
+  assert.equal(((await cleared.json()) as Task).time, null);
+  for (const time of ['24:00', '8:30', 830]) {
+    assert.equal((await processRequest(cookie, 'PATCH', `/${next.id}`, { time })).status, 400);
+  }
 });
 
 test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로 옮기면 맨 뒤로 간다', async () => {

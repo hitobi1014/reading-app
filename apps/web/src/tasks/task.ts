@@ -16,6 +16,8 @@ export type Task = {
   /** 할 일을 묶은 중간 목표. 프로젝트 안에 있다 */
   milestone: { id: string; title: string } | null;
   date: string | null;
+  /** 그날 할 시각(15:00). 이때 알린다. 전에 저장해 둔 할 일에는 없을 수 있다 */
+  time?: string | null;
   repeatRule: string | null;
   doneAt: string | null;
 };
@@ -91,6 +93,12 @@ export const processFirstLine = (description: string) =>
     .replaceAll('&amp;', '&');
 
 export const processDateText = (date: string) => dayFormat.format(new Date(date));
+
+/** 23:54를 오후 11:54로 쓴다 */
+export const processTimeText = (time: string) => {
+  const hour = Number(time.slice(0, 2));
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${time.slice(2)}`;
+};
 
 /** 지나간 날을 부르는 말. 일주일 전까지는 어제, 이번 주 화요일, 지난주 금요일이고 그 전은 날짜다. 한 주는 월요일에 시작한다 */
 export const processPastDayText = (date: string) => {

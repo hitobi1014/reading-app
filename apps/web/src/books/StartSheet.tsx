@@ -7,7 +7,7 @@ import { processLongDate } from '@/goals/goal';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processCalendarDate, processDateValue, processToday } from '@/tasks/task';
 import { type Book, processBookRequest, processNowTime } from './book';
-import { TimeInput } from './TimeInput';
+import { TimeInput } from '@/components/TimeInput';
 
 type Props = {
   book: Book;
@@ -67,7 +67,7 @@ export const StartSheet = ({ book, onClose, onChanged, onReread }: Props) => {
           <p aria-live="polite" className="text-lg font-semibold">
             {processLongDate(startedOn)}
           </p>
-          <TimeInput time={startedTime} onChange={setStartedTime} />
+          <TimeInput name="시작한 시각" time={startedTime} onChange={setStartedTime} />
         </div>
         <Calendar
           mode="single"

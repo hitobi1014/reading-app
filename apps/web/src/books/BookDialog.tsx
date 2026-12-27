@@ -18,7 +18,7 @@ import {
   TOTAL_UNITS,
 } from './book';
 import { BookCover } from './BookCover';
-import { TimeInput } from './TimeInput';
+import { TimeInput } from '@/components/TimeInput';
 
 type Props = {
   /** 고칠 책. 없으면 새로 추가한다 */
@@ -271,7 +271,7 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
               <div className="grid content-start gap-1">
                 <dt className="text-sm text-muted-foreground">시각 (선택)</dt>
                 <dd>
-                  <TimeInput time={startedTime} onChange={setStartedTime} />
+                  <TimeInput name="시작한 시각" time={startedTime} onChange={setStartedTime} />
                 </dd>
               </div>
               {isFinished && (

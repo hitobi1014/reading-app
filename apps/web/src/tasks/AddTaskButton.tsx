@@ -17,7 +17,15 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
-export const AddTaskButton = ({ isSmall = false, isOpenAtFirst = false, name, defaultDate, defaultGoal, defaultMilestone, onSaved }: Props) => {
+export const AddTaskButton = ({
+  isSmall = false,
+  isOpenAtFirst = false,
+  name,
+  defaultDate,
+  defaultGoal,
+  defaultMilestone,
+  onSaved,
+}: Props) => {
   const [isOpen, setIsOpen] = useState(isOpenAtFirst);
 
   const handleSaved = (text: string) => {
@@ -34,8 +42,7 @@ export const AddTaskButton = ({ isSmall = false, isOpenAtFirst = false, name, de
         aria-label={name}
         onClick={() => setIsOpen(true)}
       >
-        {isSmall && <Plus aria-hidden="true" />}
-        할 일 추가
+        {isSmall && <Plus aria-hidden="true" />}할 일 추가
       </Button>
       {isOpen && (
         <TaskDialog

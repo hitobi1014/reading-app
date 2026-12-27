@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, Flag, GripVertical, Target } from 'lucide-react';
+import { ChevronDown, Clock, Flag, GripVertical, Target } from 'lucide-react';
 import {
   PRIORITIES,
   processDateText,
@@ -10,6 +10,7 @@ import {
   processPastDayText,
   processRepeatText,
   processTaskRequest,
+  processTimeText,
   type ChecklistItem,
   type Task,
 } from './task';
@@ -87,6 +88,12 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
               </span>
             ))}
             {hasDate && task.date && <span>{processDateText(task.date)}</span>}
+            {task.time && (
+              <span className="flex items-center gap-1 tabular-nums">
+                <Clock aria-hidden="true" className="size-3.5" />
+                {processTimeText(task.time)}
+              </span>
+            )}
             {!isDoneDayHidden && task.doneAt && <span>{processPastDayText(processDoneDay(task.doneAt))} 완료</span>}
             {task.repeatRule && <span>{processRepeatText(task.repeatRule)} 반복</span>}
             {!isGoalHidden && task.goal && (

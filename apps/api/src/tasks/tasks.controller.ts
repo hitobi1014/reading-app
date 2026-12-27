@@ -20,7 +20,7 @@ import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { processClientId, processClientTime, UUID } from '../client-id.js';
 import { type Goal, type Milestone, Prisma, type Tag, type Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { processDate, processNextDate, processToday, SEOUL_OFFSET } from './task-date.js';
+import { processDate, processNextDate, processNowTime, processToday, SEOUL_OFFSET, TIME } from './task-date.js';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 2000;
@@ -71,6 +71,7 @@ export const processTask = ({
   goal,
   milestone,
   date,
+  time,
   repeatRule,
   doneAt,
 }: Task & { tags: Tag[]; goal: Goal | null; milestone: Milestone | null }) => ({
@@ -83,17 +84,22 @@ export const processTask = ({
   goal: goal && { id: goal.id, title: goal.title },
   milestone: milestone && { id: milestone.id, title: milestone.title },
   date: date && date.toISOString().slice(0, 10),
+  time,
   repeatRule,
   doneAt,
 });
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
-const processTaskInput = (body: unknown, current: Pick<Task, 'title' | 'description' | 'priority' | 'date' | 'repeatRule'>) => {
+const processTaskInput = (
+  body: unknown,
+  current: Pick<Task, 'title' | 'description' | 'priority' | 'date' | 'time' | 'repeatRule'>,
+) => {
   const input = (body ?? {}) as {
     title?: unknown;
     description?: unknown;
     priority?: unknown;
     date?: unknown;
+    time?: unknown;
     repeatRule?: unknown;
   };
 
@@ -114,14 +120,24 @@ const processTaskInput = (body: unknown, current: Pick<Task, 'title' | 'descript
 
   const date = input.date === undefined ? current.date : input.date === null ? null : processDate(input.date);
 
+  const time = input.time === undefined ? current.time : input.time;
+  if (time !== null && (typeof time !== 'string' || !TIME.test(time))) {
+    throw new BadRequestException('시각은 21:05처럼 써야 합니다');
+  }
+
   const repeatRule = input.repeatRule === undefined ? current.repeatRule : input.repeatRule;
   if (repeatRule !== null && (typeof repeatRule !== 'string' || !REPEAT_RULES.some((rule) => rule.test(repeatRule)))) {
     throw new BadRequestException('반복 규칙이 올바르지 않습니다');
   }
   if (repeatRule && !date) throw new BadRequestException('반복하려면 날짜가 필요합니다');
 
-  return { title: title.trim(), description: description?.trim() || null, priority, date, repeatRule };
+  // 날짜를 지우면 시각도 뜻이 없다
+  return { title: title.trim(), description: description?.trim() || null, priority, date, time: date && time, repeatRule };
 };
+
+// 이미 지난 시각으로 저장하면 바로 알리지 않는다
+const processIsReminded = ({ date, time }: Pick<Task, 'date' | 'time'>) =>
+  date?.getTime() === processToday().getTime() && !!time && time <= processNowTime();
 
 // 요청에 없으면 그대로 둔다
 const processChecklistInput = (body: unknown) => {
@@ -213,13 +229,28 @@ export class TasksController {
   @Post()
   async createTask(@Req() req: LoginRequest, @Body() body: unknown) {
     const userId = req.user.id;
-    const input = processTaskInput(body, { title: '', description: null, priority: null, date: null, repeatRule: null });
+    const input = processTaskInput(body, {
+      title: '',
+      description: null,
+      priority: null,
+      date: null,
+      time: null,
+      repeatRule: null,
+    });
     const id = processClientId(body);
     const goalInput = await this.processGoalInput(body, userId, { goalId: null, milestoneId: null });
     const tags = { connectOrCreate: processTagInput(body, userId) };
     const task = await this.prisma.task
       .create({
-        data: { ...input, ...goalInput, checklist: processChecklistInput(body), id, userId, tags },
+        data: {
+          ...input,
+          ...goalInput,
+          isReminded: processIsReminded(input),
+          checklist: processChecklistInput(body),
+          id,
+          userId,
+          tags,
+        },
         include: TASK_INCLUDE,
       })
       .catch(async (error: unknown) => {
@@ -251,7 +282,8 @@ export class TasksController {
     const tags = processTagInput(body, req.user.id);
     const checklist = processChecklistInput(body);
     const goalInput = await this.processGoalInput(body, req.user.id, task);
-    const isMoved = input.priority !== task.priority || input.date?.getTime() !== task.date?.getTime();
+    const isDateMoved = input.date?.getTime() !== task.date?.getTime();
+    const isMoved = input.priority !== task.priority || isDateMoved;
     const [updated] = await this.prisma.$transaction([
       this.prisma.task.update({
         where,
@@ -262,6 +294,7 @@ export class TasksController {
           checklist,
           sortOrder: isMoved ? null : task.sortOrder,
           isEdited: true,
+          isReminded: isDateMoved || input.time !== task.time ? processIsReminded(input) : task.isReminded,
           tags: tags && { set: [], connectOrCreate: tags },
         },
         include: TASK_INCLUDE,
@@ -315,6 +348,7 @@ export class TasksController {
             tags: { connect: task.tags.map((tag) => ({ id: tag.id })) },
             // 밀린 할 일을 끝냈을 때 다음 할 일까지 이미 지난 날짜가 되지 않게 한다
             date: processNextDate(task.repeatRule, task.date, processToday()),
+            time: task.time,
             repeatRule: task.repeatRule,
             previousId: id,
           },

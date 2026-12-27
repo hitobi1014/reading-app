@@ -320,3 +320,42 @@ test('의견을 보내면 관리자의 기기에만 바로 알린다', async () 
   assert.equal(processReceived(admin.device.endpoint)[1].body, `${'가'.repeat(200)}…`);
   assert.equal(await prisma.feedback.count({ where: { userId: member.id } }), 2);
 });
+
+test('정한 시각이 되면 그 할 일만 한 번 알리고, 끝냈거나 시각이 많이 지난 것은 알리지 않는다', async (t) => {
+  const { id: userId, cookie, device } = await processReadyUser();
+  // 하루에 한 번 모아 알리는 것과 섞이지 않게 한다
+  await prisma.user.update({ where: { id: userId }, data: { remindedOn: processToday() } });
+  const now = processToday().getTime() + 15 * 60 * 60 * 1000 - 9 * 60 * 60 * 1000 + 5 * 60 * 1000;
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const date = processToday();
+  await prisma.task.createMany({
+    data: [
+      { userId, title: '치과', date, time: '15:00' },
+      { userId, title: '아직 멀었음', date, time: '15:06' },
+      { userId, title: '너무 늦음', date, time: '14:54' },
+      { userId, title: '끝낸 일', date, time: '15:00', doneAt: new Date() },
+      { userId, title: '내일 일', date: new Date(date.getTime() + DAY), time: '15:00' },
+    ],
+  });
+  // 지난 시각으로 새로 저장한 것도 알리지 않는다
+  const saved = await realFetch(`${baseUrl}/api/tasks`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '방금 저장', date: date.toISOString().slice(0, 10), time: '15:03' }),
+  });
+  assert.equal(saved.status, 201);
+  await Promise.all([processSend(), processSend()]);
+  await processSend();
+  assert.deepEqual(processReceived(device.endpoint), [{ title: '치과', body: '오후 3:00에 하기로 한 일이에요.', url: '/' }]);
+
+  // 시각을 뒤로 옮기면 그때 다시 알린다
+  const { id } = await prisma.task.findFirstOrThrow({ where: { userId, title: '치과' } });
+  await realFetch(`${baseUrl}/api/tasks/${id}`, {
+    method: 'PATCH',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ time: '15:30' }),
+  });
+  t.mock.timers.setTime(now + 25 * 60 * 1000);
+  await processSend();
+  assert.equal(processSentTo(device.endpoint), 2);
+});
