@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { PageGuide } from '@/guide/PageGuide';
 import { Award, ChartColumn, ChevronRight, MessageSquareText, Settings, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
@@ -27,7 +28,10 @@ export const MePage = ({ me }: Props) => {
         <Raccoon level={level?.level} className="h-29" />
       </BookshopScene>
       <div className="mx-auto grid max-w-2xl gap-4 px-5 py-6">
-        <h1 className="text-3xl">{me.nickname} 님</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-3xl">{me.nickname} 님</h1>
+          <PageGuide page="프로필" />
+        </div>
         <LoadState name="레벨을" isLoaded={!!level} isFailed={isFailed} onRetry={processLoad} />
         {level && (
           <>

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Put, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { LoginGuard, type LoginRequest } from './auth/login.guard.js';
 import { processClearCookie } from './auth/signed-cookie.js';
@@ -46,6 +46,28 @@ export class MeController {
       data: { themeColor: processThemeColor(themeColor), themeMode: processThemeMode(themeMode) },
     });
     return processMe(user);
+  }
+
+  /** 시작하기 안내에서 해 본 것. 따로 적어 두지 않고 실제 기록이 있는지 본다 */
+  @Get('guide')
+  async getGuide(@Req() { user }: LoginRequest) {
+    const where = { userId: user.id };
+    const [task, goal, habit, book, device] = await Promise.all([
+      this.prisma.task.findFirst({ where, select: { id: true } }),
+      this.prisma.goal.findFirst({ where, select: { id: true } }),
+      // 독서 습관은 가입할 때 저절로 생긴다
+      this.prisma.habit.findFirst({ where: { ...where, isReading: false }, select: { id: true } }),
+      this.prisma.book.findFirst({ where, select: { id: true } }),
+      this.prisma.pushDevice.findFirst({ where, select: { id: true } }),
+    ]);
+    return { isHidden: user.isGuideHidden, TASK: !!task, GOAL: !!(goal ?? habit), BOOK: !!book, PUSH: !!device };
+  }
+
+  /** 할 일이나 알림을 나중에 지워도 안내가 다시 나오지 않게 한다 */
+  @Put('guide/hidden')
+  @HttpCode(204)
+  async hideGuide(@Req() req: LoginRequest) {
+    await this.prisma.user.update({ where: { id: req.user.id }, data: { isGuideHidden: true } });
   }
 
   /** 기록은 모두 사용자를 따라 지워진다. 쓴 초대 코드는 쓴 것으로 남아 다시 가입할 수 없다 */

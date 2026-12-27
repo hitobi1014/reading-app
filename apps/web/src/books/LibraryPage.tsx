@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
+import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -73,7 +74,10 @@ export const LibraryPage = () => {
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
       <div className="flex min-h-12 items-center justify-between gap-3">
-        <h1 className="text-3xl">서재</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-3xl">서재</h1>
+          <PageGuide page="서재" />
+        </div>
         <Button asChild>
           <Link to="/library/add" onClick={() => scrollTo(0, 0)}>
             책 추가

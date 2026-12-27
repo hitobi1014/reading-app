@@ -1,0 +1,257 @@
+import type { ReactNode } from 'react';
+import { Check, Clock, Flag, GripVertical, Repeat, Search } from 'lucide-react';
+
+/** 사용 방법에 넣는 작은 화면 그림의 한 줄 */
+const Row = ({ children }: { children: ReactNode }) => (
+  <span className="flex items-center gap-1 rounded-sm bg-card px-1.5 py-1 whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0">
+    {children}
+  </span>
+);
+
+const Box = ({ isDone = false }: { isDone?: boolean }) => (
+  <span
+    className={`grid size-3.5 shrink-0 place-items-center rounded-[3px] ${isDone ? 'bg-primary text-primary-foreground' : 'border border-input'}`}
+  >
+    {isDone && <Check className="size-2.5" strokeWidth={4} />}
+  </span>
+);
+
+const Bar = ({ percent, color }: { percent: number; color: string }) => (
+  <span className="block h-1.5 overflow-hidden rounded-[2px] bg-muted">
+    <span className={`block h-full ${color}`} style={{ width: `${percent}%` }} />
+  </span>
+);
+
+/** 0은 쉰 날, 1은 조금, 2는 많이 한 날 */
+const Grass = ({ days }: { days: number[] }) => (
+  <span className="flex gap-1">
+    {days.map((day, index) => (
+      <span key={index} className={`size-2.5 rounded-[2px] ${['bg-card', 'bg-primary/40', 'bg-primary'][day]}`} />
+    ))}
+  </span>
+);
+
+const SPINES = [
+  { height: 44, color: '#8a3b2e' },
+  { height: 52, color: '#2c6e49' },
+  { height: 40, color: '#e0a83a' },
+  { height: 49, color: '#3b6ea5' },
+  { height: 43, color: '#7c5a9e' },
+];
+
+/** 화면마다 할 수 있는 일을 3개까지만 적는다 */
+export const PAGE_GUIDES = {
+  오늘: [
+    {
+      picture: (
+        <>
+          <Row>
+            <Box isDone />
+            <s>빨래하기</s>
+          </Row>
+          <Row>
+            <Box />
+            장보기
+            <GripVertical className="ml-auto text-muted-foreground" />
+          </Row>
+        </>
+      ),
+      title: '네모를 눌러 끝내요',
+      text: '오른쪽 손잡이를 끌면 순서를 바꿀 수 있어요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <Clock className="text-primary" />
+            오후 3:00
+          </Row>
+          <Row>
+            <Box isDone />
+            전화하기
+          </Row>
+          <Row>
+            <Box />
+            비교하기
+          </Row>
+        </>
+      ),
+      title: '할 일을 눌러 자세히 적어요',
+      text: '작은 일로 나누고, 시각을 정해 알림을 받아요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <b className="text-sm leading-none">128</b> / 300쪽
+          </Row>
+          <Bar percent={43} color="bg-moon" />
+        </>
+      ),
+      title: '읽은 데까지 적어요',
+      text: '읽는 중인 책에서 마지막 쪽만 쓰면 돼요.',
+    },
+  ],
+  플랜: [
+    {
+      picture: (
+        <>
+          <Row>
+            <Flag className="text-primary" />
+            이직 준비
+          </Row>
+          <Row>
+            <Repeat className="text-primary" />주 3번 운동
+          </Row>
+        </>
+      ),
+      title: '이번 주에 집중할 목표를 골라요',
+      text: '3개까지 고르고, 오늘 화면에서도 볼 수 있어요.',
+    },
+    {
+      picture: (
+        <span className="grid grid-cols-2 gap-1 text-center">
+          <span className="rounded-sm bg-primary py-1.5 text-primary-foreground">주간</span>
+          <span className="rounded-sm bg-card py-1.5">월간</span>
+          <span className="rounded-sm bg-card py-1.5">연간</span>
+          <span className="rounded-sm bg-card py-1.5">캘린더</span>
+        </span>
+      ),
+      title: '주, 월, 연, 캘린더로 봐요',
+      text: '제목 옆에서 골라요. 날짜 옆 화살표로 지난 주도 봐요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>잘된 것</Row>
+          <Row>바꿀 것</Row>
+        </>
+      ),
+      title: '한 주가 끝나면 돌아봐요',
+      text: '한 일을 확인하고 다음 주 목표를 골라요.',
+    },
+  ],
+  목표: [
+    {
+      picture: (
+        <>
+          <Row>
+            <Flag className="text-primary" />
+            프로젝트
+          </Row>
+          <Row>
+            <Repeat className="text-primary" />
+            습관
+          </Row>
+        </>
+      ),
+      title: '끝이 있으면 프로젝트, 없으면 습관',
+      text: '이직 준비는 프로젝트, 매일 스트레칭은 습관이에요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <Box isDone />
+            이력서 쓰기
+          </Row>
+          <Bar percent={60} color="bg-primary" />
+          <span className="text-right">60%</span>
+        </>
+      ),
+      title: '할 일을 연결하면 진행률이 올라요',
+      text: '일정보다 빠른지 늦은지도 함께 알려 드려요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <Box isDone />
+            스트레칭
+          </Row>
+          <Grass days={[0, 1, 2, 0, 1, 2]} />
+        </>
+      ),
+      title: '습관은 오늘 화면에서 체크해요',
+      text: '깜빡했다면 어제 것도 체크할 수 있어요.',
+    },
+  ],
+  서재: [
+    {
+      picture: (
+        <>
+          <Row>
+            <Search className="text-muted-foreground" />책 제목
+          </Row>
+          <Row>검색 결과</Row>
+        </>
+      ),
+      title: '제목으로 찾아 추가해요',
+      text: '종이책, 전자책, 오디오북, 웹소설 모두 돼요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <span>
+              <b className="text-sm leading-none">128</b>쪽까지
+            </span>
+          </Row>
+          <Row>“좋은 문장”</Row>
+        </>
+      ),
+      title: '책을 눌러 기록과 메모를 남겨요',
+      text: '남긴 메모는 오늘 화면에 다시 나와요.',
+    },
+    {
+      picture: (
+        <span className="flex items-end justify-center gap-0.5 border-b-4 border-shelf">
+          {SPINES.map(({ height, color }) => (
+            <span key={color} className="w-3 rounded-t-[1px]" style={{ height, background: color }} />
+          ))}
+        </span>
+      ),
+      title: '다 읽은 책은 책장에 꽂혀요',
+      text: '두꺼운 책일수록 책등도 두꺼워요.',
+    },
+  ],
+  프로필: [
+    {
+      picture: (
+        <>
+          <b className="text-sm leading-none">레벨 3</b>
+          <Bar percent={70} color="bg-moon" />
+        </>
+      ),
+      title: '한 만큼 레벨이 올라요',
+      text: '할 일, 습관, 독서가 모두 경험치가 돼요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <Box isDone />
+            100쪽 읽기
+          </Row>
+          <Row>
+            <Box />
+            메모 남기기
+          </Row>
+        </>
+      ),
+      title: '매주 퀘스트 3개에 도전해요',
+      text: '월요일마다 새로 시작하고, 배지도 모을 수 있어요.',
+    },
+    {
+      picture: (
+        <>
+          <Grass days={[0, 1, 2, 0, 1, 2]} />
+          <Grass days={[2, 0, 1, 2, 0, 1]} />
+          <Grass days={[1, 2, 0, 1, 2, 2]} />
+        </>
+      ),
+      title: '통계에서 쌓인 기록을 봐요',
+      text: '불편한 점은 의견 보내기로 알려 주세요.',
+    },
+  ],
+};

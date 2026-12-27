@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { NavLink } from 'react-router';
+import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 
 type Props = {
@@ -23,19 +24,22 @@ export const PlanHeader = ({ unit, text, isCurrent, onMove }: Props) => (
   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h1 className="text-3xl">플랜</h1>
-      <nav aria-label="플랜 보기" className="flex gap-1">
-        {PERIODS.map(({ to, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end
-            replace
-            className="grid h-12 place-items-center rounded-md px-3 sm:px-4 outline-ring hover:bg-accent focus-visible:outline-3 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+      <div className="flex items-center">
+        <nav aria-label="플랜 보기" className="flex gap-1">
+          {PERIODS.map(({ to, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              replace
+              className="grid h-12 place-items-center rounded-md px-3 sm:px-4 outline-ring hover:bg-accent focus-visible:outline-3 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <PageGuide page="플랜" />
+      </div>
     </div>
     <div className="flex items-center">
       <Button
