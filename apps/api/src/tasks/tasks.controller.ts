@@ -30,7 +30,7 @@ const MAX_CHECKLIST_TITLE_LENGTH = 100;
 const MAX_ORDER_COUNT = 500;
 const DONE_LIMIT = 30;
 // 제목에서 #으로 고르므로 빈칸과 #은 태그에 넣을 수 없다
-const TAG_NAME = /^[^\s#]{1,30}$/;
+export const TAG_NAME = /^[^\s#]{1,30}$/;
 // WEEKLY:1,3은 매주 월요일과 수요일, WEEKLY/2:1,3은 2주마다 월요일과 수요일이다
 const REPEAT_RULES = [
   /^DAILY(\/([2-9]|[1-9]\d))?$/,
@@ -193,11 +193,11 @@ export class TasksController {
     return tasks.map(processTask);
   }
 
-  /** 끝낸 할 일. 최근에 끝낸 것부터 limit개와 모두 몇 개인지 */
+  /** 끝낸 할 일. 최근에 끝낸 것부터 limit개와 모두 몇 개인지. tag가 있으면 그 태그를 붙인 것만 */
   @Get('done')
-  async getDoneTasks(@Req() req: LoginRequest, @Query('limit') limit = String(DONE_LIMIT)) {
+  async getDoneTasks(@Req() req: LoginRequest, @Query('limit') limit = String(DONE_LIMIT), @Query('tag') tag?: string) {
     if (!/^[1-9]\d{0,5}$/.test(limit)) throw new BadRequestException('불러올 수가 올바르지 않습니다');
-    const where = { userId: req.user.id, doneAt: { not: null } };
+    const where = { userId: req.user.id, doneAt: { not: null }, ...(tag && { tags: { some: { name: String(tag) } } }) };
     const [count, tasks] = await Promise.all([
       this.prisma.task.count({ where }),
       this.prisma.task.findMany({

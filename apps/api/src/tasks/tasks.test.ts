@@ -325,6 +325,43 @@ test('태그 목록에는 내 태그만 하나씩 나온다', async () => {
   assert.equal((await fetch(`${baseUrl}/api/tags`)).status, 401);
 });
 
+test('태그 이름을 바꾸거나 합치고, 삭제해도 할 일은 남는다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const processRename = (name: string, newName: unknown) =>
+    fetch(`${baseUrl}/api/tags`, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name, newName }),
+    });
+  const processDelete = (name: string, request = cookie) =>
+    fetch(`${baseUrl}/api/tags?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: { cookie: request } });
+  await processCreate(cookie, { title: '달리기', tags: ['운동', '아침'] });
+  const done = await processCreate(cookie, { title: '수영', tags: ['헬스'] });
+  await processRequest(cookie, 'PUT', `/${done.id}/done`);
+  await processCreate(other.cookie, { title: '남의 일', tags: ['운동'] });
+
+  assert.equal((await processRename('아침', '아침/저녁')).status, 204);
+  assert.deepEqual(await processTags(cookie), ['아침/저녁', '운동', '헬스']);
+  // 이미 있는 이름으로 바꾸면 합친다
+  assert.equal((await processRename('헬스', '운동')).status, 204);
+  assert.deepEqual(await processTags(cookie), ['아침/저녁', '운동']);
+  const processDone = async (tag: string) =>
+    ((await (await processRequest(cookie, 'GET', `/done?tag=${encodeURIComponent(tag)}`)).json()) as { count: number }).count;
+  assert.equal(await processDone('운동'), 1);
+  assert.equal(await processDone('헬스'), 0);
+
+  for (const name of ['', '두 말', '#운동', '가'.repeat(31), 1]) {
+    assert.equal((await processRename('운동', name)).status, 400);
+  }
+  assert.equal((await processRename('없음', '새이름')).status, 404);
+  assert.equal((await processDelete('아침/저녁', other.cookie)).status, 404);
+  assert.equal((await processDelete('아침/저녁')).status, 204);
+  assert.equal((await processDelete('운동')).status, 204);
+  assert.ok((await processList(cookie)).every(({ tags }) => tags.length === 0));
+  assert.deepEqual(await processTags(other.cookie), ['운동']);
+});
+
 test('같은 중요도 안에서 정한 순서로 나오고, 다른 묶음으로 옮기면 맨 뒤로 간다', async () => {
   const { cookie } = await processUser();
   const other = await processUser();
