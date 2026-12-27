@@ -62,7 +62,7 @@ export const ChecklistField = ({ items, onChange }: Props) => {
                   enterKeyHint="next"
                   onChange={(event) => onChange(items.with(index, { ...item, title: event.target.value }))}
                   onKeyDown={(event) => handleKeyDown(event, index)}
-                  className={`h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground ${item.isDone ? 'text-muted-foreground line-through' : ''}`}
+                  className={`h-12 w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground ${item.isDone ? 'text-muted-foreground line-through' : ''}`}
                 />
                 <Button
                   type="button"

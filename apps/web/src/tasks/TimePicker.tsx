@@ -23,6 +23,7 @@ export const TimePicker = ({ time, onChange }: Props) => {
         type="button"
         variant="ghost"
         size="icon"
+        className="size-12"
         aria-label="시각 지우기"
         onClick={() => {
           onChange(null);

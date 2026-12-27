@@ -58,7 +58,7 @@ export const TagFilter = ({ tag, onChange, onSaved }: Props) => {
                 type="button"
                 variant="ghost"
                 aria-pressed={name === tag}
-                className="justify-start px-3"
+                className="justify-start px-3 has-[>svg]:px-3"
                 onClick={() => handlePick(name)}
               >
                 <span className="truncate">{name ? `#${name}` : '모든 할 일'}</span>
@@ -69,7 +69,7 @@ export const TagFilter = ({ tag, onChange, onSaved }: Props) => {
             <Button
               type="button"
               variant="ghost"
-              className="justify-start border-t px-3 text-muted-foreground"
+              className="justify-start rounded-none border-t px-3 text-muted-foreground"
               onClick={() => {
                 setIsOpen(false);
                 setIsManaging(true);
