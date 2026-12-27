@@ -57,6 +57,7 @@ model User {
   /// 마지막으로 알림을 보낼지 살펴본 날. 하루에 한 번만 보내려고 적어 둔다
   remindedOn     DateTime?       @db.Date
   pushDevices    PushDevice[]
+  feedbacks      Feedback[]
 
   @@unique([provider, providerUserId])
 }
@@ -483,4 +484,31 @@ model PushDevice {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+enum FeedbackType {
+  BUG
+  IMPROVEMENT
+  IDEA
+}
+
+enum FeedbackStatus {
+  NEW
+  CHECKED
+  DONE
+}
+
+/// 사용자가 관리자에게 보낸 버그, 개선사항, 아이디어
+model Feedback {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      FeedbackType
+  content   String
+  /// 보낸 기기와 브라우저의 종류. 알 수 없으면 비어 있다
+  device    String?
+  status    FeedbackStatus @default(NEW)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
 }

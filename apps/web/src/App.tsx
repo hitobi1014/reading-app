@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { AdminPage } from './admin/AdminPage';
 import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { FeedbackPage } from './feedback/FeedbackPage';
 import { GoalPage } from './goals/GoalPage';
 import { GoalsPage } from './goals/GoalsPage';
 import { HabitPage } from './habits/HabitPage';
@@ -23,7 +25,13 @@ import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import { TodayPage } from './TodayPage';
 
-export type Me = Theme & { id: string; nickname: string; role: 'ADMIN' | 'MEMBER' };
+export type Me = Theme & {
+  id: string;
+  nickname: string;
+  role: 'ADMIN' | 'MEMBER';
+  /** 아직 확인하지 않은 의견의 수. 관리자에게만 있다 */
+  newFeedbackCount?: number;
+};
 
 const LOGIN_MESSAGE: Record<string, string> = {
   invite_required: '아직 가입하지 않은 계정이에요. 초대 코드를 먼저 확인해 주세요.',
@@ -148,7 +156,7 @@ export const App = () => {
 
   if (me) {
     return (
-      <Shell>
+      <Shell me={me}>
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/tasks" element={<TasksPage />} />
@@ -176,6 +184,17 @@ export const App = () => {
           <Route path="/badges" element={<BadgesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/me" element={<MePage me={me} />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
+          {me.role === 'ADMIN' && (
+            <Route
+              path="/admin"
+              element={
+                <AdminPage
+                  onNewCountChange={(newFeedbackCount) => setMe((current) => current && { ...current, newFeedbackCount })}
+                />
+              }
+            />
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>

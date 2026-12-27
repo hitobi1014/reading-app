@@ -31,8 +31,11 @@ export class MeController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  getMe(@Req() req: LoginRequest) {
-    return processMe(req.user);
+  async getMe(@Req() req: LoginRequest) {
+    return {
+      ...processMe(req.user),
+      ...(req.user.role === 'ADMIN' && { newFeedbackCount: await this.prisma.feedback.count({ where: { status: 'NEW' } }) }),
+    };
   }
 
   @Patch()

@@ -1,20 +1,37 @@
 import { type ReactNode, useState } from 'react';
-import { BookOpen, CalendarCheck, Flag, LayoutGrid, PanelLeftClose, PanelLeftOpen, Settings, UserRound } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarCheck,
+  Flag,
+  LayoutGrid,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { NavLink } from 'react-router';
+import type { Me } from './App';
 
 const TABS = [
   { to: '/', label: '오늘', Icon: CalendarCheck },
   { to: '/plan', label: '플랜', Icon: LayoutGrid },
   { to: '/goals', label: '목표', Icon: Flag },
   { to: '/library', label: '서재', Icon: BookOpen },
-  { to: '/me', label: '나', Icon: UserRound },
-  // 폰의 하단 탭에는 자리가 없어 나 화면에서 들어간다
-  { to: '/settings', label: '설정', Icon: Settings, isWide: true },
+  { to: '/me', label: '프로필', Icon: UserRound },
 ];
 
 const FOLDED_KEY = 'isMenuFolded';
 
-export const Shell = ({ children }: { children: ReactNode }) => {
+type Props = { me: Me; children: ReactNode };
+
+export const Shell = ({ me, children }: Props) => {
+  const tabs = [
+    ...TABS.map((tab) => ({ ...tab, className: 'flex' })),
+    // 폰의 하단 탭에는 자리가 없어 프로필 화면에서 들어간다. PC에서는 첫 번째 것부터 메뉴의 맨 아래에 붙인다
+    ...(me.role === 'ADMIN' ? [{ to: '/admin', label: '관리', Icon: ShieldCheck, className: 'hidden md:mt-auto' }] : []),
+    { to: '/settings', label: '설정', Icon: Settings, className: me.role === 'ADMIN' ? 'hidden' : 'hidden md:mt-auto' },
+  ];
   // 기기마다 화면 너비가 달라 계정이 아니라 기기에 저장한다
   const [isFolded, setIsFolded] = useState(() => localStorage.getItem(FOLDED_KEY) === 'true');
   const FoldIcon = isFolded ? PanelLeftOpen : PanelLeftClose;
@@ -43,16 +60,24 @@ export const Shell = ({ children }: { children: ReactNode }) => {
             <FoldIcon aria-hidden="true" className="size-5" />
           </button>
         </div>
-        {TABS.map(({ to, label, Icon, isWide }) => (
+        {tabs.map(({ to, label, Icon, className }) => (
           <NavLink
             key={to}
             to={to}
             // 긴 화면을 내려 보다가 탭을 옮기면 새 화면도 내려간 채로 열리는 것을 막는다
             onClick={() => scrollTo(0, 0)}
-            className={`${isWide ? 'hidden md:mt-auto' : 'flex'} min-h-13 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary md:flex md:shrink-0 md:hover:bg-accent md:aria-[current=page]:bg-accent ${isFolded ? 'md:min-h-15' : 'md:min-h-12 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base'}`}
+            className={`${className} min-h-13 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary md:flex md:shrink-0 md:hover:bg-accent md:aria-[current=page]:bg-accent ${isFolded ? 'md:min-h-15' : 'md:min-h-12 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base'}`}
           >
             <Icon aria-hidden="true" className="size-6" />
-            {label}
+            <span className={`flex items-baseline gap-1 ${isFolded ? '' : 'md:flex-1 md:justify-between'}`}>
+              {label}
+              {to === '/admin' && !!me.newFeedbackCount && (
+                <span className={isFolded ? '' : 'text-sm'}>
+                  <span className="sr-only">새 의견 </span>
+                  {me.newFeedbackCount}
+                </span>
+              )}
+            </span>
           </NavLink>
         ))}
       </nav>

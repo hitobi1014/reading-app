@@ -47,6 +47,7 @@ const processUser = async (title: string) => {
       bodyLogs: { create: { date: day, weight: 60 } },
       books: { create: { title, format: 'PAPER', progressUnit: 'PAGE', status: 'READING' } },
       badges: { create: { key: 'FIRST_NOTE' } },
+      feedbacks: { create: { type: 'IDEA', content: title } },
       pushDevices: { create: { endpoint: `https://push.example/${randomUUID()}`, p256dh: 'secret-key', auth: 'secret-auth' } },
     },
     include: { books: true },
@@ -76,7 +77,7 @@ test('내 기록을 모두 담고, 다른 사람의 기록과 로그인, 알림 
     assert.ok(!text.includes(hidden), hidden);
 
   const file = JSON.parse(text);
-  for (const key of ['goals', 'tasks', 'tags', 'habits', 'plans', 'bodyLogs', 'books', 'badges'])
+  for (const key of ['goals', 'tasks', 'tags', 'habits', 'plans', 'bodyLogs', 'books', 'badges', 'feedbacks'])
     assert.equal(file[key].length, 1, key);
   assert.equal(file.goals[0].milestones[0].dueOn, '2026-03-01');
   assert.equal(file.goals[0].logs[0].value, 1);

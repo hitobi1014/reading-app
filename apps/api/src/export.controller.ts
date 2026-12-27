@@ -35,6 +35,7 @@ export class ExportController {
           orderBy: { createdAt: 'asc' },
         },
         badges: { orderBy: { createdAt: 'asc' } },
+        feedbacks: { orderBy: { createdAt: 'asc' } },
       },
     });
 

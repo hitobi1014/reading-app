@@ -8,7 +8,6 @@ import {
   Get,
   Headers,
   HttpCode,
-  Logger,
   NotFoundException,
   Post,
   Put,
@@ -17,12 +16,11 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { generateRequestDetails } from 'web-push';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import type { PushDevice } from '../generated/prisma/client.js';
 import { HABIT_INCLUDE, processIsLeft } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
 import { processToday, SEOUL_OFFSET } from '../tasks/task-date.js';
+import { type Message, PushService } from './push.service.js';
 
 // 크롬과 삼성 인터넷, 파이어폭스, 사파리, 엣지의 알림 서버. 받은 주소로 서버가 요청을 보내므로 이곳만 허락한다
 const PUSH_HOSTS =
@@ -52,8 +50,8 @@ const processDevice = (body: unknown) => {
   return { endpoint: processEndpoint(body), p256dh, auth };
 };
 
-type Message = { title: string; body: string };
-
+/** 다음 날 아침에 어제 일을 알리지 않게 오래 기다리지 않는다 */
+const WAIT_HOURS = 3;
 /** 알림에 한 줄씩 적는 할 일의 수. 나머지는 몇 개인지만 적는다 */
 const MAX_LINE_COUNT = 5;
 /** 폰 화면에서 두 줄로 넘어가지 않게 제목을 줄인다 */
@@ -73,9 +71,10 @@ const processNowTime = () => new Date(Date.now() + SEOUL_OFFSET).toISOString().s
 
 @Controller('push')
 export class PushController {
-  private readonly logger = new Logger(PushController.name);
-
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   @Get()
   @UseGuards(LoginGuard)
@@ -117,7 +116,11 @@ export class PushController {
       }),
     ]);
     if (saved?.userId !== userId) {
-      await this.processSend(device, { title: '알림을 켰어요', body: '남은 할 일이 있는 날에만 알려 드릴게요.' });
+      await this.push.processSend(
+        device,
+        { title: '알림을 켰어요', body: '남은 할 일이 있는 날에만 알려 드릴게요.' },
+        WAIT_HOURS,
+      );
     }
   }
 
@@ -140,7 +143,7 @@ export class PushController {
       title: '테스트 알림이에요',
       body: '지금은 남은 할 일이 없어요. 이런 날에는 알림이 오지 않아요.',
     };
-    if (!(await this.processSend(device, message))) throw new BadGatewayException('알림을 보내지 못했습니다');
+    if (!(await this.push.processSend(device, message, WAIT_HOURS))) throw new BadGatewayException('알림을 보내지 못했습니다');
   }
 
   /** Cloud Scheduler가 1분마다 부른다. 알릴 시각이 지났고 오늘 아직 살펴보지 않은 사람에게 남은 일을 알린다 */
@@ -163,7 +166,7 @@ export class PushController {
         // 동시에 두 번 불려도 한 번만 보내도록 먼저 표시한 쪽만 보낸다
         const { count } = await this.prisma.user.updateMany({ where: { ...where, id }, data: { remindedOn: today } });
         const message = count > 0 && (await this.processLeft(id, today));
-        if (message) await Promise.all(pushDevices.map((device) => this.processSend(device, message)));
+        if (message) await Promise.all(pushDevices.map((device) => this.push.processSend(device, message, WAIT_HOURS)));
       }),
     );
   }
@@ -184,37 +187,5 @@ export class PushController {
     if (tasks.length > MAX_LINE_COUNT) lines.push(`그 밖에 ${tasks.length - MAX_LINE_COUNT}개`);
     if (isReadingLeft) lines.push('독서, 오늘');
     return { title: `남은 할 일 ${tasks.length}개`, body: lines.join('\n') };
-  }
-
-  /** 보냈으면 true */
-  private async processSend({ endpoint, p256dh, auth }: Pick<PushDevice, 'endpoint' | 'p256dh' | 'auth'>, message: Message) {
-    try {
-      const { method, headers, body } = generateRequestDetails({ endpoint, keys: { p256dh, auth } }, JSON.stringify(message), {
-        vapidDetails: {
-          // 알림 서버가 문제를 알릴 때 쓰는 주소. https만 받는다
-          subject: process.env.APP_URL!.replace(/^http:/, 'https:'),
-          publicKey: process.env.VAPID_PUBLIC_KEY!,
-          privateKey: process.env.VAPID_PRIVATE_KEY!,
-        },
-        // 폰이 꺼져 있었으면 3시간까지만 기다린다. 다음 날 아침에 어제 일을 알리지 않게 한다
-        TTL: 3 * 60 * 60,
-      });
-      const response = await fetch(endpoint, {
-        method,
-        headers: headers as Record<string, string>,
-        body: new Uint8Array(body),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (response.ok) return true;
-      // 브라우저에서 알림을 껐거나 앱을 지운 기기다
-      if (response.status === 404 || response.status === 410) {
-        await this.prisma.pushDevice.deleteMany({ where: { endpoint } });
-      } else {
-        this.logger.error(`알림을 보내지 못했습니다 (${response.status}): ${(await response.text()).slice(0, 300)}`);
-      }
-    } catch (error) {
-      this.logger.error('알림을 보내지 못했습니다', error);
-    }
-    return false;
   }
 }

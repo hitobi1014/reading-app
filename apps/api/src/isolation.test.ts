@@ -90,6 +90,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   await create(`/books/${bookId}/logs`, { date: DAY, startValue: 0, endValue: 10 });
   const logId = (await prisma.readingLog.findFirstOrThrow({ where: { bookId } })).id;
   await create(`/books/${bookId}/notes`, note);
+  await create('/feedback', { type: 'IDEA', content: MARK });
   const noteId = (await prisma.note.findFirstOrThrow({ where: { bookId } })).id;
   const doneId = (await create('/books', { ...book, status: 'FINISHED', startedOn: DAY, finishedOn: DAY })).id;
   for (const [path, body] of [
@@ -181,12 +182,14 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   }
 });
 
-test('초대 코드는 관리자만 다룬다', async () => {
+test('초대 코드와 받은 의견은 관리자만 다룬다', async () => {
   const other = await processUser('민수');
   for (const [method, path] of [
     ['GET', '/admin/invites'],
     ['POST', '/admin/invites'],
     ['DELETE', `/admin/invites/${randomUUID()}`],
+    ['GET', '/admin/feedback'],
+    ['PUT', `/admin/feedback/${randomUUID()}`],
   ]) {
     assert.equal((await other(method, path)).status, 403, `${method} ${path}`);
   }

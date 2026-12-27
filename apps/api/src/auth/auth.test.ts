@@ -79,7 +79,9 @@ test('관리자 이메일은 관리자로 가입되고, 다시 로그인해도 �
 
   const user = await app.get(PrismaService).user.findFirstOrThrow({ where: { providerUserId: sub } });
   const me = await getMe(first.cookie);
-  assert.deepEqual(await me.json(), {
+  const { newFeedbackCount, ...rest } = (await me.json()) as { newFeedbackCount: number };
+  assert.equal(typeof newFeedbackCount, 'number');
+  assert.deepEqual(rest, {
     id: user.id,
     nickname: '민준',
     role: 'ADMIN',
