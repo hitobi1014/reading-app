@@ -9,6 +9,8 @@ type Props = {
   tasks: Task[] | null;
   habits: Habit[] | null;
   level?: number;
+  /** 시작하기 안내가 있으면 가장 먼저 할 말 */
+  startLine: string | null;
 };
 
 const CHEER_MS = 2500;
@@ -52,7 +54,7 @@ const processLines = (tasks: Task[], habits: Habit[]) => {
 };
 
 /** 오늘 화면 맨 위에서 오늘의 상황을 말해 주는 단추 */
-export const TodayCompanion = ({ tasks, habits, level }: Props) => {
+export const TodayCompanion = ({ tasks, habits, level, startLine }: Props) => {
   const [index, setIndex] = useState(0);
   /** 방금 하나를 끝냈을 때의 칭찬. 다음에 단추를 누를 때까지 보인다 */
   const [praise, setPraise] = useState<string | null>(null);
@@ -62,8 +64,12 @@ export const TodayCompanion = ({ tasks, habits, level }: Props) => {
   /** 화면을 내려 단추가 보이지 않을 때 끝냈으면 아래에서 고개를 내민다 */
   const [isPeeking, setIsPeeking] = useState(false);
   const scene = useRef<HTMLDivElement>(null);
-  const { lines, leftCount, doneCount } =
-    tasks && habits ? processLines(tasks, habits) : { lines: [], leftCount: 0, doneCount: null };
+  const {
+    lines: todayLines,
+    leftCount,
+    doneCount,
+  } = tasks && habits ? processLines(tasks, habits) : { lines: [], leftCount: 0, doneCount: null };
+  const lines = startLine && todayLines.length ? [startLine, ...todayLines] : todayLines;
   const lastDoneCount = useRef(doneCount);
 
   useEffect(() => {

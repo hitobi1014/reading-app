@@ -19,6 +19,8 @@ import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
 import { RecentGrass } from './stats/RecentGrass';
+import { StartCard } from './guide/StartCard';
+import { useStart } from './guide/useStart';
 import { FoldButton } from './components/FoldButton';
 import { useFold } from './components/useFold';
 import { AddTaskButton } from './tasks/AddTaskButton';
@@ -51,6 +53,7 @@ export const TodayPage = () => {
   const [readingVersion, setReadingVersion] = useState(0);
   // 할 일, 습관, 독서 기록이 바뀌면 XP도 바뀐다
   const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion]);
+  const { start, line: startLine, handleHide } = useStart([tasks, habits]);
   const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', true);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
@@ -85,7 +88,7 @@ export const TodayPage = () => {
 
   return (
     <>
-      <TodayCompanion tasks={tasks} habits={habits} level={level?.level} />
+      <TodayCompanion tasks={tasks} habits={habits} level={level?.level} startLine={startLine} />
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
         <div className="grid items-center gap-4 @3xl:grid-cols-2">
           <div className="flex items-center justify-between gap-3">
@@ -101,6 +104,15 @@ export const TodayPage = () => {
           {level && <LevelLink level={level} />}
         </div>
         <PendingCard />
+        {start && (
+          <StartCard
+            start={start}
+            onHide={async () => {
+              if (!(await handleHide())) setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
+            }}
+            onSaved={handleSaved}
+          />
+        )}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
         {/* 메뉴를 접으면 자리가 늘어나므로 화면이 아니라 이 칸의 너비로 열 수를 정한다. 두 열일 때 독서는 할 일 아래로 간다 */}
         <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @min-[68rem]:grid-cols-3 @min-[68rem]:grid-rows-none">

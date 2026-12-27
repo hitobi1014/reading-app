@@ -120,3 +120,27 @@ test('계정을 삭제하면 내 기록만 모두 사라지고, 쓴 초대 코�
   assert.ok(used.usedAt);
   assert.equal(used.usedByUserId, null);
 });
+
+test('시작하기 안내는 내 기록이 생길 때마다 체크되고, 그만 보면 계속 숨는다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const other = await processUser();
+  const processGuide = async () => (await fetch(`${baseUrl}/api/me/guide`, { headers: { cookie } })).json();
+  const startOn = new Date('2026-03-01');
+  await prisma.task.create({ data: { userId: other.id, title: '남의 할 일' } });
+  // 가입할 때 저절로 생기는 독서 습관은 해 본 것으로 치지 않는다
+  await prisma.habit.create({ data: { userId, title: '독서', isReading: true, startOn } });
+  assert.deepEqual(await processGuide(), { isHidden: false, TASK: false, GOAL: false, BOOK: false, PUSH: false });
+
+  await prisma.task.create({ data: { userId, title: '첫 할 일' } });
+  await prisma.habit.create({ data: { userId, title: '스트레칭', startOn } });
+  await prisma.book.create({ data: { userId, title: '책', format: 'PAPER', progressUnit: 'PAGE', status: 'READING' } });
+  await prisma.pushDevice.create({ data: { userId, endpoint: `https://push.test/${randomUUID()}`, p256dh: 'a', auth: 'b' } });
+  assert.deepEqual(await processGuide(), { isHidden: false, TASK: true, GOAL: true, BOOK: true, PUSH: true });
+
+  const processHide = (headers: HeadersInit) => fetch(`${baseUrl}/api/me/guide/hidden`, { method: 'PUT', headers });
+  assert.equal((await processHide({})).status, 401);
+  assert.equal((await processHide({ cookie })).status, 204);
+  await prisma.task.deleteMany({ where: { userId } });
+  assert.deepEqual(await processGuide(), { isHidden: true, TASK: false, GOAL: true, BOOK: true, PUSH: true });
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: other.id } })).isGuideHidden, false);
+});

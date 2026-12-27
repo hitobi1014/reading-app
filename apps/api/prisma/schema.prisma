@@ -52,6 +52,8 @@ model User {
   badges         Badge[]
   /// 화면에서 확인한 가장 높은 레벨. 지금 레벨이 더 높으면 새 레벨을 알린다
   seenLevel      Int             @default(1)
+  /// 오늘 화면의 시작하기 안내를 다 했거나 그만 보기로 했는지
+  isGuideHidden  Boolean         @default(false)
   /// 남은 일을 알릴 시각. 21:05처럼 쓰고, 알림을 켠 적이 없으면 비어 있다
   remindAt       String?
   /// 마지막으로 알림을 보낼지 살펴본 날. 하루에 한 번만 보내려고 적어 둔다

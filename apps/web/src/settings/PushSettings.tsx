@@ -27,6 +27,7 @@ export const PushSettings = () => {
   const [time, setTime] = useState('21:00');
   /** 시각 칸에 쓰고 있는 글자 */
   const [timeText, setTimeText] = useState(processClockText('21:00'));
+  const card = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
@@ -49,6 +50,8 @@ export const PushSettings = () => {
 
   useEffect(() => {
     void processLoad();
+    // 시작하기 안내의 ‘알림 켜기’로 왔으면 바로 보이게 한다
+    if (location.hash === '#push') card.current!.scrollIntoView();
   }, []);
 
   const processSave = async (remindAt: string, subscription: PushSubscription) =>
@@ -125,7 +128,7 @@ export const PushSettings = () => {
   const typedTime = processTypedTime(timeText);
   const blockedText = settings && processBlockedText(!!worker, settings);
   return (
-    <Card>
+    <Card ref={card} className="scroll-mt-4">
       <CardHeader>
         <CardTitle>알림</CardTitle>
       </CardHeader>
