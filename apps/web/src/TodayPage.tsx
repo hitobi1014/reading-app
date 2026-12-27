@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronRight, Search } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CARD_LINK_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
@@ -42,6 +42,9 @@ export const TodayPage = () => {
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
+  const [params, setParams] = useSearchParams();
+  // 앱 아이콘의 바로가기로 열었으면 할 일(task)이나 독서 기록(reading) 창을 함께 연다
+  const [adding] = useState(() => params.get('add'));
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
@@ -63,6 +66,11 @@ export const TodayPage = () => {
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
+
+  useEffect(() => {
+    // 새로고침했을 때 창이 다시 열리지 않게 한다
+    if (adding) setParams({}, { replace: true });
+  }, []);
 
   const handleSaved = (text: string) => {
     setIsSorting(false);
@@ -113,7 +121,7 @@ export const TodayPage = () => {
             <Card>
               <CardHeader>
                 <CardTitle>할 일</CardTitle>
-                <AddTaskButton defaultDate={today} onSaved={handleSaved} />
+                <AddTaskButton isOpenAtFirst={adding === 'task'} defaultDate={today} onSaved={handleSaved} />
               </CardHeader>
               <CardContent>
                 <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
@@ -209,6 +217,7 @@ export const TodayPage = () => {
           </div>
           <div className="grid min-w-0 gap-4">
             <ReadingBooks
+              isLogging={adding === 'reading'}
               onChanged={(content) => {
                 setNotice(content);
                 setReadingVersion((version) => version + 1);
