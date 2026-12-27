@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { CARD_LINK_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadingBooks } from './books/ReadingBooks';
 import { TodayNote } from './books/TodayNote';
 import { BookshopScene } from './BookshopScene';
@@ -73,118 +75,139 @@ export const TodayPage = () => {
   return (
     <>
       <BookshopScene bookCount={doneCount} level={level?.level} />
-      <div className="mx-auto grid max-w-2xl gap-8 px-5 py-6">
-        <div>
-          <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
-          {tasks && habits && (
-            <p className="text-muted-foreground">
-              {doneCount ? `오늘 끝낸 일이 책 ${doneCount}권으로 쌓였어요.` : '할 일을 끝내면 책이 한 권씩 쌓여요.'}
-            </p>
-          )}
+      <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
+        <div className="grid items-center gap-4 @3xl:grid-cols-2">
+          <div>
+            <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
+            {tasks && habits && (
+              <p className="text-muted-foreground">
+                {doneCount ? `오늘 끝낸 일이 책 ${doneCount}권으로 쌓였어요.` : '할 일을 끝내면 책이 한 권씩 쌓여요.'}
+              </p>
+            )}
+          </div>
+          <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
+          {level && <LevelLink level={level} />}
         </div>
         <PendingCard />
-        <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
-        {level && <LevelLink level={level} />}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
-        <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
-        {late.length > 0 && (
-          <section className="grid gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl">지난 할 일</h2>
-              <Button type="button" variant="outline" onClick={() => setIsSorting(true)}>
-                옮기거나 삭제
-              </Button>
-            </div>
-            <TaskList tasks={late} hasDate onCheck={handleCheck} onSaved={handleSaved} />
-          </section>
-        )}
-        <section className="grid gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl">할 일</h2>
-            <AddTaskButton defaultDate={today} onSaved={handleSaved} />
-          </div>
-          {todayTasks.length > 0 && (
-            <TaskList tasks={todayTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
-          )}
-          {tasks && !todayTasks.length && <p className="text-muted-foreground">오늘 할 일이 아직 없어요.</p>}
-          <Link to="/tasks" className="flex min-h-12 items-center justify-between text-muted-foreground">
-            나중에 할 일{!!laterCount && ` ${laterCount}개`}
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        </section>
-        <ReadingBooks
-          onChanged={(content) => {
-            setNotice(content);
-            setReadingVersion((version) => version + 1);
-            void processLoadHabits();
-          }}
-        />
-        <RecentGrass version={readingVersion} />
-        <TodayNote />
-        <section className="grid gap-3">
-          <div className="flex min-h-12 items-center justify-between gap-3">
-            <h2 className="text-xl">꾸준히</h2>
-            {hasOwnHabit && (
-              <fieldset className="flex gap-1">
-                <legend className="sr-only">체크할 날</legend>
-                {[
-                  { label: '어제', value: true },
-                  { label: '오늘', value: false },
-                ].map(({ label, value }) => (
-                  <label key={label} className={`${OPTION_CLASS} px-4`}>
-                    <input
-                      type="radio"
-                      name="habit-day"
-                      className="sr-only"
-                      checked={isYesterday === value}
-                      onChange={() => setIsYesterday(value)}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
+        {/* 메뉴를 접으면 자리가 늘어나므로 화면이 아니라 이 칸의 너비로 열 수를 정한다. 두 열일 때 독서는 할 일 아래로 간다 */}
+        <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @6xl:grid-cols-3 @6xl:grid-rows-none">
+          <div className="grid min-w-0 gap-4">
+            {late.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>지난 할 일</CardTitle>
+                  <Button type="button" variant="outline" onClick={() => setIsSorting(true)}>
+                    옮기거나 삭제
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <TaskList tasks={late} hasDate onCheck={handleCheck} onSaved={handleSaved} />
+                </CardContent>
+              </Card>
             )}
-            {habits && !hasOwnHabit && <AddHabitButton onSaved={handleHabitSaved} />}
+            <Card>
+              <CardHeader>
+                <CardTitle>할 일</CardTitle>
+                <AddTaskButton defaultDate={today} onSaved={handleSaved} />
+              </CardHeader>
+              <CardContent>
+                <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
+                {todayTasks.length > 0 && (
+                  <TaskList tasks={todayTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                )}
+                {tasks && !todayTasks.length && <p className="text-muted-foreground">오늘 할 일이 아직 없어요.</p>}
+                <Link to="/tasks" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
+                  나중에 할 일{!!laterCount && ` ${laterCount}개`}
+                  <ChevronRight aria-hidden="true" />
+                </Link>
+              </CardContent>
+            </Card>
           </div>
-          <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-          {dueHabits.length > 0 && (
-            <HabitList habits={dueHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
-          )}
-          {!!habits?.length && !dueHabits.length && (
-            <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
-          )}
-          {restHabits.length > 0 && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                className="-mx-3 justify-between px-3 text-muted-foreground has-[>svg]:px-3"
-                aria-expanded={isRestShown}
-                onClick={() => setIsRestShown(!isRestShown)}
-              >
-                {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
-                <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
-              </Button>
-              {isRestShown && (
-                <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
-              )}
-            </>
-          )}
-          {habits && !hasOwnHabit && (
-            <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>
-          )}
-        </section>
-        <section className="grid gap-3">
-          <h2 className="text-xl">이번 주에 집중할 목표</h2>
-          <LoadState name="집중할 목표를" isLoaded={!!plan} isFailed={isPlanFailed} onRetry={processLoadPlan} />
-          {!!plan?.focuses.length && <FocusList focuses={plan.focuses} back={{ to: '/', label: '오늘' }} />}
-          {plan && (
-            <Link to="/plan" className="flex min-h-12 items-center justify-between text-muted-foreground">
-              {plan.focuses.length ? '주간 플랜 보기' : '플랜에서 먼저 챙길 목표를 골라 보세요'}
-              <ChevronRight aria-hidden="true" />
-            </Link>
-          )}
-        </section>
+          <div className="grid min-w-0 gap-4 @3xl:row-span-2 @6xl:row-span-1">
+            <Card>
+              <CardHeader>
+                <CardTitle>꾸준히</CardTitle>
+                {hasOwnHabit && (
+                  <fieldset className="flex gap-1">
+                    <legend className="sr-only">체크할 날</legend>
+                    {[
+                      { label: '어제', value: true },
+                      { label: '오늘', value: false },
+                    ].map(({ label, value }) => (
+                      <label key={label} className={`${OPTION_CLASS} px-4`}>
+                        <input
+                          type="radio"
+                          name="habit-day"
+                          className="sr-only"
+                          checked={isYesterday === value}
+                          onChange={() => setIsYesterday(value)}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {habits && !hasOwnHabit && <AddHabitButton onSaved={handleHabitSaved} />}
+              </CardHeader>
+              <CardContent>
+                <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
+                {dueHabits.length > 0 && (
+                  <HabitList habits={dueHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
+                )}
+                {!!habits?.length && !dueHabits.length && (
+                  <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
+                )}
+                {restHabits.length > 0 && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="-mx-3 justify-between px-3 text-muted-foreground has-[>svg]:px-3"
+                      aria-expanded={isRestShown}
+                      onClick={() => setIsRestShown(!isRestShown)}
+                    >
+                      {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
+                      <ChevronDown aria-hidden="true" className={isRestShown ? 'rotate-180' : ''} />
+                    </Button>
+                    {isRestShown && (
+                      <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
+                    )}
+                  </>
+                )}
+                {habits && !hasOwnHabit && (
+                  <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>이번 주에 집중할 목표</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <LoadState name="집중할 목표를" isLoaded={!!plan} isFailed={isPlanFailed} onRetry={processLoadPlan} />
+                {!!plan?.focuses.length && <FocusList focuses={plan.focuses} back={{ to: '/', label: '오늘' }} />}
+                {plan && (
+                  <Link to="/plan" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
+                    {plan.focuses.length ? '주간 플랜 보기' : '플랜에서 먼저 챙길 목표를 골라 보세요'}
+                    <ChevronRight aria-hidden="true" />
+                  </Link>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+          <div className="grid min-w-0 gap-4">
+            <ReadingBooks
+              onChanged={(content) => {
+                setNotice(content);
+                setReadingVersion((version) => version + 1);
+                void processLoadHabits();
+              }}
+            />
+            <RecentGrass version={readingVersion} />
+            <TodayNote />
+          </div>
+        </div>
       </div>
       {isSorting && <LateTasksDialog tasks={late} onClose={() => setIsSorting(false)} onSaved={handleSaved} />}
       <Notice notice={notice} onClose={() => setNotice(null)} />
