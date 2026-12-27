@@ -21,6 +21,7 @@ type Week = {
     habits: { title: string; target: number; count: number }[];
   }[];
   tasks: { title: string }[];
+  doneTasks: { title: string }[];
   doneCount: number;
   focusDoneCount: number;
   others: { title: string; count: number }[];
@@ -86,6 +87,7 @@ test('고른 순서대로 그 주의 할 일과 습관을 센다', async () => {
     startOn: processDay(0),
     focuses: [],
     tasks: [],
+    doneTasks: [],
     doneCount: 0,
     focusDoneCount: 0,
     others: [],
@@ -432,4 +434,25 @@ test('캘린더에는 앞뒤 달을 포함한 6주의 할 일과 진행 중인 �
   const { cookie: otherCookie } = await processUser();
   const other = await processCalendar(otherCookie);
   assert.deepEqual([other.tasks, other.goals], [[], []]);
+});
+
+test('날짜와 상관없이 그 주에 끝낸 할 일을 끝낸 순서로 준다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { id: otherId } = await processUser();
+  // 서울의 월요일 0시는 UTC로 일요일 15시다
+  const start = lastWeek - 9 * 60 * 60 * 1000;
+  await prisma.task.createMany({
+    data: [
+      { userId, title: '일요일 밤', doneAt: new Date(start + 7 * DAY - 1) },
+      { userId, title: '월요일 0시', doneAt: new Date(start), date: new Date(lastWeek - 3 * DAY) },
+      { userId, title: '앞의 주', doneAt: new Date(start - 1) },
+      { userId, title: '다음 주', doneAt: new Date(start + 7 * DAY) },
+      { userId, title: '끝내지 않음', date: new Date(lastWeek) },
+      { userId: otherId, title: '다른 사람', doneAt: new Date(start) },
+    ],
+  });
+  assert.deepEqual(
+    (await processWeek(cookie)).doneTasks.map(({ title }) => title),
+    ['월요일 0시', '일요일 밤'],
+  );
 });

@@ -19,6 +19,8 @@ export type WeekPlan = {
   startOn: string;
   focuses: Focus[];
   tasks: Task[];
+  /** 그 주에 끝낸 할 일을 끝낸 순서로. 전에 기기에 저장해 둔 플랜에는 없을 수 있다 */
+  doneTasks?: { id: string; title: string; doneAt: string }[];
   /** 그 주에 끝낸 할 일과 습관을 한 날의 수 */
   doneCount: number;
   /** 그중 집중할 목표로 이어진 수 */
