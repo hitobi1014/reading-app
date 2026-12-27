@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthController } from './auth/auth.controller.js';
 import { BodyController } from './body/body.controller.js';
 import { BooksController } from './books/books.controller.js';
+import { ExportController } from './export.controller.js';
 import { LevelController } from './level/level.controller.js';
 import { NotesController } from './books/notes.controller.js';
 import { ReadingLogsController } from './books/reading-logs.controller.js';
@@ -25,6 +26,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     InvitesController,
     AdminInvitesController,
     MeController,
+    ExportController,
     TasksController,
     TagsController,
     GoalsController,

@@ -36,6 +36,12 @@ export const processPending = () => {
   return processRead().filter((item) => item.userId === userId);
 };
 
+/** 계정을 삭제한 사람의 못 보낸 기록을 기기에서 지운다 */
+export const processClearPending = () => {
+  const userId = localStorage.getItem('userId');
+  processWrite(processRead().filter((item) => item.userId !== userId));
+};
+
 const processSubscribe = (onChange: () => void) => {
   addEventListener('storage', onChange);
   return () => removeEventListener('storage', onChange);

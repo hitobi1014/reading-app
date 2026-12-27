@@ -5,7 +5,7 @@ import { AccountSettings } from './AccountSettings';
 import { PushSettings } from './PushSettings';
 import { type Theme, ThemeSettings } from './ThemeSettings';
 
-type Props = { me: Me; onThemeChange: (change: Partial<Theme>) => void; onLogout: () => void };
+type Props = { me: Me; onThemeChange: (change: Partial<Theme>) => void; onLogout: (message: string) => void };
 
 /** 설정은 묶음마다 카드 하나다. 새 묶음은 이 폴더에 카드를 만들어 아래에 더한다 */
 export const SettingsPage = ({ me, onThemeChange, onLogout }: Props) => (

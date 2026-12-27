@@ -32,11 +32,22 @@ http://localhost:5173 에서 `ADMIN_EMAIL`에 적은 구글 계정으로 로그�
 | `pnpm build` | 서버와 화면 빌드 |
 | `pnpm test` | 서버 테스트. 데이터를 만들고 지우므로 `TEST_DATABASE_URL`에 테스트 전용 DB가 필요함. PR을 올리면 GitHub에서 자동으로 실행됨 |
 | `pnpm db:migrate` | 스키마를 바꾼 뒤 마이그레이션 만들기 |
-| `pnpm db:deploy` | 만들어 둔 마이그레이션 적용 |
+| `pnpm db:deploy` | 만들어 둔 마이그레이션을 개발용 DB에 적용 |
 
 ## 배포
 
-화면은 Vercel, 서버는 Cloud Run(서울)에 따로 배포합니다. 둘 다 `main`에 병합하면 자동으로 배포됩니다. 스키마가 바뀐 PR은 병합하기 전에 `pnpm db:deploy`를 먼저 실행합니다.
+화면은 Vercel, 서버는 Cloud Run(서울)에 따로 배포합니다. 둘 다 `main`에 병합하면 자동으로 배포됩니다. 새 마이그레이션은 서버가 켜질 때 운영 DB에 저절로 적용됩니다.
+
+마이그레이션이 실패하면 새 버전으로 바뀌지 않고 켜져 있던 이전 버전이 계속 응답합니다. 하지만 이전 버전도 다시 켜질 때는 실패하므로, Cloud Run 로그에서 원인을 보고 바로 풀어야 합니다. DB를 확인한 뒤 실패 표시를 지우고(아래 명령), 고친 마이그레이션을 다시 병합합니다.
+
+```sh
+cd apps/api
+DATABASE_URL='<운영 주소>' pnpm prisma migrate resolve --rolled-back <마이그레이션 이름>
+```
+
+### DB: 개발용과 운영용
+
+Supabase 프로젝트를 둘로 나눕니다. 내 컴퓨터의 `.env`에는 개발용 주소만, Cloud Run에는 운영용 주소만 넣습니다. `pnpm db:migrate`와 `pnpm db:deploy`는 `.env`의 개발용 DB에만 적용됩니다.
 
 ### 서버: Cloud Run
 
@@ -84,6 +95,32 @@ pnpm-workspace.yaml
 
 ```sh
 curl -X POST -H "x-push-secret: <PUSH_SECRET 값>" http://localhost:3000/api/push/send
+```
+
+### DB 백업: Cloud Run 작업과 Cloud Storage
+
+매일 새벽 4시에 DB 전체를 서울 리전의 비공개 버킷 `<프로젝트 ID>-backup`에 저장하고, 30일이 지난 파일은 지웁니다. 처음 한 번 [Cloud Shell](https://shell.cloud.google.com)에서 앱의 Cloud Run이 있는 프로젝트를 고르고 실행합니다. 물어보면 운영용 `DATABASE_URL`을 붙여 넣습니다.
+
+```sh
+gcloud config set project <프로젝트 ID>
+git clone https://github.com/hitobi1014/reading-app.git && cd reading-app
+bash scripts/backup/setup.sh
+```
+
+첫 백업까지 해 보고 버킷의 파일 목록을 보여 줍니다. DB 비밀번호를 바꾸면 다시 실행합니다. Cloud Scheduler 작업을 하나 더 쓰므로 푸시 알림과 합쳐 2개입니다(3개까지 무료).
+
+**백업이 되살아나는지 확인하기.** 최근 백업을 임시로 띄운 빈 DB에 복원하고, 테이블마다 행의 수를 지금 DB와 나란히 로그에 남깁니다. 운영 DB는 읽기만 합니다. 결과는 [Cloud Run 작업](https://console.cloud.google.com/run/jobs)의 `db-backup` > 로그에서 봅니다. 백업이 실패해도 알림은 오지 않으므로 한 달에 한 번은 실행합니다.
+
+```sh
+bash scripts/backup/check.sh
+```
+
+**실제로 되살리기.** Supabase에서 빈 프로젝트를 새로 만들고, 그 프로젝트의 Session pooler 주소(끝의 옵션은 `?sslmode=require`만)로 복원합니다. 그다음 Cloud Run의 `DATABASE_URL`을 새 주소로 바꾸고 `setup.sh`를 새 주소로 다시 실행합니다.
+
+```sh
+gcloud run jobs execute db-backup --region=asia-northeast3 --wait \
+  --update-env-vars="^@@^TARGET=<새 DB 주소>" \
+  --args='^@@^-c@@pg_restore --exit-on-error --schema=public --no-owner --dbname="$TARGET" /backup/<날짜>.dump'
 ```
 
 ### 화면: Vercel
