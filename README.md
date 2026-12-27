@@ -32,11 +32,22 @@ http://localhost:5173 에서 `ADMIN_EMAIL`에 적은 구글 계정으로 로그�
 | `pnpm build` | 서버와 화면 빌드 |
 | `pnpm test` | 서버 테스트. 데이터를 만들고 지우므로 `TEST_DATABASE_URL`에 테스트 전용 DB가 필요함. PR을 올리면 GitHub에서 자동으로 실행됨 |
 | `pnpm db:migrate` | 스키마를 바꾼 뒤 마이그레이션 만들기 |
-| `pnpm db:deploy` | 만들어 둔 마이그레이션 적용 |
+| `pnpm db:deploy` | 만들어 둔 마이그레이션을 개발용 DB에 적용 |
 
 ## 배포
 
-화면은 Vercel, 서버는 Cloud Run(서울)에 따로 배포합니다. 둘 다 `main`에 병합하면 자동으로 배포됩니다. 스키마가 바뀐 PR은 병합하기 전에 `pnpm db:deploy`를 먼저 실행합니다.
+화면은 Vercel, 서버는 Cloud Run(서울)에 따로 배포합니다. 둘 다 `main`에 병합하면 자동으로 배포됩니다. 새 마이그레이션은 서버가 켜질 때 운영 DB에 저절로 적용됩니다.
+
+마이그레이션이 실패하면 새 버전으로 바뀌지 않고 켜져 있던 이전 버전이 계속 응답합니다. 하지만 이전 버전도 다시 켜질 때는 실패하므로, Cloud Run 로그에서 원인을 보고 바로 풀어야 합니다. DB를 확인한 뒤 실패 표시를 지우고(아래 명령), 고친 마이그레이션을 다시 병합합니다.
+
+```sh
+cd apps/api
+DATABASE_URL='<운영 주소>' pnpm prisma migrate resolve --rolled-back <마이그레이션 이름>
+```
+
+### DB: 개발용과 운영용
+
+Supabase 프로젝트를 둘로 나눕니다. 내 컴퓨터의 `.env`에는 개발용 주소만, Cloud Run에는 운영용 주소만 넣습니다. `pnpm db:migrate`와 `pnpm db:deploy`는 `.env`의 개발용 DB에만 적용됩니다.
 
 ### 서버: Cloud Run
 
@@ -88,7 +99,7 @@ curl -X POST -H "x-push-secret: <PUSH_SECRET 값>" http://localhost:3000/api/pus
 
 ### DB 백업: Cloud Run 작업과 Cloud Storage
 
-매일 새벽 4시에 DB 전체를 서울 리전의 비공개 버킷 `<프로젝트 ID>-backup`에 저장하고, 30일이 지난 파일은 지웁니다. 처음 한 번 [Cloud Shell](https://shell.cloud.google.com)에서 앱의 Cloud Run이 있는 프로젝트를 고르고 실행합니다. 물어보면 `DATABASE_URL`을 붙여 넣습니다.
+매일 새벽 4시에 DB 전체를 서울 리전의 비공개 버킷 `<프로젝트 ID>-backup`에 저장하고, 30일이 지난 파일은 지웁니다. 처음 한 번 [Cloud Shell](https://shell.cloud.google.com)에서 앱의 Cloud Run이 있는 프로젝트를 고르고 실행합니다. 물어보면 운영용 `DATABASE_URL`을 붙여 넣습니다.
 
 ```sh
 gcloud config set project <프로젝트 ID>
