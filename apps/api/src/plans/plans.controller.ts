@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
+import { BODY_METRICS, processFillFat, processIsBodyMeasure } from '../body/body-metrics.js';
 import { processPercent } from '../goals/goal-progress.js';
 import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
@@ -224,7 +224,7 @@ export class PlansController {
         where: { userId, goalId: { not: null }, repeatRule: null },
         select: { goalId: true, doneAt: true },
       }),
-      this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }),
+      this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }).then((logs) => logs.map(processFillFat)),
       this.processDone(userId, { gte: startOn, lt: nextStartOn }),
     ]);
 

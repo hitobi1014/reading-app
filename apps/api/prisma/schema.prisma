@@ -90,6 +90,17 @@ enum GoalMeasure {
   MUSCLE
   FAT_PERCENT
   WAIST
+  FAT_MASS
+}
+
+/// 체성분 프로젝트의 목적. 먼저 보여 줄 수치와 체중 변화의 기준이 달라진다
+enum BodyPurpose {
+  /// 다이어트
+  CUT
+  /// 린매스업
+  LEAN
+  /// 벌크업
+  BULK
 }
 
 /// 시작일과 목표일이 있는 프로젝트
@@ -110,6 +121,8 @@ model Goal {
   unit        String?
   startValue  Float?
   targetValue Float?
+  /// 체성분으로 잴 때만 쓴다. 목적을 고르지 않았으면 비어 있다
+  bodyPurpose BodyPurpose?
   tasks       Task[]
   logs        GoalLog[]
   milestones  Milestone[]
@@ -197,7 +210,8 @@ model BodyLog {
   weight     Float?
   /// 골격근량(kg)
   muscle     Float?
-  /// 체지방률(%)
+  /// 체지방량(kg)과 체지방률(%). 쓴 것만 저장하고, 나머지는 체중이 있으면 읽을 때 계산한다
+  fatMass    Float?
   fatPercent Float?
   /// 허리둘레(cm)
   waist      Float?

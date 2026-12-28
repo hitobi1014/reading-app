@@ -8,9 +8,10 @@ import { DatePicker } from '@/tasks/DatePicker';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processAddDays, processToday } from '@/tasks/task';
-import { BODY_METRICS, type BodyField, type BodyLog, processBodyRequest, processFatMass } from './body';
+import { BODY_METRICS, BODY_PURPOSES, type BodyLog, processBodyRequest, processFatMass, processFatPercent } from './body';
 import { BodyChart } from './BodyChart';
 import { BodyHelp } from './BodyHelp';
+import { BodySummary } from './BodySummary';
 
 type Props = {
   /** 있으면 이 프로젝트를 시작한 뒤의 그래프만, 없으면 전체 기간을 보여 준다 */
@@ -20,22 +21,16 @@ type Props = {
 };
 
 const RECENT_COUNT = 5;
-const EMPTY_TEXTS: Record<BodyField, string> = { weight: '', muscle: '', fatPercent: '', waist: '' };
+const EMPTY_TEXTS = { weight: '', muscle: '', fat: '', waist: '' };
+// 체중계에 %만 나오는 사람이 매번 바꾸지 않게 기기에 저장한다
+const FAT_PERCENT_KEY = 'body-fat-percent';
 
-const processTexts = (log?: BodyLog): Record<BodyField, string> =>
-  log
-    ? {
-        weight: log.weight?.toString() ?? '',
-        muscle: log.muscle?.toString() ?? '',
-        fatPercent: log.fatPercent?.toString() ?? '',
-        waist: log.waist?.toString() ?? '',
-      }
-    : EMPTY_TEXTS;
+const processReadIsPercent = () => localStorage.getItem(FAT_PERCENT_KEY) === 'true';
 
-const processIsWrong = (field: BodyField, text: string) => {
+const processIsWrong = (text: string, max: number) => {
   if (!text.trim()) return false;
   const value = processNumber(text);
-  return value === null || value <= 0 || value > (field === 'fatPercent' ? 100 : 500);
+  return value === null || value <= 0 || value > max;
 };
 
 export const BodyLogs = ({ goal, onChanged }: Props) => {
@@ -43,6 +38,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   const [isFailed, setIsFailed] = useState(false);
   const [date, setDate] = useState(processToday);
   const [texts, setTexts] = useState(EMPTY_TEXTS);
+  const [isPercent, setIsPercent] = useState(processReadIsPercent);
   const [isTypingDate, setIsTypingDate] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAllShown, setIsAllShown] = useState(false);
@@ -51,7 +47,16 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   // 고른 날에 이미 잰 수치가 있으면 채워서, 다시 저장해도 다른 수치가 지워지지 않게 한다
   const processPickDate = (picked: string, from = logs) => {
     setDate(picked);
-    setTexts(processTexts(from?.find((log) => log.date === picked)));
+    const log = from?.find((item) => item.date === picked);
+    // 체중이 없어 한쪽만 있는 기록은 있는 쪽으로 보여 준다
+    const isLogPercent = !log || (log.fatMass === null) === (log.fatPercent === null) ? processReadIsPercent() : log.fatMass === null;
+    setIsPercent(isLogPercent);
+    setTexts({
+      weight: log?.weight?.toString() ?? '',
+      muscle: log?.muscle?.toString() ?? '',
+      fat: log?.[isLogPercent ? 'fatPercent' : 'fatMass']?.toString() ?? '',
+      waist: log?.waist?.toString() ?? '',
+    });
   };
 
   const processLoad = async (changedDate: string) => {
@@ -70,12 +75,28 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
 
   const saved = logs?.find((log) => log.date === date);
   const isFuture = date > processToday();
-  const isWrong = BODY_METRICS.some(({ field }) => processIsWrong(field, texts[field]));
-  const isEmpty = BODY_METRICS.every(({ field }) => !texts[field].trim());
+  const weight = processNumber(texts.weight);
+  const fat = processNumber(texts.fat);
+  const fields = [
+    { name: 'weight', field: 'weight', label: '체중', unit: 'kg', max: 500 },
+    { name: 'muscle', field: 'muscle', label: '골격근량', unit: 'kg', max: 500 },
+    isPercent
+      ? ({ name: 'fat', field: 'fatPercent', label: '체지방률', unit: '%', max: 100 } as const)
+      : ({ name: 'fat', field: 'fatMass', label: '체지방량', unit: 'kg', max: weight ?? 500 } as const),
+    { name: 'waist', field: 'waist', label: '허리둘레', unit: 'cm', max: 500 },
+  ] as const;
+  const isWrong = fields.some(({ name, max }) => processIsWrong(texts[name], max));
+  const isEmpty = fields.every(({ name }) => !texts[name].trim());
   const canSave = !isWrong && !isEmpty && !isFuture && !isTypingDate && !isSending;
-  const fatMass = isWrong
-    ? null
-    : processFatMass({ weight: processNumber(texts.weight), fatPercent: processNumber(texts.fatPercent) });
+  /** 쓰지 않은 쪽의 체지방 */
+  const otherFat = isWrong ? null : isPercent ? processFatMass(weight, fat) : processFatPercent(weight, fat);
+
+  const handleFatUnit = () => {
+    localStorage.setItem(FAT_PERCENT_KEY, String(!isPercent));
+    setIsPercent(!isPercent);
+    // 체중이 없으면 바꿔 계산할 수 없으므로, kg가 %로 잘못 저장되지 않게 비운다
+    setTexts({ ...texts, fat: otherFat?.toString() ?? '' });
+  };
 
   const processSave = async (logDate: string, values: object) => {
     setIsSending(true);
@@ -90,7 +111,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
-    void processSave(date, Object.fromEntries(BODY_METRICS.map(({ field }) => [field, processNumber(texts[field])])));
+    void processSave(date, Object.fromEntries(fields.map(({ name, field }) => [field, processNumber(texts[name])])));
   };
 
   const handleDelete = async (log: BodyLog) => {
@@ -106,29 +127,25 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   };
 
   const processMessage = () => {
-    if (isWrong) return '77.5처럼 0보다 큰 숫자로 써 주세요. 체지방률은 100까지 쓸 수 있어요.';
+    if (!isPercent && weight !== null && fat !== null && fat > weight) {
+      return '체지방량이 체중보다 커요. %로 잰 값이면 ‘체지방률(%)로 쓰기’를 눌러 주세요.';
+    }
+    if (isWrong) return `77.5처럼 0보다 큰 숫자로 써 주세요.${isPercent ? ' 체지방률은 100까지 쓸 수 있어요.' : ''}`;
     if (isFuture) return '오늘이나 지난 날짜를 골라 주세요.';
     return '';
   };
 
-  // 기간 안에 잰 수치마다 그래프 하나. 프로젝트가 목표로 하는 수치를 맨 앞에 둔다
-  const charts = [
-    ...BODY_METRICS.map(({ measure, field, label, unit }) => ({
-      label,
-      unit,
-      target: measure === goal?.measure ? goal.targetValue : null,
-      processRead: (log: BodyLog) => log[field],
-    })),
-    { label: '체지방량', unit: 'kg', target: null, processRead: processFatMass },
-  ]
-    .flatMap(({ processRead, ...chart }) => {
-      const points = (logs ?? []).flatMap((log) => {
-        const value = processRead(log);
-        return value === null || (goal && log.date < goal.startOn) ? [] : [{ date: log.date, value }];
-      });
-      return points.length ? [{ ...chart, points: points.reverse() }] : [];
-    })
-    .sort((a, b) => Number(b.target !== null) - Number(a.target !== null));
+  const purpose = BODY_PURPOSES.find(({ value }) => value === goal?.bodyPurpose);
+  const shownLogs = (logs ?? []).filter(({ date }) => !goal || date >= goal.startOn);
+  // 기간 안에 잰 수치마다 그래프 하나. 목적의 핵심 수치, 목표로 하는 수치, 함께 볼 수치 순서로 둔다
+  const charts = BODY_METRICS.flatMap(({ measure, field, label, unit }) => {
+    const points = shownLogs.flatMap(({ date, [field]: value }) => (value === null ? [] : [{ date, value }]));
+    if (!points.length) return [];
+    const isTarget = measure === goal?.measure;
+    const isCore = !!purpose?.core.includes(field);
+    const order = isCore ? 0 : isTarget ? 1 : purpose?.related.includes(field) ? 2 : 3;
+    return [{ label, unit, target: isTarget ? goal.targetValue : null, isCore, order, points: points.reverse() }];
+  }).sort((a, b) => a.order - b.order);
 
   return (
     <section ref={section} className="grid scroll-mt-4 gap-3">
@@ -155,30 +172,39 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
               onTyping={setIsTypingDate}
             />
             <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-4">
-              {BODY_METRICS.map(({ field, label, unit }) => {
+              {fields.map(({ name, field, label, unit, max }) => {
                 const latest = logs.find((log) => log[field] !== null)?.[field] ?? undefined;
                 return (
-                  <label key={field} className="grid gap-1">
+                  <label key={name} className="grid gap-1">
                     <span className="text-sm text-muted-foreground">
                       {label} ({unit})
                     </span>
                     <Input
-                      aria-invalid={processIsWrong(field, texts[field]) || undefined}
+                      aria-invalid={processIsWrong(texts[name], max) || undefined}
                       placeholder={latest === undefined ? '' : `전에 ${latest}`}
                       inputMode="decimal"
                       autoComplete="off"
                       maxLength={8}
-                      value={texts[field]}
-                      onChange={(event) => setTexts({ ...texts, [field]: event.target.value })}
+                      value={texts[name]}
+                      onChange={(event) => setTexts({ ...texts, [name]: event.target.value })}
                       className="tabular-nums"
                     />
                   </label>
                 );
               })}
             </div>
-            {fatMass !== null && (
-              <p className="text-sm text-muted-foreground">체지방량은 {processValueText(fatMass, 'kg')}이에요.</p>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {otherFat === null
+                  ? `체중과 함께 쓰면 ${isPercent ? '체지방량' : '체지방률'}을 계산해요.`
+                  : isPercent
+                    ? `체지방량은 ${processValueText(otherFat, 'kg')}이에요.`
+                    : `체지방률은 ${processValueText(otherFat, '%')}예요.`}
+              </p>
+              <Button type="button" variant="ghost" className="-mr-4" onClick={handleFatUnit}>
+                {isPercent ? '체지방량(kg)으로 쓰기' : '체지방률(%)로 쓰기'}
+              </Button>
+            </div>
             <p role="alert" className="text-sm text-destructive empty:hidden">
               {processMessage()}
             </p>
@@ -186,9 +212,10 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
               {saved ? '바꾼 수치 저장' : '체성분 저장'}
             </Button>
           </form>
+          <BodySummary logs={shownLogs} purpose={purpose} />
           {charts.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
-              {charts.map((chart) => (
+              {charts.map(({ order, ...chart }) => (
                 <BodyChart key={chart.label} {...chart} />
               ))}
             </div>

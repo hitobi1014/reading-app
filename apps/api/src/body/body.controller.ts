@@ -14,7 +14,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
-import { BODY_METRICS } from './body-metrics.js';
+import { BODY_METRICS, processFillFat } from './body-metrics.js';
 
 // 재지 않은 수치는 비워 두되, 하나는 있어야 한다
 const processBodyInput = (body: unknown) => {
@@ -28,10 +28,14 @@ const processBodyInput = (body: unknown) => {
   const values = {
     weight: processValue(BODY_METRICS.WEIGHT),
     muscle: processValue(BODY_METRICS.MUSCLE),
+    fatMass: processValue(BODY_METRICS.FAT_MASS),
     fatPercent: processValue(BODY_METRICS.FAT_PERCENT),
     waist: processValue(BODY_METRICS.WAIST),
   };
   if (Object.values(values).every((value) => value === null)) throw new BadRequestException('수치를 하나 이상 써 주세요');
+  if (values.weight !== null && values.fatMass !== null && values.fatMass > values.weight) {
+    throw new BadRequestException('체지방량은 체중보다 클 수 없습니다');
+  }
   return values;
 };
 
@@ -44,10 +48,10 @@ export class BodyController {
   async getLogs(@Req() req: LoginRequest) {
     const logs = await this.prisma.bodyLog.findMany({
       where: { userId: req.user.id },
-      select: { date: true, weight: true, muscle: true, fatPercent: true, waist: true },
+      select: { date: true, weight: true, muscle: true, fatMass: true, fatPercent: true, waist: true },
       orderBy: { date: 'desc' },
     });
-    return logs.map((log) => ({ ...log, date: log.date.toISOString().slice(0, 10) }));
+    return logs.map((log) => ({ ...processFillFat(log), date: log.date.toISOString().slice(0, 10) }));
   }
 
   // 하루에 하나만 두고, 다시 보내면 그날의 수치를 모두 바꾼다

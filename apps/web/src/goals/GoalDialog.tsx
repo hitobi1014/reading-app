@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
-import { BODY_METRICS, type BodyLog, processBodyRequest } from '@/body/body';
+import { BODY_METRICS, BODY_PURPOSES, type BodyLog, processBodyRequest } from '@/body/body';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
   const [startText, setStartText] = useState(goal?.startValue?.toString() ?? '');
   const [targetText, setTargetText] = useState(goal?.targetValue?.toString() ?? '');
   const [unit, setUnit] = useState(goal?.unit ?? '');
+  const [bodyPurpose, setBodyPurpose] = useState(goal?.bodyPurpose ?? null);
   const [bodyLogs, setBodyLogs] = useState<BodyLog[] | null>(null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingDue, setIsTypingDue] = useState(false);
@@ -75,13 +76,19 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
     if (latest) setStartText(latest.toString());
   };
 
+  const handlePurpose = (value: Goal['bodyPurpose']) => {
+    setBodyPurpose(value);
+    const purpose = BODY_PURPOSES.find((item) => item.value === value);
+    if (purpose && purpose.measure !== measure) void handleMeasure(purpose.measure);
+  };
+
   const processSave = async () => {
     if (!canSave) return;
     if (memo.length > MAX_MEMO_LENGTH) {
       return setMessage(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있어요. 지금은 ${memo.length}자예요.`);
     }
     setIsSending(true);
-    const number = measure !== 'TASKS' && { unit, startValue, targetValue };
+    const number = measure !== 'TASKS' && { unit, startValue, targetValue, bodyPurpose };
     const body = { title, memo, status, startOn, dueOn, measure, ...number };
     const response = await processGoalRequest(goal ? 'PATCH' : 'POST', goal && `/${goal.id}`, body);
     if (response?.ok) return onSaved(goal ? goal.id : (await response.json()).id);
@@ -184,7 +191,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
                     name="goal-measure"
                     className="sr-only"
                     checked={measure === value || (value === 'WEIGHT' && !!bodyMetric)}
-                    onChange={() => handleMeasure(value)}
+                    onChange={() => (value === 'WEIGHT' ? handlePurpose('CUT') : handleMeasure(value))}
                   />
                   {label}
                 </label>
@@ -192,6 +199,23 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
             </fieldset>
             {bodyMetric && (
               <fieldset className="grid grid-cols-4 gap-1">
+                <legend className="mb-1 text-sm text-muted-foreground">목적</legend>
+                {[...BODY_PURPOSES, { value: null, label: '그 밖에' }].map(({ value, label }) => (
+                  <label key={label} className={OPTION_CLASS}>
+                    <input
+                      type="radio"
+                      name="goal-purpose"
+                      className="sr-only"
+                      checked={bodyPurpose === value}
+                      onChange={() => handlePurpose(value)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {bodyMetric && (
+              <fieldset className="grid grid-cols-3 gap-1 sm:grid-cols-5">
                 <legend className="mb-1 text-sm text-muted-foreground">목표로 할 수치</legend>
                 {BODY_METRICS.map((metric) => (
                   <label key={metric.measure} className={OPTION_CLASS}>
