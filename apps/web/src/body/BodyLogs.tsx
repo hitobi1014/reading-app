@@ -1,5 +1,5 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { ImageUp, Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,8 @@ import { BODY_METRICS, BODY_PURPOSES, type BodyLog, processBodyRequest, processF
 import { BodyChart } from './BodyChart';
 import { BodyHelp } from './BodyHelp';
 import { BodySummary } from './BodySummary';
+import type { InbodyResult } from './inbody';
+import { InbodyDialog } from './InbodyDialog';
 
 type Props = {
   /** 있으면 이 프로젝트를 시작한 뒤의 그래프만, 없으면 전체 기간을 보여 준다 */
@@ -42,6 +44,10 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   const [isTypingDate, setIsTypingDate] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAllShown, setIsAllShown] = useState(false);
+  const [inbody, setInbody] = useState<InbodyResult | null>(null);
+  const [isReading, setIsReading] = useState(false);
+  const [readMessage, setReadMessage] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
   const section = useRef<HTMLElement>(null);
 
   // 고른 날에 이미 잰 수치가 있으면 채워서, 다시 저장해도 다른 수치가 지워지지 않게 한다
@@ -114,6 +120,29 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
     void processSave(date, Object.fromEntries(fields.map(({ name, field }) => [field, processNumber(texts[name])])));
   };
 
+  const handleImage = async ({ target }: ChangeEvent<HTMLInputElement>) => {
+    const file = target.files?.[0];
+    // 같은 이미지를 다시 골라도 알 수 있게 비운다
+    target.value = '';
+    if (!file) return;
+    setIsReading(true);
+    setReadMessage('');
+    // 글자 인식은 용량이 커서 이미지를 골랐을 때만 받는다
+    const reader = await import('./inbody').catch(() => null);
+    try {
+      if (!reader) throw new Error('글자 인식 코드를 받지 못했습니다');
+      setInbody(await reader.processReadInbody(file));
+    } catch (error) {
+      console.error(error);
+      setReadMessage(
+        reader && error instanceof reader.UnreadableError
+          ? '이미지에서 값을 찾지 못했어요. 인바디 앱에서 저장한 요약 카드나 결과지를 자르지 말고 올려 주세요. 아래에 직접 써도 돼요.'
+          : '이미지를 읽지 못했어요. 연결을 확인하고 다시 올려 주세요.',
+      );
+    }
+    setIsReading(false);
+  };
+
   const handleDelete = async (log: BodyLog) => {
     const response = await processBodyRequest('DELETE', `/${log.date}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
@@ -156,6 +185,21 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
       <LoadState name="체성분을" isLoaded={!!logs} isFailed={isFailed} onRetry={() => processLoad(date)} />
       {logs && (
         <>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            aria-label="인바디 이미지"
+            className="hidden"
+            onChange={handleImage}
+          />
+          <Button type="button" variant="outline" disabled={isReading} onClick={() => picker.current?.click()}>
+            <ImageUp aria-hidden="true" />
+            {isReading ? '이미지를 읽고 있어요' : '인바디 이미지로 채우기'}
+          </Button>
+          <p role="alert" className="text-sm text-destructive empty:hidden">
+            {readMessage}
+          </p>
           <form
             onSubmit={handleSubmit}
             className="grid gap-3 rounded-md border bg-card p-4 in-data-[slot=card]:border-0 in-data-[slot=card]:p-0"
@@ -260,6 +304,18 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
             </Button>
           )}
         </>
+      )}
+      {inbody && logs && (
+        <InbodyDialog
+          result={inbody}
+          logs={logs}
+          onClose={() => setInbody(null)}
+          onSaved={async (count) => {
+            setInbody(null);
+            await processLoad(date);
+            onChanged({ text: `체성분 기록 ${count}개를 저장했어요.` });
+          }}
+        />
       )}
     </section>
   );
