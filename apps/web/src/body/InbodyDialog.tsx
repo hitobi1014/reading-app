@@ -77,6 +77,24 @@ export const InbodyDialog = ({ result, logs, onClose, onSaved }: Props) => {
         <p className="text-sm text-muted-foreground">
           이미지와 비교하고 틀린 숫자는 고쳐 주세요. 이미지는 이 기기 안에서만 읽고 저장하지 않아요.
         </p>
+        {rows.length > 1 && (
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 justify-self-start pr-3">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              ref={(input) => {
+                // 일부만 골랐을 때의 표시는 속성으로 줄 수 없다
+                if (input) input.indeterminate = picked.length > 0 && picked.length < rows.length;
+              }}
+              checked={picked.length === rows.length}
+              onChange={(event) => setRows(rows.map((row) => ({ ...row, isPicked: event.target.checked })))}
+            />
+            <span className="font-semibold">전체 선택</span>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {rows.length}개 중 {picked.length}개
+            </span>
+          </label>
+        )}
         <img
           src={result.previewUrl}
           alt="올린 인바디 이미지"
