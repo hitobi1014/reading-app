@@ -23,32 +23,36 @@ export const PinnedDdays = ({ onChanged }: Props) => {
     );
   }
   if (!pinned.length) return null;
+  const isAlone = pinned.length === 1;
 
   return (
     <>
+      {/* 폰에서도 한 줄에 나란히 두어 할 일이 아래로 밀리지 않게 한다 */}
       <ul
         aria-label="고정한 디데이"
-        className={`grid divide-y overflow-hidden rounded-md border bg-card tabular-nums @3xl:divide-x @3xl:divide-y-0 ${['', '@3xl:grid-cols-2', '@3xl:grid-cols-3'][pinned.length - 1]}`}
+        className={`grid gap-2 @3xl:gap-4 ${['', 'grid-cols-2', 'grid-cols-3'][pinned.length - 1]}`}
       >
         {pinned.map((dday) => {
           const { phrase, value, small, dayText, isSpecial } = processDdayText(dday);
           return (
             <li key={dday.id} className="grid min-w-0">
-              {/* 폰에서는 이름과 날수를 좌우에, 넓은 화면에서는 위아래에 둔다 */}
               <button
                 type="button"
                 onClick={() => setOpened(dday)}
-                className={`flex min-w-0 items-center justify-between gap-3 px-4 py-3 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3 @3xl:grid @3xl:content-center @3xl:justify-start @3xl:gap-0 @3xl:px-5 @3xl:py-4 ${isSpecial ? 'bg-accent' : ''}`}
+                className={`grid min-w-0 rounded-md border py-3 text-left break-keep outline-ring focus-visible:outline-3 @3xl:px-4 ${isSpecial ? 'bg-accent' : 'bg-card hover:bg-accent/50'} ${isAlone ? 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 @3xl:flex @3xl:items-baseline' : 'content-start px-2'}`}
               >
-                <span className="min-w-0">
-                  <span className="line-clamp-2 font-medium wrap-anywhere">{phrase}</span>
-                  <span className="block text-sm text-muted-foreground @3xl:hidden">{dayText}</span>
-                </span>
-                <span className="shrink-0 text-right @3xl:text-left">
-                  <strong className={`block text-xl @3xl:text-3xl ${isSpecial ? 'text-primary' : ''}`}>{value}</strong>
-                  <span className="block text-sm text-muted-foreground @3xl:hidden">{small}</span>
-                  <span className="hidden text-sm text-muted-foreground @3xl:block">
-                    {[small, dayText].filter(Boolean).join(', ')}
+                <span className={`line-clamp-2 font-medium wrap-anywhere @3xl:text-base ${isAlone ? '' : 'text-sm'}`}>{phrase}</span>
+                <strong
+                  className={`@3xl:text-2xl @3xl:leading-8 ${isAlone ? 'row-span-2 text-xl' : 'text-[15px] leading-6 tracking-tight'} ${isSpecial ? 'text-primary' : ''}`}
+                >
+                  {value}
+                </strong>
+                <span className="text-sm text-muted-foreground">
+                  {small}
+                  {/* 폰에서 여러 개면 좁아서 날짜는 눌렀을 때 보여 준다 */}
+                  <span className={isAlone ? '' : 'hidden @3xl:inline'}>
+                    {small && ', '}
+                    {dayText}
                   </span>
                 </span>
               </button>
