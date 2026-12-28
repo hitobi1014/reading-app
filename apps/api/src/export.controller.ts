@@ -28,6 +28,7 @@ export class ExportController {
           include: { targets: { orderBy: { weekStartOn: 'asc' } }, logs: { orderBy: { date: 'asc' } } },
           orderBy: { createdAt: 'asc' },
         },
+        ddays: { orderBy: { createdAt: 'asc' } },
         plans: { orderBy: { startOn: 'asc' } },
         bodyLogs: { orderBy: { date: 'asc' } },
         books: {

@@ -43,6 +43,7 @@ const processUser = async (title: string) => {
         },
       },
       habits: { create: { title, startOn: day, logs: { create: { date: day, note: title } } } },
+      ddays: { create: { kind: 'UPCOMING', title, date: day } },
       plans: { create: { period: 'MONTH', startOn: day, resolution: title } },
       bodyLogs: { create: { date: day, weight: 60 } },
       books: { create: { title, format: 'PAPER', progressUnit: 'PAGE', status: 'READING' } },
@@ -77,11 +78,12 @@ test('내 기록을 모두 담고, 다른 사람의 기록과 로그인, 알림 
     assert.ok(!text.includes(hidden), hidden);
 
   const file = JSON.parse(text);
-  for (const key of ['goals', 'tasks', 'tags', 'habits', 'plans', 'bodyLogs', 'books', 'badges', 'feedbacks'])
+  for (const key of ['goals', 'tasks', 'tags', 'habits', 'ddays', 'plans', 'bodyLogs', 'books', 'badges', 'feedbacks'])
     assert.equal(file[key].length, 1, key);
   assert.equal(file.goals[0].milestones[0].dueOn, '2026-03-01');
   assert.equal(file.goals[0].logs[0].value, 1);
   assert.equal(file.habits[0].logs[0].note, '지은의 기록');
+  assert.equal(file.ddays[0].date, '2026-03-01');
   assert.equal(file.books[0].logs[0].endValue, 10);
   assert.equal(file.books[0].notes[0].content, '지은의 기록');
   assert.deepEqual(file.tasks[0].tags, [{ name: '지은의 기록' }]);
