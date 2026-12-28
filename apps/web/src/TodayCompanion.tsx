@@ -53,7 +53,7 @@ const processLines = (tasks: Task[], habits: Habit[]) => {
   return { lines, leftCount, doneCount };
 };
 
-/** 오늘 화면 맨 위에서 오늘의 상황을 말해 주는 단추 */
+/** 홈 맨 위에서 오늘의 상황을 말해 주는 단추 */
 export const TodayCompanion = ({ tasks, habits, level, startLine }: Props) => {
   const [index, setIndex] = useState(0);
   /** 방금 하나를 끝냈을 때의 칭찬. 다음에 단추를 누를 때까지 보인다 */

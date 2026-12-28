@@ -253,7 +253,7 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
                   </div>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {hasAmount ? '다 채운 날만 한 날로 세고, 덜 채운 양도 기록에 남아요.' : '오늘 화면에서 한 번 누르면 끝나요.'}
+                  {hasAmount ? '다 채운 날만 한 날로 세고, 덜 채운 양도 기록에 남아요.' : '홈에서 한 번 누르면 끝나요.'}
                 </p>
               </div>
               <div className="grid gap-2">

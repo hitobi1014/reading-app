@@ -5,6 +5,7 @@ import { LIST_CLASS } from '@/components/list';
 import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DdayCard } from '@/ddays/DdayCard';
 import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
 import { HabitList } from '@/habits/HabitList';
@@ -149,7 +150,7 @@ export const GoalsPage = () => {
               {openHabits.length > 0 && <HabitList habits={openHabits} />}
               {habits?.every(({ isReading }) => isReading) && (
                 <p className="text-muted-foreground">
-                  운동이나 악기 연습처럼 꾸준히 이어 가는 습관과 취미를 추가해 보세요. 오늘 화면에서 한 번 눌러 체크해요.
+                  운동이나 악기 연습처럼 꾸준히 이어 가는 습관과 취미를 추가해 보세요. 홈에서 한 번 눌러 체크해요.
                 </p>
               )}
             </CardContent>
@@ -164,6 +165,7 @@ export const GoalsPage = () => {
               </CardContent>
             </Card>
           )}
+          <DdayCard onNotice={(text) => setNotice({ text })} />
           {goals && (
             <Link
               to="/body"

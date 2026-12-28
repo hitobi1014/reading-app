@@ -71,6 +71,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
 
   const goal = { title: MARK, startOn: DAY, dueOn: '2026-12-31', measure: 'NUMBER', unit: '점', startValue: 0, targetValue: 10 };
   const habit = { title: MARK, startOn: DAY, frequency: 'WEEKLY', weeklyCount: 3 };
+  const dday = { kind: 'QUIT', title: MARK, date: DAY, ending: 'QUIT' };
   const book = { title: MARK, format: 'PAPER', progressUnit: 'PAGE', total: 300, status: 'READING' };
   const milestone = { title: MARK, dueOn: '2026-06-30' };
   const note = { type: 'QUOTE', content: MARK };
@@ -86,6 +87,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   const milestoneId = (await prisma.milestone.findFirstOrThrow({ where: { goalId } })).id;
   const taskId = (await create('/tasks', { title: MARK, date: DAY, tags: [MARK.replaceAll(' ', '')], goalId, milestoneId })).id;
   const habitId = (await create('/habits', { ...habit, goalId })).id;
+  const ddayId = (await create('/ddays', dday)).id;
   const bookId = (await create('/books', { ...book, goalId })).id;
   await create(`/books/${bookId}/logs`, { date: DAY, startValue: 0, endValue: 10 });
   const logId = (await prisma.readingLog.findFirstOrThrow({ where: { bookId } })).id;
@@ -127,6 +129,10 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     ['PUT', `/habits/${habitId}/paused`, { isPaused: true }],
     ['PUT', `/habits/${habitId}/logs/${DAY}`, { note: '바꿈' }],
     ['DELETE', `/habits/${habitId}/logs/${DAY}`],
+    ['PUT', `/ddays/${ddayId}`, dday],
+    ['PUT', `/ddays/${ddayId}/pinned`, { isPinned: true }],
+    ['PUT', `/ddays/${ddayId}/restart`, { date: '2026-03-03' }],
+    ['DELETE', `/ddays/${ddayId}`],
     ['PUT', '/plans/month/2026-04-01', { focusIds: [goalId], resolution: null }],
     ['GET', `/books/${bookId}`],
     ['POST', '/books', { ...book, goalId }],
@@ -173,7 +179,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     if (method !== 'GET' || /:\w*id|\/auth\/|\/search$/i.test(path)) continue;
     const url = path.replace(':startOn', path.includes('week') ? DAY : path.includes('year') ? '2026-01-01' : '2026-03-01');
     const text = await (await other('GET', url.replace('/api', ''))).text();
-    for (const secret of [MARK, goalId, taskId, habitId, bookId]) assert.ok(!text.includes(secret), `${path} ${text}`);
+    for (const secret of [MARK, goalId, taskId, habitId, ddayId, bookId]) assert.ok(!text.includes(secret), `${path} ${text}`);
   }
 
   for (const [method, path, body] of requests) {

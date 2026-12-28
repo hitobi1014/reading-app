@@ -17,6 +17,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
+import { processDdayNews } from '../ddays/dday-news.js';
 import { HABIT_INCLUDE, processIsLeft } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
 import { processNowTime, processToday, TIME } from '../tasks/task-date.js';
@@ -62,10 +63,13 @@ const MAX_LINE_LENGTH = 30;
 // DB의 날짜는 UTC 0시라서 보여 줄 때도 UTC로 맞춘다
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
 
-const processTaskLine = ({ title, date }: { title: string; date: Date | null }, today: Date) => {
+const processShortTitle = (title: string) => {
   const characters = [...title];
-  const text = characters.length > MAX_LINE_LENGTH ? `${characters.slice(0, MAX_LINE_LENGTH).join('')}…` : title;
-  return `${text} · ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
+  return characters.length > MAX_LINE_LENGTH ? `${characters.slice(0, MAX_LINE_LENGTH).join('')}…` : title;
+};
+
+const processTaskLine = ({ title, date }: { title: string; date: Date | null }, today: Date) => {
+  return `${processShortTitle(title)} · ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
 };
 
 /** 15:00를 오후 3:00로 쓴다 */
@@ -123,7 +127,7 @@ export class PushController {
     if (saved?.userId !== userId) {
       await this.push.processSend(
         device,
-        { title: '알림을 켰어요', body: '남은 할 일이 있는 날에만 알려 드릴게요.' },
+        { title: '알림을 켰어요', body: '남은 할 일이나 디데이가 있는 날에만 알려 드릴게요.' },
         WAIT_HOURS,
       );
     }
@@ -198,21 +202,29 @@ export class PushController {
     );
   }
 
-  /** 오늘까지 끝내지 못한 할 일을 오래된 것부터 번호를 매겨 한 줄씩 적고, 오늘 읽지 않았으면 독서도 번호 없이 적는다. 남은 것이 없으면 null */
+  /** 오늘까지 끝내지 못한 할 일을 오래된 것부터 번호를 매겨 한 줄씩 적고, 디데이와 오늘 읽지 않은 독서는 번호 없이 적는다. 알릴 것이 없으면 null */
   private async processLeft(userId: string, today: Date): Promise<Message | null> {
-    const [tasks, readingHabit] = await Promise.all([
+    const [tasks, ddays, readingHabit] = await Promise.all([
       this.prisma.task.findMany({
         where: { userId, date: { lte: today }, doneAt: null },
         orderBy: [{ date: 'asc' }, { sortOrder: 'asc' }],
         select: { title: true, date: true },
       }),
+      this.prisma.dday.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
       this.prisma.habit.findFirst({ where: { userId, isReading: true }, include: HABIT_INCLUDE }),
     ]);
     const isReadingLeft = !!readingHabit && processIsLeft(readingHabit, today);
-    if (!tasks.length) return isReadingLeft ? { title: '독서', body: '오늘은 아직 읽은 기록이 없어요.' } : null;
+    const news = ddays.flatMap((dday) => {
+      const text = processDdayNews(dday, today);
+      return text ? [{ title: processShortTitle(dday.title), text }] : [];
+    });
+    if (!tasks.length && !news.length) return isReadingLeft ? { title: '독서', body: '오늘은 아직 읽은 기록이 없어요.' } : null;
+    if (!tasks.length && news.length === 1 && !isReadingLeft) return { title: news[0].title, body: `${news[0].text}.` };
+
     const lines = tasks.slice(0, MAX_LINE_COUNT).map((task, index) => `${index + 1}. ${processTaskLine(task, today)}`);
     if (tasks.length > MAX_LINE_COUNT) lines.push(`그 밖에 ${tasks.length - MAX_LINE_COUNT}개`);
+    lines.push(...news.slice(0, MAX_LINE_COUNT).map(({ title, text }) => `• ${title} · ${text}`));
     if (isReadingLeft) lines.push('• 독서 · 오늘');
-    return { title: `남은 할 일 ${tasks.length}개`, body: lines.join('\n') };
+    return { title: tasks.length ? `남은 할 일 ${tasks.length}개` : `디데이 ${news.length}개`, body: lines.join('\n') };
   }
 }

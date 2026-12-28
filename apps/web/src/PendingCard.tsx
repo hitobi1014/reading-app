@@ -54,7 +54,7 @@ export const PendingCard = () => {
                       <Button asChild variant="ghost">
                         <Link
                           to={`/library/${bookId}`}
-                          state={{ back: { to: '/', label: '오늘' } }}
+                          state={{ back: { to: '/', label: '홈' } }}
                           onClick={() => scrollTo(0, 0)}
                         >
                           책 보기

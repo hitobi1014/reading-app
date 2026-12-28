@@ -134,7 +134,7 @@ export const PushSettings = () => {
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
-          끝내지 못한 할 일과 오늘의 독서를 하루 한 번 모아서 알려 드려요. 남은 것이 없으면 알리지 않아요. 시각을 정한 할 일은 그
+          끝내지 못한 할 일과 오늘의 독서, 디데이의 특별한 날을 하루 한 번 모아서 알려 드려요. 알릴 것이 없으면 보내지 않아요. 시각을 정한 할 일은 그
           시각에 따로 알려 드려요.
         </p>
         <LoadState name="알림 설정을" isLoaded={!!settings} isFailed={isFailed} onRetry={processLoad} />

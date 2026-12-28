@@ -231,6 +231,32 @@ test('할 일이 없고 오늘 읽지 않았으면 독서만 알리고, 읽었�
   assert.equal(processSentTo(done.device.endpoint), 0);
 });
 
+test('디데이는 할 일 아래에 한 줄씩 적고, 할 일을 다 끝낸 날에도 알린다', async () => {
+  const [busy, free, both] = [await processReadyUser(), await processReadyUser(), await processReadyUser()];
+  const today = processToday();
+  const tomorrow = new Date(today.getTime() + DAY);
+  const hundredDaysAgo = new Date(today.getTime() - 100 * DAY);
+  await prisma.task.create({ data: { userId: busy.id, title: '짐 싸기', date: today } });
+  await prisma.dday.createMany({
+    data: [
+      { userId: busy.id, kind: 'UPCOMING', title: '제주 여행', date: tomorrow },
+      { userId: busy.id, kind: 'UPCOMING', title: '시험', date: new Date(today.getTime() + 2 * DAY) },
+      { userId: free.id, kind: 'SINCE', title: '헬스', date: hundredDaysAgo, ending: 'START' },
+      { userId: both.id, kind: 'SINCE', title: '헬스', date: hundredDaysAgo, ending: 'START' },
+      { userId: both.id, kind: 'UPCOMING', title: '이사', date: today },
+    ],
+  });
+  await processSend();
+  assert.deepEqual(
+    [busy, free, both].map(({ device }) => processReceived(device.endpoint)),
+    [
+      [{ title: '남은 할 일 1개', body: '1. 짐 싸기 · 오늘\n• 제주 여행 · 내일이에요' }],
+      [{ title: '헬스', body: '오늘로 100일을 채웠어요.' }],
+      [{ title: '디데이 2개', body: '• 헬스 · 오늘로 100일을 채웠어요\n• 이사 · 드디어 오늘이에요' }],
+    ],
+  );
+});
+
 test('테스트 알림은 바로 오고, 정한 시각의 알림도 그대로 온다', async () => {
   const [user, other] = [await processReadyUser(), await processReadyUser()];
   const { endpoint } = user.device;

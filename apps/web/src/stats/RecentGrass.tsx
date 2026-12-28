@@ -6,7 +6,7 @@ import { LoadState } from '@/tasks/LoadState';
 import { Grass } from './Grass';
 import { useStats } from './useStats';
 
-/** 오늘 화면의 최근 12주. 아직 읽은 기록이 없으면 자리를 차지하지 않는다 */
+/** 홈의 최근 12주. 아직 읽은 기록이 없으면 자리를 차지하지 않는다 */
 export const RecentGrass = ({ version }: { version: number }) => {
   const { stats, isFailed, processLoad } = useStats(version);
   const hasDays = !!stats?.days.length;
