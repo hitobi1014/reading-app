@@ -245,6 +245,21 @@
       @apply p-0;
     }
 
+    /* 업데이트 소식은 짧은 메모가 아니라 읽는 글이라 제목 사이를 넓히고 링크를 누르기 쉽게 한다 */
+    .update-post & {
+      > * + * {
+        @apply mt-3;
+      }
+
+      > h2 {
+        @apply mt-8 text-xl;
+      }
+
+      a {
+        @apply font-semibold underline-offset-4;
+      }
+    }
+
     .is-editor-empty:first-child::before {
       @apply pointer-events-none float-left h-0 text-muted-foreground;
       content: attr(data-placeholder);

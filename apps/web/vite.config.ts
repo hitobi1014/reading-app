@@ -8,7 +8,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 새 버전은 받아 두기만 하고, 언제 바꿀지는 AppUpdater가 정한다
+      registerType: 'prompt',
+      injectRegister: null,
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         id: '/',
@@ -35,6 +37,7 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/push-sw.js'],
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,woff2}'],
         // 인바디 이미지를 읽을 때만 쓰는 큰 파일이라 앱을 설치할 때 미리 받지 않는다
         globIgnores: ['**/tesseract-core-*.js', '**/worker.min-*.js'],

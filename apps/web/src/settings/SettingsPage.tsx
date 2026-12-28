@@ -4,6 +4,7 @@ import type { Me } from '@/App';
 import { AccountSettings } from './AccountSettings';
 import { PushSettings } from './PushSettings';
 import { type Theme, ThemeSettings } from './ThemeSettings';
+import { UpdateSettings } from './UpdateSettings';
 
 type Props = { me: Me; onThemeChange: (change: Partial<Theme>) => void; onLogout: (message: string) => void };
 
@@ -22,6 +23,7 @@ export const SettingsPage = ({ me, onThemeChange, onLogout }: Props) => (
       <ThemeSettings theme={me} onChange={onThemeChange} />
       <PushSettings />
       <AccountSettings me={me} onLogout={onLogout} />
+      <UpdateSettings />
     </div>
   </div>
 );

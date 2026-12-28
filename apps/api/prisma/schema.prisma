@@ -105,18 +105,18 @@ enum BodyPurpose {
 
 /// 시작일과 목표일이 있는 프로젝트
 model Goal {
-  id          String      @id @default(uuid()) @db.Uuid
-  userId      String      @db.Uuid
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String       @id @default(uuid()) @db.Uuid
+  userId      String       @db.Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   memo        String?
-  status      GoalStatus  @default(ACTIVE)
-  startOn     DateTime    @db.Date
-  dueOn       DateTime    @db.Date
+  status      GoalStatus   @default(ACTIVE)
+  startOn     DateTime     @db.Date
+  dueOn       DateTime     @db.Date
   /// 완료로 바꾼 날. 완료가 아니면 비어 있다
-  doneOn      DateTime?   @db.Date
+  doneOn      DateTime?    @db.Date
   /// 진행률을 재는 방식. TASKS는 끝낸 할 일의 비율, NUMBER는 GoalLog의 숫자, 나머지는 BodyLog의 수치
-  measure     GoalMeasure @default(TASKS)
+  measure     GoalMeasure  @default(TASKS)
   /// 단위는 NUMBER일 때, 시작 값과 목표 값은 TASKS가 아닐 때만 쓴다
   unit        String?
   startValue  Float?
@@ -128,7 +128,7 @@ model Goal {
   milestones  Milestone[]
   habits      Habit[]
   books       Book[]
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
 }
@@ -525,15 +525,19 @@ enum FeedbackStatus {
 
 /// 사용자가 관리자에게 보낸 버그, 개선사항, 아이디어
 model Feedback {
-  id        String         @id @default(uuid()) @db.Uuid
-  userId    String         @db.Uuid
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      FeedbackType
-  content   String
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        FeedbackType
+  content     String
   /// 보낸 기기와 브라우저의 종류. 알 수 없으면 비어 있다
-  device    String?
-  status    FeedbackStatus @default(NEW)
-  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  device      String?
+  status      FeedbackStatus @default(NEW)
+  /// 반영한 내용을 적은 업데이트 소식의 id. 소식은 화면(apps/web/src/updates)에 있다
+  updateId    String?
+  /// 반영했고 보낸 사람이 아직 확인하지 않았는지
+  isNewlyDone Boolean        @default(false)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
 
   @@index([userId, createdAt])
 }

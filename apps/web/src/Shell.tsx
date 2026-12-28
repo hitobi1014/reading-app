@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { NavLink } from 'react-router';
 import type { Me } from './App';
+import { NewDot } from './updates/NewDot';
+import { useUnreadUpdates } from './updates/updates';
 
 const TABS = [
   { to: '/', label: '오늘', Icon: CalendarCheck },
@@ -35,6 +37,12 @@ export const Shell = ({ me, children }: Props) => {
     ...(me.role === 'ADMIN' ? [{ to: '/admin', label: '관리', Icon: ShieldCheck, className: 'hidden md:mt-auto' }] : []),
     { to: '/settings', label: '설정', Icon: Settings, className: me.role === 'ADMIN' ? 'hidden' : 'hidden md:mt-auto' },
   ];
+  const hasUnread = useUnreadUpdates().length > 0;
+  // 소식은 폰에서는 프로필 안의 설정에, PC에서는 메뉴의 설정에 있다
+  const dots: Record<string, string | false> = {
+    '/me': me.doneFeedbackCount ? '' : hasUnread && 'md:hidden',
+    '/settings': hasUnread && '',
+  };
   // 기기마다 화면 너비가 달라 계정이 아니라 기기에 저장한다
   const [isFolded, setIsFolded] = useState(() => localStorage.getItem(FOLDED_KEY) === 'true');
   const FoldIcon = isFolded ? PanelLeftOpen : PanelLeftClose;
@@ -71,7 +79,10 @@ export const Shell = ({ me, children }: Props) => {
             onClick={() => scrollTo(0, 0)}
             className={`${className} min-h-13 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary md:flex md:shrink-0 md:hover:bg-accent md:aria-[current=page]:bg-accent ${isFolded ? 'md:min-h-15' : 'md:min-h-12 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base'}`}
           >
-            <Icon aria-hidden="true" className="size-6" />
+            <span className="relative">
+              <Icon aria-hidden="true" className="size-6" />
+              {typeof dots[to] === 'string' && <NewDot className={`absolute -top-0.5 -right-1 ${dots[to]}`} />}
+            </span>
             <span className={`flex items-baseline gap-1 ${isFolded ? '' : 'md:flex-1 md:justify-between'}`}>
               {label}
               {to === '/admin' && !!me.newFeedbackCount && (

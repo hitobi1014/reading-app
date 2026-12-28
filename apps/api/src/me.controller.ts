@@ -34,6 +34,7 @@ export class MeController {
   async getMe(@Req() req: LoginRequest) {
     return {
       ...processMe(req.user),
+      doneFeedbackCount: await this.prisma.feedback.count({ where: { userId: req.user.id, isNewlyDone: true } }),
       ...(req.user.role === 'ADMIN' && { newFeedbackCount: await this.prisma.feedback.count({ where: { status: 'NEW' } }) }),
     };
   }

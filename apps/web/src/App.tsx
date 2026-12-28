@@ -25,6 +25,10 @@ import { processFlush } from './offline';
 import { Shell } from './Shell';
 import { TasksPage } from './tasks/TasksPage';
 import { TodayPage } from './TodayPage';
+import { NewUpdateNotice } from './updates/NewUpdateNotice';
+import { UpdatePage } from './updates/UpdatePage';
+import { processSkipOldUpdates } from './updates/updates';
+import { UpdatesPage } from './updates/UpdatesPage';
 
 export type Me = Theme & {
   id: string;
@@ -32,6 +36,8 @@ export type Me = Theme & {
   role: 'ADMIN' | 'MEMBER';
   /** 아직 확인하지 않은 의견의 수. 관리자에게만 있다 */
   newFeedbackCount?: number;
+  /** 보낸 의견 가운데 반영됐고 아직 확인하지 않은 수 */
+  doneFeedbackCount?: number;
 };
 
 const LOGIN_MESSAGE: Record<string, string> = {
@@ -99,6 +105,7 @@ export const App = () => {
       const loaded: Me = await response.json();
       // 한 기기에서 다른 사람이 로그인하면 앞사람의 내용이 오프라인에서 보이지 않게 지운다
       if (localStorage.getItem('userId') !== loaded.id) await processClearCache();
+      if (!localStorage.getItem('userId')) processSkipOldUpdates();
       localStorage.setItem('userId', loaded.id);
       setMe(loaded);
     } else if (response?.status !== 401) {
@@ -183,10 +190,17 @@ export const App = () => {
               />
             }
           />
+          <Route path="/updates" element={<UpdatesPage />} />
+          <Route path="/updates/:id" element={<UpdatePage />} />
           <Route path="/badges" element={<BadgesPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/me" element={<MePage me={me} />} />
-          <Route path="/feedback" element={<FeedbackPage />} />
+          <Route
+            path="/feedback"
+            element={
+              <FeedbackPage onSeen={() => setMe((current) => current && { ...current, doneFeedbackCount: 0 })} />
+            }
+          />
           {me.role === 'ADMIN' && (
             <Route
               path="/admin"
@@ -199,6 +213,7 @@ export const App = () => {
           )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <NewUpdateNotice />
       </Shell>
     );
   }

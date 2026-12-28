@@ -359,3 +359,21 @@ test('정한 시각이 되면 그 할 일만 한 번 알리고, 끝냈거나 시
   await processSend();
   assert.equal(processSentTo(device.endpoint), 2);
 });
+
+test('의견을 반영하면 보낸 사람의 기기에 소식 주소와 함께 한 번만 알린다', async () => {
+  const { id: userId, device } = await processReadyUser();
+  const admin = await processUser();
+  await prisma.user.update({ where: { id: admin.id }, data: { role: 'ADMIN' } });
+  const { id } = await prisma.feedback.create({ data: { userId, type: 'IDEA', content: '사진으로 입력' } });
+  const processDone = () =>
+    realFetch(`${baseUrl}/api/admin/feedback/${id}`, {
+      method: 'PUT',
+      headers: { cookie: admin.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'DONE', updateId: 'inbody-image' }),
+    });
+  assert.equal((await processDone()).status, 204);
+  assert.equal((await processDone()).status, 204);
+  assert.deepEqual(processReceived(device.endpoint), [
+    { title: '보내 준 의견을 반영했어요', body: '사진으로 입력', url: '/updates/inbody-image' },
+  ]);
+});

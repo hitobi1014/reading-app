@@ -1,7 +1,7 @@
 export type FeedbackType = 'BUG' | 'IMPROVEMENT' | 'IDEA';
 export type FeedbackStatus = 'NEW' | 'CHECKED' | 'DONE';
 
-export type Feedback = { id: string; type: FeedbackType; content: string; status: FeedbackStatus; createdAt: string };
+export type Feedback = { id: string; type: FeedbackType; content: string; status: FeedbackStatus; updateId: string | null; createdAt: string };
 
 export const FEEDBACK_TYPES: { value: FeedbackType; label: string; placeholder: string; color: string }[] = [
   {
