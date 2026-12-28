@@ -165,7 +165,7 @@ test('남은 일이 있으면 하루에 한 번만 알린다', async () => {
   assert.equal(processSentTo(device.endpoint), 1);
 });
 
-test('끝내지 못한 할 일을 지난 것부터 한 줄씩 제목과 날짜로 적는다', async () => {
+test('끝내지 못한 할 일을 지난 것부터 번호를 매겨 한 줄씩 제목과 날짜로 적는다', async () => {
   const { id, device } = await processReadyUser();
   await prisma.habit.create({ data: { ...processReadingHabit(), userId: id } });
   const today = processToday();
@@ -178,7 +178,7 @@ test('끝내지 못한 할 일을 지난 것부터 한 줄씩 제목과 날짜�
   });
   await processSend();
   assert.deepEqual(processReceived(device.endpoint), [
-    { title: '남은 할 일 3개', body: `책 반납, 3월 1일 (일)\n${'가'.repeat(30)}…, 3월 2일 (월)\n빨래, 오늘\n독서, 오늘` },
+    { title: '남은 할 일 3개', body: `1. 책 반납 · 3월 1일 (일)\n2. ${'가'.repeat(30)}… · 3월 2일 (월)\n3. 빨래 · 오늘\n• 독서 · 오늘` },
   ]);
 });
 
@@ -195,7 +195,7 @@ test('할 일이 많으면 다섯 개만 적고 나머지는 수로 적는다', 
   const [{ title, body }] = processReceived(device.endpoint);
   assert.equal(title, '남은 할 일 7개');
   assert.equal(body.split('\n').length, 6);
-  assert.match(body, /그 밖에 2개$/);
+  assert.match(body, /^1\. 일 0 .*\n5\. 일 4 .*\n그 밖에 2개$/s);
 });
 
 test('끝낸 일, 앞으로 할 일, 습관만 있으면 알리지 않는다', async () => {
@@ -242,7 +242,7 @@ test('테스트 알림은 바로 오고, 정한 시각의 알림도 그대로 �
   await processSend();
   assert.deepEqual(
     processReceived(endpoint).map(({ body }) => body),
-    ['지금은 남은 할 일이 없어요. 이런 날에는 알림이 오지 않아요.', '빨래, 오늘', '빨래, 오늘'],
+    ['지금은 남은 할 일이 없어요. 이런 날에는 알림이 오지 않아요.', '1. 빨래 · 오늘', '1. 빨래 · 오늘'],
   );
 
   assert.equal((await processTest('', endpoint)).status, 401);

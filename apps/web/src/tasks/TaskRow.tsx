@@ -77,9 +77,10 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
           onClick={onEdit}
           className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left outline-ring focus-visible:outline-3"
         >
-          <span className={`block wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
+          <span className={`line-clamp-2 wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
+          {/* truncate는 줄을 바꾸지 않아 글자 길이만큼 화면을 넓힌다 */}
           {task.description && (
-            <span className="block truncate text-sm text-muted-foreground">{processFirstLine(task.description)}</span>
+            <span className="line-clamp-1 break-all text-sm text-muted-foreground">{processFirstLine(task.description)}</span>
           )}
           <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground empty:hidden">
             {PRIORITIES.filter(({ value }) => value === task.priority).map(({ label, color }) => (
@@ -101,7 +102,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
             {!isGoalHidden && task.goal && (
               <span className="flex min-w-0 items-center gap-1">
                 <Target aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="truncate">{task.goal.title}</span>
+                <span className="line-clamp-1 break-all">{task.goal.title}</span>
               </span>
             )}
             {task.tags.slice(0, 3).map((name) => (

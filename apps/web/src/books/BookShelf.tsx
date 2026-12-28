@@ -9,7 +9,7 @@ import { BookSpine } from './BookSpine';
 import { Moons } from './Moons';
 
 type Props = {
-  /** 완독한 책 */
+  /** 완독한 책. 최근에 완독한 것부터 받아 그대로 꽂는다 */
   books: BookListItem[];
   /** 올해의 책을 바꾼 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
   onChanged: (text: string) => void;
@@ -19,13 +19,12 @@ type Props = {
 export const BookShelf = ({ books, onChanged }: Props) => {
   const [pickingYear, setPickingYear] = useState<number | null>(null);
   const processYear = ({ finishedOn }: BookListItem) => Number(finishedOn!.slice(0, 4));
-  const sorted = books.toSorted((a, b) => a.finishedOn!.localeCompare(b.finishedOn!));
-  const years = [...new Set(sorted.map(processYear))].reverse();
+  const years = [...new Set(books.map(processYear))];
 
   return (
     <div className="grid grid-cols-1 gap-4">
       {years.map((year) => {
-        const yearBooks = sorted.filter((book) => processYear(book) === year);
+        const yearBooks = books.filter((book) => processYear(book) === year);
         const best = yearBooks.find(({ bestYear }) => bestYear === year);
         return (
           <section key={year} className="grid grid-cols-1 gap-3">
@@ -83,7 +82,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
       {pickingYear && (
         <BestBookSheet
           year={pickingYear}
-          books={sorted.filter((book) => processYear(book) === pickingYear)}
+          books={books.filter((book) => processYear(book) === pickingYear)}
           onClose={() => setPickingYear(null)}
           onSaved={(text) => {
             setPickingYear(null);

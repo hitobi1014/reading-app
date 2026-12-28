@@ -65,7 +65,7 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'l
 const processTaskLine = ({ title, date }: { title: string; date: Date | null }, today: Date) => {
   const characters = [...title];
   const text = characters.length > MAX_LINE_LENGTH ? `${characters.slice(0, MAX_LINE_LENGTH).join('')}…` : title;
-  return `${text}, ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
+  return `${text} · ${date!.getTime() === today.getTime() ? '오늘' : dateFormat.format(date!)}`;
 };
 
 /** 15:00를 오후 3:00로 쓴다 */
@@ -198,7 +198,7 @@ export class PushController {
     );
   }
 
-  /** 오늘까지 끝내지 못한 할 일을 오래된 것부터 한 줄씩 적고, 오늘 읽지 않았으면 독서도 적는다. 남은 것이 없으면 null */
+  /** 오늘까지 끝내지 못한 할 일을 오래된 것부터 번호를 매겨 한 줄씩 적고, 오늘 읽지 않았으면 독서도 번호 없이 적는다. 남은 것이 없으면 null */
   private async processLeft(userId: string, today: Date): Promise<Message | null> {
     const [tasks, readingHabit] = await Promise.all([
       this.prisma.task.findMany({
@@ -210,9 +210,9 @@ export class PushController {
     ]);
     const isReadingLeft = !!readingHabit && processIsLeft(readingHabit, today);
     if (!tasks.length) return isReadingLeft ? { title: '독서', body: '오늘은 아직 읽은 기록이 없어요.' } : null;
-    const lines = tasks.slice(0, MAX_LINE_COUNT).map((task) => processTaskLine(task, today));
+    const lines = tasks.slice(0, MAX_LINE_COUNT).map((task, index) => `${index + 1}. ${processTaskLine(task, today)}`);
     if (tasks.length > MAX_LINE_COUNT) lines.push(`그 밖에 ${tasks.length - MAX_LINE_COUNT}개`);
-    if (isReadingLeft) lines.push('독서, 오늘');
+    if (isReadingLeft) lines.push('• 독서 · 오늘');
     return { title: `남은 할 일 ${tasks.length}개`, body: lines.join('\n') };
   }
 }
