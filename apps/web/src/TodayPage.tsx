@@ -8,6 +8,7 @@ import { OPTION_CLASS } from '@/components/option';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReadingBooks } from './books/ReadingBooks';
 import { TodayNote } from './books/TodayNote';
+import { PinnedDdays } from './ddays/PinnedDdays';
 import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
 import { processIsActive, processIsDue, processLog } from './habits/habit';
@@ -95,7 +96,7 @@ export const TodayPage = () => {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
-              <PageGuide page="오늘" />
+              <PageGuide page="홈" />
             </div>
             {/* PC에서는 왼쪽 메뉴에 있다 */}
             <Button asChild variant="ghost" size="icon" className="size-12 shrink-0 md:hidden">
@@ -107,6 +108,7 @@ export const TodayPage = () => {
           <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
           {level && <LevelLink level={level} />}
         </div>
+        <PinnedDdays onChanged={(text) => setNotice({ text })} />
         <PendingCard />
         {start && (
           <StartCard
@@ -193,7 +195,7 @@ export const TodayPage = () => {
               <CardContent>
                 <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
                 {dueHabits.length > 0 && (
-                  <HabitList habits={dueHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
+                  <HabitList habits={dueHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
                 )}
                 {!!habits?.length && !dueHabits.length && (
                   <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
@@ -204,7 +206,7 @@ export const TodayPage = () => {
                       {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
                     </FoldButton>
                     {isRestShown && (
-                      <HabitList habits={restHabits} back={{ to: '/', label: '오늘' }} date={habitDate} onLog={handleLog} />
+                      <HabitList habits={restHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
                     )}
                   </>
                 )}
@@ -219,7 +221,7 @@ export const TodayPage = () => {
               </CardHeader>
               <CardContent>
                 <LoadState name="집중할 목표를" isLoaded={!!plan} isFailed={isPlanFailed} onRetry={processLoadPlan} />
-                {!!plan?.focuses.length && <FocusList focuses={plan.focuses} back={{ to: '/', label: '오늘' }} />}
+                {!!plan?.focuses.length && <FocusList focuses={plan.focuses} back={{ to: '/', label: '홈' }} />}
                 {plan && (
                   <Link to="/plan" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
                     {plan.focuses.length ? '주간 플랜 보기' : '플랜에서 먼저 챙길 목표를 골라 보세요'}
