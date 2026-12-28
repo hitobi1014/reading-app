@@ -41,7 +41,7 @@ const SPINES = [
 
 /** 화면마다 할 수 있는 일을 3개까지만 적는다 */
 export const PAGE_GUIDES = {
-  오늘: [
+  홈: [
     {
       picture: (
         <>
@@ -106,7 +106,7 @@ export const PAGE_GUIDES = {
         </>
       ),
       title: '이번 주에 집중할 목표를 골라요',
-      text: '3개까지 고르고, 오늘 화면에서도 볼 수 있어요.',
+      text: '3개까지 고르고, 홈에서도 볼 수 있어요.',
     },
     {
       picture: (
@@ -172,7 +172,7 @@ export const PAGE_GUIDES = {
           <Grass days={[0, 1, 2, 0, 1, 2]} />
         </>
       ),
-      title: '습관은 오늘 화면에서 체크해요',
+      title: '습관은 홈에서 체크해요',
       text: '깜빡했다면 어제 것도 체크할 수 있어요.',
     },
   ],
@@ -201,7 +201,7 @@ export const PAGE_GUIDES = {
         </>
       ),
       title: '책을 눌러 기록과 메모를 남겨요',
-      text: '남긴 메모는 오늘 화면에 다시 나와요.',
+      text: '남긴 메모는 홈에 다시 나와요.',
     },
     {
       picture: (

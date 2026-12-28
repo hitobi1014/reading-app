@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import {
   BookOpen,
-  CalendarCheck,
   Flag,
+  House,
   LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,7 +17,7 @@ import { NewDot } from './updates/NewDot';
 import { useUnreadUpdates } from './updates/updates';
 
 const TABS = [
-  { to: '/', label: '오늘', Icon: CalendarCheck },
+  { to: '/', label: '홈', Icon: House },
   { to: '/plan', label: '플랜', Icon: LayoutGrid },
   { to: '/goals', label: '목표', Icon: Flag },
   { to: '/library', label: '서재', Icon: BookOpen },
@@ -30,7 +30,7 @@ type Props = { me: Me; children: ReactNode };
 
 export const Shell = ({ me, children }: Props) => {
   const tabs = [
-    // 폰의 하단 탭에는 자리가 없어 검색은 오늘 화면, 관리와 설정은 프로필 화면에서 들어간다
+    // 폰의 하단 탭에는 자리가 없어 검색은 홈, 관리와 설정은 프로필 화면에서 들어간다
     { to: '/search', label: '검색', Icon: Search, className: 'hidden' },
     ...TABS.map((tab) => ({ ...tab, className: 'flex' })),
     // PC에서는 첫 번째 것부터 메뉴의 맨 아래에 붙인다

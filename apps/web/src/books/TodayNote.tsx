@@ -35,7 +35,7 @@ export const TodayNote = () => {
           <div className={LIST_CLASS}>
             <Link
               to={`/library/${note.book.id}`}
-              state={{ back: { to: '/', label: '오늘' } }}
+              state={{ back: { to: '/', label: '홈' } }}
               onClick={() => scrollTo(0, 0)}
               className="grid grid-cols-1 gap-2 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
             >

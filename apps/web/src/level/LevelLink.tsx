@@ -6,7 +6,7 @@ import { XpBar } from './XpBar';
 
 type Props = { level: NonNullable<ReturnType<typeof useLevel>['level']> };
 
-/** 오늘 화면의 레벨 요약. 새 소식은 창을 띄우지 않고 여기에 글로 알린다 */
+/** 홈의 레벨 요약. 새 소식은 창을 띄우지 않고 여기에 글로 알린다 */
 export const LevelLink = ({ level: { level, seenLevel, xp, startXp, nextXp, quests, badges } }: Props) => {
   const doneCount = quests.filter(({ value, target }) => value >= target).length;
   return (

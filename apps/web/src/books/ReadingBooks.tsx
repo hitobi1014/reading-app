@@ -28,7 +28,7 @@ type Props = {
 
 const SHOWN_COUNT = 3;
 
-/** 오늘 화면에서 읽는 중인 책을 눌러 읽은 위치를 바로 기록한다 */
+/** 홈에서 읽는 중인 책을 눌러 읽은 위치를 바로 기록한다 */
 export const ReadingBooks = ({ isLogging, onChanged }: Props) => {
   const card = useRef<HTMLDivElement>(null);
   const [books, setBooks] = useState<BookListItem[] | null>(null);
@@ -92,7 +92,7 @@ export const ReadingBooks = ({ isLogging, onChanged }: Props) => {
                   </button>
                   <Link
                     to={`/library/${book.id}`}
-                    state={{ back: { to: '/', label: '오늘' } }}
+                    state={{ back: { to: '/', label: '홈' } }}
                     onClick={() => scrollTo(0, 0)}
                     aria-label={`${book.title} 자세히 보기`}
                     className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"

@@ -38,7 +38,7 @@ export const useStart = (deps: unknown[]) => {
   const [start, setStart] = useState<Start | null>(null);
 
   const processLoad = async () => {
-    // 불러오지 못하면 안내만 빠지고, 연결이 끊긴 것은 오늘 화면의 다른 카드가 알려 준다
+    // 불러오지 못하면 안내만 빠지고, 연결이 끊긴 것은 홈의 다른 카드가 알려 준다
     const response = await fetch('/api/me/guide').catch(() => null);
     if (!response?.ok) return;
     const loaded: Start = await response.json();

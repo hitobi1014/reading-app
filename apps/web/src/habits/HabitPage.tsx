@@ -111,7 +111,7 @@ export const HabitPage = () => {
       {habit?.isPaused && !processIsEnded(habit) && (
         <section aria-label="쉬는 중" className="grid gap-3 rounded-md border bg-card p-4">
           <p>
-            <strong>쉬는 중이에요.</strong> 오늘 화면에 보이지 않고, 쉬는 주는 이어진 주를 끊지 않아요.
+            <strong>쉬는 중이에요.</strong> 홈에 보이지 않고, 쉬는 주는 이어진 주를 끊지 않아요.
           </p>
           <Button type="button" onClick={() => handlePause(false)}>
             다시 시작
@@ -202,7 +202,7 @@ export const HabitPage = () => {
               <CardContent className="flex items-center justify-between">
                 <p className="text-muted-foreground">
                   {habit.isReading
-                    ? '쉬면 오늘 화면에 보이지 않아요. 이어진 주는 끊기지 않아요.'
+                    ? '쉬면 홈에 보이지 않아요. 이어진 주는 끊기지 않아요.'
                     : '바쁘거나 아플 때는 쉬어도 이어진 주가 끊기지 않아요.'}
                 </p>
                 <Button type="button" variant="outline" onClick={() => handlePause(true)}>
