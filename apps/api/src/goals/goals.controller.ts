@@ -14,9 +14,9 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { BODY_METRICS, processIsBodyMeasure } from '../body/body-metrics.js';
+import { BODY_METRICS, processFillFat, processIsBodyMeasure } from '../body/body-metrics.js';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { type Goal, type GoalLog, GoalStatus, type Milestone } from '../generated/prisma/client.js';
+import { BodyPurpose, type Goal, type GoalLog, GoalStatus, type Milestone } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
@@ -28,6 +28,9 @@ const MAX_UNIT_LENGTH = 10;
 const MAX_VALUE = 1_000_000_000;
 
 const processIsStatus = (value: unknown): value is GoalStatus => Object.values(GoalStatus).some((status) => status === value);
+
+const processIsPurpose = (value: unknown): value is BodyPurpose =>
+  Object.values(BodyPurpose).some((purpose) => purpose === value);
 
 export const processValue = (value: unknown) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_VALUE) {
@@ -57,10 +60,16 @@ const processLog = ({ date, value }: GoalLog) => ({ date: date.toISOString().sli
 
 // 재는 방식이 할 일이면 숫자에만 쓰는 값은 비운다
 const processMeasureInput = (body: unknown, current?: Goal) => {
-  const input = (body ?? {}) as { measure?: unknown; unit?: unknown; startValue?: unknown; targetValue?: unknown };
+  const input = (body ?? {}) as {
+    measure?: unknown;
+    unit?: unknown;
+    startValue?: unknown;
+    targetValue?: unknown;
+    bodyPurpose?: unknown;
+  };
 
   const measure = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
-  if (measure === 'TASKS') return { measure, unit: null, startValue: null, targetValue: null } as const;
+  if (measure === 'TASKS') return { measure, unit: null, startValue: null, targetValue: null, bodyPurpose: null } as const;
   if (measure !== 'NUMBER' && !processIsBodyMeasure(measure)) throw new BadRequestException('재는 방식이 올바르지 않습니다');
 
   const unit = input.unit === undefined ? (current?.unit ?? null) : input.unit;
@@ -74,7 +83,16 @@ const processMeasureInput = (body: unknown, current?: Goal) => {
   const targetValue = processValue(input.targetValue === undefined ? current?.targetValue : input.targetValue);
   if (startValue === targetValue) throw new BadRequestException('목표 값은 시작 값과 달라야 합니다');
 
-  return { measure, unit: (isNumber && unit?.trim()) || null, startValue, targetValue } as const;
+  const purpose = input.bodyPurpose === undefined ? (current?.bodyPurpose ?? null) : input.bodyPurpose;
+  if (purpose !== null && !processIsPurpose(purpose)) throw new BadRequestException('목적이 올바르지 않습니다');
+
+  return {
+    measure,
+    unit: (isNumber && unit?.trim()) || null,
+    startValue,
+    targetValue,
+    bodyPurpose: isNumber ? null : purpose,
+  } as const;
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
@@ -135,7 +153,7 @@ export class GoalsController {
         orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
       }),
       goals.some(({ measure }) => processIsBodyMeasure(measure))
-        ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } })
+        ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }).then((logs) => logs.map(processFillFat))
         : [],
     ]);
     const today = processToday();
@@ -169,6 +187,7 @@ export class GoalsController {
         unit: metric?.unit ?? goal.unit,
         startValue,
         targetValue,
+        bodyPurpose: goal.bodyPurpose,
         currentValue: measure === 'TASKS' ? null : currentValue,
         ...processProgress(goal, processRatio(), lastActivityOn, today),
       };

@@ -108,6 +108,7 @@ test('확인된 코드로 가입하고, 같은 코드는 다시 쓸 수 없다',
     role: 'MEMBER',
     themeColor: 'GREEN',
     themeMode: 'SYSTEM',
+    doneFeedbackCount: 0,
   });
 
   const saved = ((await (await processAdmin('GET')).json()) as Invite[]).find(({ id }) => id === invite.id)!;

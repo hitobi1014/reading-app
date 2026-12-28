@@ -9,6 +9,8 @@ type Props = {
   /** 오래된 날부터. 하나 이상 있어야 한다 */
   points: Point[];
   target?: number | null;
+  /** 프로젝트의 목적에서 가장 먼저 볼 수치 */
+  isCore?: boolean;
 };
 
 // 점이 많으면 서로 붙어 선이 보이지 않으므로 고른 점만 그린다
@@ -16,7 +18,7 @@ const MAX_DOT_COUNT = 20;
 
 const processTime = (date: string) => new Date(date).getTime();
 
-export const BodyChart = ({ label, unit, points, target = null }: Props) => {
+export const BodyChart = ({ label, unit, points, target = null, isCore = false }: Props) => {
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const first = points[0];
   const last = points[points.length - 1];
@@ -48,7 +50,10 @@ export const BodyChart = ({ label, unit, points, target = null }: Props) => {
   return (
     <div className="grid content-start gap-3 rounded-md border bg-card p-4">
       <div>
-        <h3 className="text-sm text-muted-foreground">{label}</h3>
+        <h3 className="text-sm text-muted-foreground">
+          {label}
+          {isCore && <span className="ml-2 font-semibold text-primary">핵심</span>}
+        </h3>
         <p className="flex flex-wrap items-baseline gap-x-2">
           <strong className="text-lg tabular-nums">{processValueText(shown.value, unit)}</strong>
           <span className="text-sm text-muted-foreground tabular-nums">

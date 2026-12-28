@@ -1,0 +1,63 @@
+import { useSyncExternalStore } from 'react';
+import inbodyImage from './posts/inbody-image.md?raw';
+
+export const UPDATE_KINDS = {
+  NEW: { label: '새 기능', color: 'text-primary' },
+  IMPROVEMENT: { label: '개선', color: 'text-p3' },
+  FIX: { label: '버그 수정', color: 'text-p2' },
+};
+
+type Update = {
+  /** 상세 주소와 의견의 반영 소식에 쓴다. 한번 배포한 뒤에는 바꾸지 않는다 */
+  id: string;
+  /** 배포한 날. 같은 날 두 번째부터는 2026.12.28.2처럼 뒤에 번호를 붙인다 */
+  version: string;
+  /** NEW만 화면에 띄워 알리고, 나머지는 목록에만 남긴다 */
+  kind: keyof typeof UPDATE_KINDS;
+  title: string;
+  /** 마크다운. 앱 안의 화면은 [체성분](/body)처럼 주소만 적어 연결한다 */
+  content: string;
+};
+
+/** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
+export const UPDATES: Update[] = [
+  {
+    id: 'inbody-image',
+    version: '2026.12.28',
+    kind: 'NEW',
+    title: '인바디 이미지로 체성분을 채워요',
+    content: inbodyImage,
+  },
+];
+
+const READ_KEY = 'readUpdates';
+
+const processReadIds = (): string[] => JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
+
+const processWriteIds = (ids: string[]) => {
+  localStorage.setItem(READ_KEY, JSON.stringify(ids));
+  // storage 이벤트는 다른 탭에만 오므로 이 탭에는 직접 알린다
+  dispatchEvent(new Event('storage'));
+};
+
+export const processReadUpdate = (id: string) => {
+  const ids = processReadIds();
+  if (!ids.includes(id)) processWriteIds([...ids, id]);
+};
+
+/** 처음 쓰는 기기에는 이미 있던 기능을 새 소식으로 알리지 않는다 */
+export const processSkipOldUpdates = () => {
+  if (!localStorage.getItem(READ_KEY)) processWriteIds(UPDATES.map(({ id }) => id));
+};
+
+const processSubscribe = (onChange: () => void) => {
+  addEventListener('storage', onChange);
+  return () => removeEventListener('storage', onChange);
+};
+
+/** 아직 읽지 않은 새 기능 소식. 최근 것부터 */
+export const useUnreadUpdates = () => {
+  useSyncExternalStore(processSubscribe, () => localStorage.getItem(READ_KEY));
+  const ids = processReadIds();
+  return UPDATES.filter(({ id, kind }) => kind === 'NEW' && !ids.includes(id));
+};

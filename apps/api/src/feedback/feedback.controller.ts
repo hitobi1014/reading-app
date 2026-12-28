@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpException, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpException, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { FeedbackType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
@@ -13,7 +13,7 @@ const MAX_PUSH_LENGTH = 200;
 
 const TYPE_TEXT = { BUG: '버그를', IMPROVEMENT: '개선사항을', IDEA: '아이디어를' };
 
-const FEEDBACK_FIELDS = { id: true, type: true, content: true, status: true, createdAt: true };
+const FEEDBACK_FIELDS = { id: true, type: true, content: true, status: true, updateId: true, createdAt: true };
 
 // 앞에 있는 것부터 찾는다. 안드로이드는 Linux, 엣지와 삼성 인터넷은 Chrome이라는 글자도 함께 보낸다
 const SYSTEMS: [RegExp, string][] = [
@@ -35,6 +35,11 @@ const BROWSERS: [RegExp, string][] = [
 
 const processDeviceName = (userAgent: string) =>
   [SYSTEMS, BROWSERS].flatMap((names) => names.find(([pattern]) => pattern.test(userAgent))?.[1] ?? []).join(', ') || null;
+
+export const processPushText = (content: string) => {
+  const characters = [...content];
+  return characters.length > MAX_PUSH_LENGTH ? `${characters.slice(0, MAX_PUSH_LENGTH).join('')}…` : content;
+};
 
 const processFeedback = (body: unknown) => {
   const { type: typeInput, content: contentInput } = (body ?? {}) as { type?: unknown; content?: unknown };
@@ -64,6 +69,13 @@ export class FeedbackController {
     });
   }
 
+  /** 반영된 의견을 확인했다 */
+  @Put('seen')
+  @HttpCode(204)
+  async markSeen(@Req() req: LoginRequest) {
+    await this.prisma.feedback.updateMany({ where: { userId: req.user.id, isNewlyDone: true }, data: { isNewlyDone: false } });
+  }
+
   @Post()
   async createFeedback(@Req() req: LoginRequest, @Headers('user-agent') userAgent = '', @Body() body: unknown) {
     const { id: userId, nickname } = req.user;
@@ -78,10 +90,9 @@ export class FeedbackController {
     });
 
     const devices = await this.prisma.pushDevice.findMany({ where: { user: { role: 'ADMIN' } } });
-    const characters = [...data.content];
     const message = {
       title: `${nickname} 님이 ${TYPE_TEXT[data.type]} 알려 줬어요`,
-      body: characters.length > MAX_PUSH_LENGTH ? `${characters.slice(0, MAX_PUSH_LENGTH).join('')}…` : data.content,
+      body: processPushText(data.content),
       url: '/admin',
     };
     // Cloud Run은 응답한 뒤에 하는 일을 멈출 수 있어 다 보내고 답한다. 알림을 못 보내도 의견은 저장되어 있다

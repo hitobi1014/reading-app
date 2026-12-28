@@ -10,7 +10,7 @@ import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY } from '../tasks/task-date.js';
 
-type Feedback = { id: string; type: string; content: string; status: string; device?: string; user?: { nickname: string } };
+type Feedback = { id: string; type: string; content: string; status: string; updateId: string | null; device?: string; user?: { nickname: string } };
 
 const GALAXY =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36';
@@ -71,6 +71,37 @@ test('보낸 의견은 관리자에게 보이고, 관리자가 바꾼 상태는 
       ['흰 화면이 나와요', 'DONE'],
     ],
   );
+});
+
+test('반영한 의견은 소식과 함께, 보낸 사람이 확인할 때까지 알려 준다', async () => {
+  const member = await processUser('민수');
+  const other = await processUser('서연');
+  const admin = await processUser('지은', 'ADMIN');
+  await member.request('POST', '/feedback', { type: 'IDEA', content: '사진으로 입력' });
+  const processMine = async () => ((await (await member.request('GET', '/feedback')).json()) as Feedback[])[0];
+  const processCount = async () =>
+    ((await (await member.request('GET', '/me')).json()) as { doneFeedbackCount: number }).doneFeedbackCount;
+  const { id } = await processMine();
+  const processMove = async (body: object) => (await admin.request('PUT', `/admin/feedback/${id}`, body)).status;
+
+  assert.equal(await processMove({ status: 'DONE', updateId: '../admin' }), 400);
+  assert.equal(await processMove({ status: 'CHECKED', updateId: 'inbody-image' }), 204);
+  assert.deepEqual([(await processMine()).updateId, await processCount()], [null, 0]);
+  assert.equal(await processMove({ status: 'DONE', updateId: 'inbody-image' }), 204);
+  assert.deepEqual([(await processMine()).updateId, await processCount()], ['inbody-image', 1]);
+
+  // 다른 사람이 확인해도 그대로 남고, 확인한 뒤에는 같은 상태로 다시 바꿔도 알리지 않는다
+  assert.equal((await other.request('PUT', '/feedback/seen')).status, 204);
+  assert.equal(await processCount(), 1);
+  assert.equal((await member.request('PUT', '/feedback/seen')).status, 204);
+  assert.equal(await processMove({ status: 'DONE', updateId: 'inbody-image' }), 204);
+  assert.equal(await processCount(), 0);
+
+  // 되돌리면 소식도 함께 뗀다. 소식을 모르는 이전 화면에서도 반영할 수 있다
+  assert.equal(await processMove({ status: 'NEW' }), 204);
+  assert.equal((await processMine()).updateId, null);
+  assert.equal(await processMove({ status: 'DONE' }), 204);
+  assert.deepEqual([(await processMine()).updateId, await processCount()], [null, 1]);
 });
 
 test('새 의견의 수는 관리자에게만 알려 준다', async () => {

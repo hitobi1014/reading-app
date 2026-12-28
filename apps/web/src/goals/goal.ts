@@ -11,11 +11,13 @@ export type Goal = {
   startOn: string;
   dueOn: string;
   /** TASKS는 끝낸 할 일, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
-  measure: 'TASKS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_PERCENT' | 'WAIST';
+  measure: 'TASKS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;
   startValue: number | null;
   targetValue: number | null;
   currentValue: number | null;
+  /** 체성분으로 잴 때 고른 목적: 다이어트, 린매스업, 벌크업 */
+  bodyPurpose: 'CUT' | 'LEAN' | 'BULK' | null;
   /** 날짜 순서 */
   milestones: Milestone[];
   taskCount: number;

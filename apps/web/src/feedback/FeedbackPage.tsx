@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { LoadState } from '@/tasks/LoadState';
+import { UPDATES } from '@/updates/updates';
 import { type Feedback, FEEDBACK_TYPES, type FeedbackStatus, type FeedbackType, processType } from './feedback';
 
 const MAX_CONTENT_LENGTH = 1000;
@@ -15,7 +16,12 @@ const STATUS_TEXT: Record<FeedbackStatus, string> = { NEW: '보냈어요', CHECK
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
 
-export const FeedbackPage = () => {
+type Props = {
+  /** 반영된 의견을 확인했다. 메뉴의 점을 지운다 */
+  onSeen: () => void;
+};
+
+export const FeedbackPage = ({ onSeen }: Props) => {
   const [feedbacks, setFeedbacks] = useState<Feedback[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [type, setType] = useState<FeedbackType>('BUG');
@@ -32,6 +38,8 @@ export const FeedbackPage = () => {
 
   useEffect(() => {
     void processLoad();
+    // 실패하면 점이 남아 다음에 들어올 때 다시 지운다
+    void fetch('/api/feedback/seen', { method: 'PUT' }).then(({ ok }) => ok && onSeen(), () => null);
   }, []);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -133,6 +141,17 @@ export const FeedbackPage = () => {
                       </span>
                     </div>
                     <p className="wrap-anywhere whitespace-pre-line">{feedback.content}</p>
+                    {UPDATES.filter(({ id }) => id === feedback.updateId).map(({ id, title }) => (
+                      <Link
+                        key={id}
+                        to={`/updates/${id}`}
+                        onClick={() => scrollTo(0, 0)}
+                        className="flex min-h-12 items-center gap-1 font-semibold text-primary"
+                      >
+                        <span className="min-w-0 wrap-anywhere">{title}</span>
+                        <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+                      </Link>
+                    ))}
                   </li>
                 ))}
               </ul>
