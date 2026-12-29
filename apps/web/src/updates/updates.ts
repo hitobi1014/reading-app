@@ -28,7 +28,7 @@ export const UPDATES: Update[] = [
     id: 'required-fields',
     version: '2026.12.29',
     kind: 'IMPROVEMENT',
-    title: '빠뜨린 칸을 바로 알려 드려요',
+    title: '빠뜨린 칸과 배지 이력을 바로 볼 수 있어요',
     content: requiredFields,
   },
   {
