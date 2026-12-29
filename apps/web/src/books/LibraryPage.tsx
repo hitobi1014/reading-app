@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
-import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { GenreFill } from '@/level/GenreFill';
 import { LoadState } from '@/tasks/LoadState';
@@ -10,15 +9,16 @@ import {
   type BookListItem,
   GENRE_OPTIONS,
   processBookRequest,
-  processPendingBook,
   processSortPlanned,
   processSortReading,
 } from './book';
 import { BookGrid } from './BookGrid';
 import { BookShelf } from './BookShelf';
 import { GenreCard } from './GenreCard';
+import { LibraryHeader } from './LibraryHeader';
 import { PlannedBooks } from './PlannedBooks';
 import { ReadingGoalCard } from './ReadingGoalCard';
+import { useBooks } from './useBooks';
 
 // 잠시 중단한 책과 그만 읽은 책은 한 칸에 모으고 책마다 표시한다
 const TABS = [
@@ -39,22 +39,11 @@ const EMPTY_TEXT = {
 
 export const LibraryPage = () => {
   const [params, setParams] = useSearchParams();
-  const [books, setBooks] = useState<BookListItem[] | null>(null);
-  const [isFailed, setIsFailed] = useState(false);
+  const { books, setBooks, isFailed, processLoad } = useBooks();
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const isList = params.get('view') === 'list';
   const isByRating = params.get('sort') === 'rating';
   const tab = TABS.find(({ value }) => value === params.get('status'))?.value ?? 'READING';
-
-  const processLoad = async () => {
-    const response = await processBookRequest('GET');
-    setIsFailed(!response?.ok);
-    if (response?.ok) setBooks(((await response.json()) as BookListItem[]).map(processPendingBook));
-  };
-
-  useEffect(() => {
-    void processLoad();
-  }, []);
 
   const handleReorder = async (ids: string[]) => {
     setNotice(null);
@@ -90,17 +79,13 @@ export const LibraryPage = () => {
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
-      <div className="flex min-h-12 items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          <h1 className="text-3xl">서재</h1>
-          <PageGuide page="서재" />
-        </div>
+      <LibraryHeader current="/library">
         <Button asChild>
           <Link to="/library/add" onClick={() => scrollTo(0, 0)}>
             책 추가
           </Link>
         </Button>
-      </div>
+      </LibraryHeader>
       <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
       {books && (
         // PC에서는 목표와 장르를 왼쪽에 두고 책을 오른쪽에 펼친다. 남는 높이는 장르 줄이 가져가 목표와 벌어지지 않는다

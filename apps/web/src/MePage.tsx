@@ -53,7 +53,7 @@ export const MePage = ({ me }: Props) => {
         <ul className={LIST_CLASS}>
           {(
             [
-              { to: '/badges', label: '컬렉션', Icon: Award },
+              { to: '/badges', label: '배지', Icon: Award },
               { to: '/stats', label: '통계', Icon: ChartColumn },
               {
                 to: '/feedback',

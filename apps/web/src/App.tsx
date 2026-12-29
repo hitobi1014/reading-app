@@ -6,6 +6,8 @@ import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { CollectionPage } from './collections/CollectionPage';
+import { CollectionsPage } from './collections/CollectionsPage';
 import { SearchPage } from './search/SearchPage';
 import { FeedbackPage } from './feedback/FeedbackPage';
 import { GoalPage } from './goals/GoalPage';
@@ -190,6 +192,8 @@ export const App = () => {
               />
             }
           />
+          <Route path="/library/collections" element={<CollectionsPage />} />
+          <Route path="/library/collections/:id" element={<CollectionPage />} />
           <Route path="/library/:id" element={<BookPage />} />
           <Route
             path="/settings"

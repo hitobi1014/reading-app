@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ExternalLink, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { BookCollections } from '@/collections/BookCollections';
 import { processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -202,6 +203,7 @@ export const BookPage = () => {
               </Button>
             )}
           </div>
+          <BookCollections bookId={shownBook.id} onSaved={(text) => setNotice({ text })} />
           {(shownBook.status === 'FINISHED' || shownBook.rating || shownBook.shortReview || shownBook.longReview) && (
             <ReviewCard book={shownBook} onEdit={() => setReviewing({})} />
           )}

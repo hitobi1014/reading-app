@@ -63,6 +63,7 @@ model User {
   pushDevices    PushDevice[]
   feedbacks      Feedback[]
   ddays          Dday[]
+  collections    Collection[]
 
   @@unique([provider, providerUserId])
 }
@@ -477,10 +478,23 @@ model Book {
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
   logs         ReadingLog[]
   notes        Note[]
+  collections  Collection[]
 
   @@unique([userId, isbn13, round])
   @@unique([workId, round])
   @@unique([userId, bestYear])
+}
+
+/// 내 기준으로 책을 묶은 것. 한 권을 여러 컬렉션에 넣을 수 있고, 지워도 책은 남는다
+model Collection {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  books     Book[]
+
+  @@unique([userId, name])
 }
 
 /// 한 번 읽은 구간. 같은 책의 구간은 서로 겹치지 않는다

@@ -35,6 +35,8 @@ export class ExportController {
           include: { logs: { orderBy: { startValue: 'asc' } }, notes: { orderBy: { createdAt: 'asc' } } },
           orderBy: { createdAt: 'asc' },
         },
+        // 책은 위에 모두 있으므로 어떤 책이 들어 있는지만 적는다
+        collections: { include: { books: { select: { id: true, title: true } } }, orderBy: { createdAt: 'asc' } },
         badges: { orderBy: { createdAt: 'asc' } },
         feedbacks: { orderBy: { createdAt: 'asc' } },
       },
