@@ -64,6 +64,7 @@ const processStats = async (cookie: string) => {
       logs: { startValue: number; endValue: number; book: { id: string; title: string } }[];
     }[];
     months: { month: string; bookCount: number; pages: number }[];
+    finishedBooks: { genre: string | null; rating: number | null }[];
   };
 };
 
@@ -112,6 +113,28 @@ test('월별 완독 수와 쪽수가 직접 센 값과 같다', async () => {
   assert.ok(other.months.every(({ bookCount, pages }) => bookCount === 0 && pages === 0));
   assert.deepEqual(other.streak, { current: 0, longest: 0 });
   assert.equal((await fetch(`${baseUrl}/api/stats`)).status, 401);
+});
+
+test('장르와 별점은 내가 완독한 책의 것만 준다', async () => {
+  const { cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const book = { title: '책', format: 'PAPER', progressUnit: 'PAGE', status: 'FINISHED', finishedOn: '2020-05-01' };
+  for (const [owner, body] of [
+    [cookie, { genre: 'SCIENCE', rating: 4.5 }],
+    [cookie, {}],
+    [cookie, { genre: 'IT', rating: 5, status: 'DROPPED' }],
+    [otherCookie, { genre: 'COMIC', rating: 1 }],
+  ] as const) {
+    await processId(owner, '/books', { ...book, ...body });
+  }
+  const { finishedBooks } = await processStats(cookie);
+  assert.deepEqual(
+    finishedBooks.toSorted((a, b) => (b.rating ?? 0) - (a.rating ?? 0)),
+    [
+      { genre: 'SCIENCE', rating: 4.5 },
+      { genre: null, rating: null },
+    ],
+  );
 });
 
 test('이어서 읽은 날은 어제까지 이어졌으면 세고, 하루를 넘게 쉬면 끊긴다', async () => {

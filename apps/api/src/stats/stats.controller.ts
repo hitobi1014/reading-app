@@ -51,8 +51,8 @@ export class StatsController {
         orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.book.findMany({
-        where: { userId, status: 'FINISHED', finishedOn: { gte: startOn } },
-        select: { finishedOn: true },
+        where: { userId, status: 'FINISHED' },
+        select: { finishedOn: true, genre: true, rating: true },
       }),
     ]);
 
@@ -87,6 +87,8 @@ export class StatsController {
           pages: processPages(logs.filter(({ date }) => date.startsWith(month))),
         };
       }),
+      /** 지금까지 완독한 책의 장르와 별점. 비율과 평균은 화면에서 낸다 */
+      finishedBooks: books.map(({ genre, rating }) => ({ genre, rating })),
     };
   }
 }
