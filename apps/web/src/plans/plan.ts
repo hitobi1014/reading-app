@@ -59,6 +59,8 @@ export type YearPlan = {
   doneGoals: { id: string; title: string; doneOn: string }[];
   /** 그해에 다 읽은 책 */
   bookCount: number;
+  /** 그해에 읽기로 한 책의 수. 전에 기기에 저장해 둔 플랜에는 없을 수 있다 */
+  bookTarget?: number | null;
   taskCount: number;
   habitCount: number;
 };

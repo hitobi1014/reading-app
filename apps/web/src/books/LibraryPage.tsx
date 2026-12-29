@@ -18,6 +18,7 @@ import { BookCover } from './BookCover';
 import { BookShelf } from './BookShelf';
 import { PlannedBooks } from './PlannedBooks';
 import { ProgressBar } from './ProgressBar';
+import { ReadingGoalCard } from './ReadingGoalCard';
 
 // 잠시 중단한 책과 그만 읽은 책은 한 칸에 모으고 책마다 표시한다
 const TABS = [
@@ -87,6 +88,7 @@ export const LibraryPage = () => {
       <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
       {books && (
         <>
+          <ReadingGoalCard books={books} onSaved={(text) => setNotice({ text })} />
           <fieldset className="grid max-w-md grid-cols-4 gap-1">
             <legend className="sr-only">책 상태</legend>
             {TABS.map(({ value, label }) => (

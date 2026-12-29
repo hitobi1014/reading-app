@@ -10,6 +10,7 @@ import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller
 
 const MAX_FOCUS_COUNT = 3;
 const MAX_LINE_LENGTH = 200;
+const MAX_BOOK_TARGET = 1000;
 
 const processMonday = (value: string) => {
   const date = processDate(value);
@@ -353,6 +354,7 @@ export class PlansController {
       ),
       /** 올해 다 읽은 책 */
       bookCount,
+      bookTarget: plan?.bookTarget ?? null,
       taskCount,
       habitCount: doneEvents.length - taskCount,
     };
@@ -362,5 +364,22 @@ export class PlansController {
   @HttpCode(204)
   async saveYear(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
     await this.processSavePlan(req.user.id, 'YEAR', processYearStart(startOnText), body);
+  }
+
+  // 서재에서 정하므로 올해의 목표나 다짐과 따로 저장한다
+  @Put('year/:startOn/book-target')
+  @HttpCode(204)
+  async saveBookTarget(@Req() req: LoginRequest, @Param('startOn') startOnText: string, @Body() body: unknown) {
+    const userId = req.user.id;
+    const startOn = processYearStart(startOnText);
+    const { bookTarget } = (body ?? {}) as { bookTarget?: unknown };
+    if (typeof bookTarget !== 'number' || !Number.isInteger(bookTarget) || bookTarget < 1 || bookTarget > MAX_BOOK_TARGET) {
+      throw new BadRequestException(`독서 목표는 1권부터 ${MAX_BOOK_TARGET}권까지 정할 수 있습니다`);
+    }
+    await this.prisma.plan.upsert({
+      where: { userId_period_startOn: { userId, period: 'YEAR', startOn } },
+      create: { userId, period: 'YEAR', startOn, bookTarget },
+      update: { bookTarget },
+    });
   }
 }

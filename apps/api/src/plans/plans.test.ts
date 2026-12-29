@@ -401,6 +401,34 @@ test('한 해에 기록한 날과 끝낸 것을 보고, 올해의 목표와 다�
   assert.equal((await processRequest(otherCookie, 'PUT', `/plans/year/${year}-01-01`, { focusIds: [goalId] })).status, 400);
 });
 
+test('연간 독서 목표는 다짐과 따로 저장되고, 내 계정의 그해에만 남는다', async () => {
+  const { cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const processYear = async (value: string, year = 2026) =>
+    (await (await processRequest(value, 'GET', `/plans/year/${year}-01-01`)).json()) as {
+      bookTarget: number | null;
+      resolution: string | null;
+    };
+  const processSave = async (bookTarget: unknown, startOn = '2026-01-01') =>
+    (await processRequest(cookie, 'PUT', `/plans/year/${startOn}/book-target`, { bookTarget })).status;
+
+  assert.equal((await processYear(cookie)).bookTarget, null);
+  assert.equal(await processSave(20), 204);
+  // 연간 플랜을 고쳐도 목표가 남고, 목표를 고쳐도 다짐이 남는다
+  await processRequest(cookie, 'PUT', '/plans/year/2026-01-01', { focusIds: [], resolution: '끝까지 읽기' });
+  assert.equal((await processYear(cookie)).bookTarget, 20);
+  assert.equal(await processSave(24), 204);
+  const saved = await processYear(cookie);
+  assert.deepEqual([saved.bookTarget, saved.resolution], [24, '끝까지 읽기']);
+  assert.equal((await processYear(cookie, 2027)).bookTarget, null);
+  assert.equal((await processYear(otherCookie)).bookTarget, null);
+
+  for (const value of [0, -1, 1001, 2.5, '20', null, undefined]) assert.equal(await processSave(value), 400, `${value}`);
+  assert.equal(await processSave(20, '2026-02-01'), 400);
+  assert.equal((await processRequest('', 'PUT', '/plans/year/2026-01-01/book-target', { bookTarget: 20 })).status, 401);
+  assert.equal((await processYear(cookie)).bookTarget, 24);
+});
+
 test('캘린더에는 앞뒤 달을 포함한 6주의 할 일과 진행 중인 프로젝트만 나온다', async () => {
   const { cookie } = await processUser();
   // 2026년 12월의 표는 11월 30일 월요일부터 1월 10일까지다
