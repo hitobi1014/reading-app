@@ -37,6 +37,8 @@ model User {
   role           UserRole        @default(MEMBER)
   themeColor     ThemeColor      @default(GREEN)
   themeMode      ThemeMode       @default(SYSTEM)
+  /// 책을 추가할 때 먼저 골라 둘 종류
+  defaultFormat  BookFormat      @default(PAPER)
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   usedInvite     InviteCode?
   goals          Goal[]

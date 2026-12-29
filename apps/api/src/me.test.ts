@@ -44,12 +44,13 @@ const processUpdate = (body: object, cookie = '') =>
     body: JSON.stringify(body),
   });
 
-test('고른 색과 밝기는 내 계정에만 저장된다', async () => {
+test('고른 색과 밝기, 주로 읽는 책 종류는 내 계정에만 저장된다', async () => {
   const mine = await processUser();
   const other = await processUser();
 
   assert.equal((await processUpdate({ themeColor: 'VIOLET', userId: other.id }, mine.cookie)).status, 200);
   assert.equal((await processUpdate({ themeMode: 'DARK' }, mine.cookie)).status, 200);
+  assert.equal((await processUpdate({ defaultFormat: 'EBOOK' }, mine.cookie)).status, 200);
 
   const me = await fetch(`${baseUrl}/api/me`, { headers: { cookie: mine.cookie } });
   assert.deepEqual(await me.json(), {
@@ -58,16 +59,17 @@ test('고른 색과 밝기는 내 계정에만 저장된다', async () => {
     role: 'MEMBER',
     themeColor: 'VIOLET',
     themeMode: 'DARK',
+    defaultFormat: 'EBOOK',
     doneFeedbackCount: 0,
   });
   const untouched = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
-  assert.equal(untouched.themeColor, 'GREEN');
+  assert.deepEqual([untouched.themeColor, untouched.defaultFormat], ['GREEN', 'PAPER']);
 });
 
 test('목록에 없는 값은 거절하고, 역할은 바꿀 수 없다', async () => {
   const { id, cookie } = await processUser();
 
-  for (const body of [{ themeColor: 'RED' }, { themeColor: null }, { themeMode: 1 }]) {
+  for (const body of [{ themeColor: 'RED' }, { themeColor: null }, { themeMode: 1 }, { defaultFormat: 'CD' }, { defaultFormat: null }]) {
     assert.equal((await processUpdate(body, cookie)).status, 400);
   }
   await processUpdate({ role: 'ADMIN' }, cookie);
