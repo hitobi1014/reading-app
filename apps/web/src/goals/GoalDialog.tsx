@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { BODY_METRICS, BODY_PURPOSES, type BodyLog, processBodyRequest } from '@/body/body';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
@@ -39,24 +40,25 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
   const [bodyLogs, setBodyLogs] = useState<BodyLog[] | null>(null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingDue, setIsTypingDue] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const isPeriodWrong = dueOn <= startOn;
   const bodyMetric = BODY_METRICS.find((metric) => metric.measure === measure);
   const startValue = processNumber(startText);
   const targetValue = processNumber(targetText);
-  const isMeasured = measure === 'TASKS' || (startValue !== null && targetValue !== null && startValue !== targetValue);
+  const isTitleMissing = isTried && !title.trim();
 
-  const canSave = !isSending && !isTypingStart && !isTypingDue && !!title.trim() && !isPeriodWrong && isMeasured;
-
-  const processMessage = () => {
+  const processInputMessage = () => {
     if (isPeriodWrong) return '목표일을 시작일보다 뒤로 골라 주세요.';
-    if (measure !== 'TASKS') {
-      if ((startText && startValue === null) || (targetText && targetValue === null)) return '값은 77.5처럼 숫자로 써 주세요.';
-      if (startValue !== null && startValue === targetValue) return '목표 값을 시작 값과 다르게 써 주세요.';
-    }
-    return message;
+    if (measure === 'TASKS') return '';
+    if ((startText.trim() && startValue === null) || (targetText.trim() && targetValue === null))
+      return '값은 77.5처럼 숫자로 써 주세요.';
+    return startValue !== null && startValue === targetValue ? '목표 값을 시작 값과 다르게 써 주세요.' : '';
   };
+  const inputMessage = processInputMessage();
+  const canSave = !isSending && !isTypingStart && !isTypingDue && !inputMessage;
 
   // 체성분을 고르면 마지막으로 잰 값을 시작 값으로 채운다. 불러오지 못하면 직접 쓰면 된다
   const handleMeasure = async (value: Goal['measure']) => {
@@ -84,6 +86,10 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
 
   const processSave = async () => {
     if (!canSave) return;
+    if (!title.trim() || (measure !== 'TASKS' && (!startText.trim() || !targetText.trim()))) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     if (memo.length > MAX_MEMO_LENGTH) {
       return setMessage(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있어요. 지금은 ${memo.length}자예요.`);
     }
@@ -120,15 +126,20 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
       >
         <DialogTitle>{goal ? '프로젝트 수정' : '프로젝트 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-4">
-          <Input
-            aria-label="프로젝트 이름"
-            placeholder="프로젝트 이름"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={100}
-            autoComplete="off"
-            className="text-lg font-semibold"
-          />
+          <div className="grid gap-1">
+            <Input
+              aria-label="프로젝트 이름"
+              aria-invalid={isTitleMissing || undefined}
+              aria-describedby="goal-title-error"
+              placeholder="프로젝트 이름"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              className="text-lg font-semibold"
+            />
+            <FieldError id="goal-title-error" text={isTitleMissing && '이름을 입력해 주세요.'} />
+          </div>
           {goal && (
             <fieldset className="grid grid-cols-4 gap-1">
               <legend className="sr-only">상태</legend>
@@ -234,27 +245,44 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
             {measure !== 'TASKS' && (
               <div className={`grid gap-2 ${bodyMetric ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 {[
-                  { label: '시작 값', text: startText, placeholder: bodyMetric ? '' : '0', onChange: setStartText },
-                  { label: '목표 값', text: targetText, placeholder: bodyMetric ? '' : '100', onChange: setTargetText },
-                ].map(({ label, text, placeholder, onChange }) => (
-                  <label key={label} className="grid gap-1">
-                    <span className="text-sm text-muted-foreground">
-                      {label}
-                      {bodyMetric && ` (${bodyMetric.unit})`}
-                    </span>
-                    <Input
-                      placeholder={placeholder}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      maxLength={15}
-                      value={text}
-                      onChange={(event) => onChange(event.target.value)}
-                      className="tabular-nums"
-                    />
-                  </label>
+                  {
+                    id: 'goal-start-error',
+                    label: '시작 값',
+                    text: startText,
+                    placeholder: bodyMetric ? '' : '0',
+                    onChange: setStartText,
+                  },
+                  {
+                    id: 'goal-target-error',
+                    label: '목표 값',
+                    text: targetText,
+                    placeholder: bodyMetric ? '' : '100',
+                    onChange: setTargetText,
+                  },
+                ].map(({ id, label, text, placeholder, onChange }) => (
+                  <div key={label} className="grid content-start gap-1">
+                    <label className="grid gap-1">
+                      <span className="text-sm text-muted-foreground">
+                        {label}
+                        {bodyMetric && ` (${bodyMetric.unit})`}
+                      </span>
+                      <Input
+                        aria-invalid={(isTried && !text.trim()) || undefined}
+                        aria-describedby={id}
+                        placeholder={placeholder}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={15}
+                        value={text}
+                        onChange={(event) => onChange(event.target.value)}
+                        className="tabular-nums"
+                      />
+                    </label>
+                    <FieldError id={id} text={isTried && !text.trim() && `${label}을 입력해 주세요.`} />
+                  </div>
                 ))}
                 {!bodyMetric && (
-                  <label className="grid gap-1">
+                  <label className="grid content-start gap-1">
                     <span className="text-sm text-muted-foreground">단위</span>
                     <Input
                       placeholder="만원, 점"
@@ -273,7 +301,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
             <LazyDescriptionField name="메모와 링크" description={memo} onChange={setMemo} />
           </div>
           <p role="alert" className="text-destructive empty:hidden">
-            {processMessage()}
+            {inputMessage || message}
           </p>
           <Button type="button" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
             {goal ? '바꾼 내용 저장' : '프로젝트 추가'}

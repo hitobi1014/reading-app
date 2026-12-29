@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { HelpButton } from '@/components/HelpButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -54,10 +55,12 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
   const [allTags, setAllTags] = useState<string[]>([]);
   const [isTagFailed, setIsTagFailed] = useState(false);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
-  const canSave = !isSending && !isTypingDate && !!title.trim();
+  const canSave = !isSending && !isTypingDate;
 
   const processLoadTags = async () => {
     const response = await fetch('/api/tags').catch(() => null);
@@ -99,6 +102,10 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
 
   const processSave = async () => {
     if (!canSave) return;
+    if (!title.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     if (description.length > MAX_DESCRIPTION_LENGTH) {
       return setMessage(`설명은 ${MAX_DESCRIPTION_LENGTH}자까지 쓸 수 있어요. 지금은 ${description.length}자예요.`);
     }
@@ -185,12 +192,16 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
               title={title}
               allTags={allTags}
               tags={tags}
+              isMissing={isTried && !title.trim()}
               onChange={setTitle}
               onPriority={setPriority}
               onTag={handleAddTag}
               // commands.focus()는 한 박자 늦어서, 이어서 친 글자가 제목에 들어간다
               onEnter={() => descriptionEditor.current?.view.focus()}
             />
+            <div className="px-3 py-1 has-[>:empty]:hidden">
+              <FieldError id="title-error" text={isTried && !title.trim() && '할 일을 입력해 주세요.'} />
+            </div>
             <LazyDescriptionField name="설명" description={description} editorRef={descriptionEditor} onChange={setDescription} />
           </div>
           {task && !task.doneAt && (task.postponeCount ?? 0) >= MANY_POSTPONES && (

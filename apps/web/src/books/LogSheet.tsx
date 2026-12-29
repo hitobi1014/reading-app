@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { BookCheck, BookX, CirclePause } from 'lucide-react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -44,6 +45,8 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
   const [date, setDate] = useState(log?.date ?? today);
   const [time, setTime] = useState(log?.time ?? null);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -102,11 +105,17 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
     setIsSending(false);
   };
 
-  const canSave = end !== null && !endError && !isFuture && !isTypingDate && !isSending;
+  const isEndMissing = isTried && end === null;
+  const canSave = !endError && !isFuture && !isTypingDate && !isSending;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (canSave) void processSave(log ? '바꾼 내용을 저장했어요.' : `${end}${unit}까지 기록했어요.`, end);
+    if (!canSave) return;
+    if (end === null) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
+    void processSave(log ? '바꾼 내용을 저장했어요.' : `${end}${unit}까지 기록했어요.`, end);
   };
 
   const handleAction = ({ status, notice }: (typeof ACTIONS)[number]) => {
@@ -148,7 +157,8 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder={start.toString()}
-                aria-invalid={!!endError || undefined}
+                aria-invalid={!!endError || isEndMissing || undefined}
+                aria-describedby="log-end-error"
                 value={endText}
                 onChange={(event) => processIsPositionText(event.target.value) && setEndText(event.target.value)}
                 className="h-16 min-w-0 flex-1 text-3xl font-semibold tabular-nums"
@@ -161,9 +171,7 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
                 </span>
               )}
             </label>
-            <p role="alert" className="text-sm text-destructive empty:hidden">
-              {endError}
-            </p>
+            <FieldError id="log-end-error" text={isEndMissing ? '읽은 위치를 입력해 주세요.' : endError} />
           </div>
           {log && (
             <div className="flex flex-wrap gap-x-2 gap-y-4">

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useId, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { ko } from 'react-day-picker/locale/ko';
+import { FieldError } from '@/components/FieldError';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -23,12 +24,14 @@ type Props = {
   /** 달력 위에서 바로 고를 날짜. 없으면 오늘, 내일, 다음 주 */
   shortcuts?: { label: string; value: string }[];
   canClear?: boolean;
+  /** 꼭 필요한 날짜를 비운 채 저장을 눌렀다 */
+  isMissing?: boolean;
   onChange: (date: string | null) => void;
   /** 쓰다 만 날짜가 있으면 true. 저장하면 전에 고른 날짜가 들어가므로 저장을 막아야 한다 */
   onTyping: (isTyping: boolean) => void;
 };
 
-export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, onChange, onTyping }: Props) => {
+export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, isMissing, onChange, onTyping }: Props) => {
   const errorId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -86,11 +89,11 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <div className={`grid gap-1 ${text ? 'w-38' : 'w-42'}`}>
         <PopoverAnchor asChild>
-          <div className="flex h-12 min-w-0 rounded-md border border-input bg-card has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 has-aria-invalid:border-destructive">
+          <div className="flex h-12 min-w-0 rounded-md border border-input bg-card has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 has-aria-invalid:border-b-2 has-aria-invalid:border-b-destructive">
             <input
               aria-label={name}
-              aria-invalid={isWrong || undefined}
-              aria-describedby={isWrong ? errorId : undefined}
+              aria-invalid={isWrong || isMissing || undefined}
+              aria-describedby={errorId}
               placeholder={isFocused ? '예: 261231' : name}
               inputMode="numeric"
               autoComplete="off"
@@ -117,11 +120,10 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, o
             </PopoverTrigger>
           </div>
         </PopoverAnchor>
-        {isWrong && (
-          <p id={errorId} role="alert" className="text-sm text-destructive">
-            날짜를 읽지 못했어요. 261231처럼 써 주세요.
-          </p>
-        )}
+        <FieldError
+          id={errorId}
+          text={isWrong ? '날짜를 읽지 못했어요. 261231처럼 써 주세요.' : !!isMissing && '날짜를 입력해 주세요.'}
+        />
       </div>
       <PopoverContent align="start" className="w-82 max-w-[calc(100vw-1rem)] pointer-fine:w-75">
         <div className="grid grid-cols-2 border-b pb-2">

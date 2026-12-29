@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -49,6 +50,8 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const [goal, setGoal] = useState(book?.goal ?? null);
   const [isTypingStart, setIsTypingStart] = useState(false);
   const [isTypingFinish, setIsTypingFinish] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const total = totalText.trim() ? Number(totalText.replaceAll(',', '')) : null;
@@ -71,7 +74,8 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
     return processDateMessage();
   };
   const inputMessage = processInputMessage();
-  const canSave = !isSending && !!title.trim() && !inputMessage && !isTypingStart && !isTypingFinish;
+  const isTitleMissing = isTried && !title.trim();
+  const canSave = !isSending && !inputMessage && !isTypingStart && !isTypingFinish;
 
   const handleFormat = (value: (typeof BOOK_FORMATS)[number]) => {
     if (isUnitFixed) return setFormat(value.value);
@@ -84,6 +88,10 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
+    if (!title.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     const body = {
       title,
@@ -136,15 +144,20 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
             </div>
           ) : (
             <div className="grid gap-2">
-              <Input
-                aria-label="제목"
-                placeholder="제목"
-                autoComplete="off"
-                maxLength={300}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                className="text-lg font-semibold"
-              />
+              <div className="grid gap-1">
+                <Input
+                  aria-label="제목"
+                  aria-invalid={isTitleMissing || undefined}
+                  aria-describedby="book-title-error"
+                  placeholder="제목"
+                  autoComplete="off"
+                  maxLength={300}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  className="text-lg font-semibold"
+                />
+                <FieldError id="book-title-error" text={isTitleMissing && '제목을 입력해 주세요.'} />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   aria-label="저자 (선택)"

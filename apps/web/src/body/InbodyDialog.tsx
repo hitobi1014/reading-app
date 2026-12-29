@@ -29,8 +29,10 @@ export const InbodyDialog = ({ result, logs, onClose, onSaved }: Props) => {
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
-  const processFields = (row: (typeof rows)[number]) =>
-    [
+  const processFields = (row: (typeof rows)[number]) => {
+    // 저장할 날에는 수치가 하나는 있어야 한다
+    const isEmpty = ![row.weight, row.muscle, row.fat].some((text) => text.trim());
+    return [
       { name: 'weight', label: '체중 (kg)', max: 500 },
       { name: 'muscle', label: '골격근량 (kg)', max: 500 },
       row.fatField === 'fatMass'
@@ -39,13 +41,12 @@ export const InbodyDialog = ({ result, logs, onClose, onSaved }: Props) => {
     ].map((field) => {
       const name = field.name as 'weight' | 'muscle' | 'fat';
       const value = processNumber(row[name]);
-      return { ...field, name, isWrong: !!row[name].trim() && (value === null || value <= 0 || value > field.max) };
+      return { ...field, name, isWrong: isEmpty || (!!row[name].trim() && (value === null || value <= 0 || value > field.max)) };
     });
+  };
 
   const picked = rows.filter(({ isPicked }) => isPicked);
-  const isWrong = picked.some(
-    (row) => processFields(row).some((field) => field.isWrong) || ![row.weight, row.muscle, row.fat].some((text) => text.trim()),
-  );
+  const isWrong = picked.some((row) => processFields(row).some((field) => field.isWrong));
 
   const handleChange = (date: string, change: Partial<(typeof rows)[number]>) =>
     setRows(rows.map((row) => (row.date === date ? { ...row, ...change } : row)));

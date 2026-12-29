@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
@@ -19,12 +20,15 @@ export const BookSearchPage = () => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('BOOK');
+  /** 필수 칸을 비운 채 검색을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [items, setItems] = useState<SearchItem[] | null>(null);
   const [message, setMessage] = useState('');
   /** 등록할 책. 직접 입력이면 item이 없다 */
   const [adding, setAdding] = useState<{ item?: SearchItem; format: Book['format'] } | null>(null);
   const lastRequest = useRef(0);
+  const isQueryMissing = isTried && !query.trim();
 
   const processSearch = async (searchType: string) => {
     if (!query.trim()) return;
@@ -47,6 +51,10 @@ export const BookSearchPage = () => {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!query.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     // 폰의 키보드가 결과를 가리지 않게 닫는다
     (document.activeElement as HTMLElement | null)?.blur();
     void processSearch(type);
@@ -87,6 +95,8 @@ export const BookSearchPage = () => {
             type="search"
             enterKeyHint="search"
             aria-label="책 제목이나 ISBN"
+            aria-invalid={isQueryMissing || undefined}
+            aria-describedby="book-query-error"
             placeholder="책 제목이나 ISBN"
             autoComplete="off"
             autoFocus
@@ -94,10 +104,11 @@ export const BookSearchPage = () => {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <Button type="submit" disabled={!query.trim() || isSearching}>
+          <Button type="submit" disabled={isSearching}>
             검색
           </Button>
         </div>
+        <FieldError id="book-query-error" text={isQueryMissing && '책 제목이나 ISBN을 입력해 주세요.'} />
       </form>
       <p role="status" className="text-muted-foreground empty:hidden">
         {isSearching && '책을 찾는 중이에요'}

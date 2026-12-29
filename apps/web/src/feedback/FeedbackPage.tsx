@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
@@ -26,9 +27,13 @@ export const FeedbackPage = ({ onSeen }: Props) => {
   const [isFailed, setIsFailed] = useState(false);
   const [type, setType] = useState<FeedbackType>('BUG');
   const [content, setContent] = useState('');
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  const isContentMissing = isTried && !content.trim();
 
   const processLoad = async () => {
     const response = await fetch('/api/feedback').catch(() => null);
@@ -45,8 +50,11 @@ export const FeedbackPage = ({ onSeen }: Props) => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage('');
-    if (!content.trim()) return setError('내용을 적어 주세요.');
     setError('');
+    if (!content.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     const response = await fetch('/api/feedback', {
       method: 'POST',
@@ -55,6 +63,7 @@ export const FeedbackPage = ({ onSeen }: Props) => {
     }).catch(() => null);
     if (response?.ok) {
       setContent('');
+      setIsTried(false);
       setMessage('고마워요. 의견을 보냈어요.');
       await processLoad();
     } else {
@@ -96,16 +105,21 @@ export const FeedbackPage = ({ onSeen }: Props) => {
                   </label>
                 ))}
               </fieldset>
-              <label className="grid gap-2">
-                내용
-                <Textarea
-                  placeholder={processType(type).placeholder}
-                  maxLength={MAX_CONTENT_LENGTH}
-                  value={content}
-                  onChange={(event) => setContent(event.target.value)}
-                  className="max-h-[50dvh] min-h-36"
-                />
-              </label>
+              <div className="grid gap-1">
+                <label className="grid gap-2">
+                  내용
+                  <Textarea
+                    aria-invalid={isContentMissing || undefined}
+                    aria-describedby="feedback-content-error"
+                    placeholder={processType(type).placeholder}
+                    maxLength={MAX_CONTENT_LENGTH}
+                    value={content}
+                    onChange={(event) => setContent(event.target.value)}
+                    className="max-h-[50dvh] min-h-36"
+                  />
+                </label>
+                <FieldError id="feedback-content-error" text={isContentMissing && '내용을 입력해 주세요.'} />
+              </div>
               <p className="text-sm text-muted-foreground">원인을 찾을 수 있게 쓰는 기기와 브라우저 종류도 함께 보내요.</p>
               <p role="alert" className="text-destructive empty:hidden">
                 {error}

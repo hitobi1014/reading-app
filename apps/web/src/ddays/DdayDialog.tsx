@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
@@ -28,12 +29,15 @@ export const DdayDialog = ({ dday, pinnedCount, onClose, onSaved }: Props) => {
   const [isFromOne, setIsFromOne] = useState(dday?.isFromOne ?? false);
   const [hasYears, setHasYears] = useState(dday?.kind === 'YEARLY' ? dday.hasYears : true);
   const [isPinned, setIsPinned] = useState(canPin && (dday?.isPinned ?? true));
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
   const { placeholder, dateName, endings } = KINDS.find(({ value }) => value === kind)!;
   const isDateWrong = kind !== 'UPCOMING' && !!date && date > today;
-  const canSave = !isSending && !isTypingDate && !!title.trim() && !!date && !isDateWrong;
+  const canSave = !isSending && !isTypingDate && !isDateWrong;
+  const isTitleMissing = isTried && !title.trim();
   const input = { kind, title: title.trim(), ending, isFromOne: kind === 'SINCE' && isFromOne, hasYears, isPinned };
   const preview =
     date && !isDateWrong
@@ -65,6 +69,10 @@ export const DdayDialog = ({ dday, pinnedCount, onClose, onSaved }: Props) => {
 
   const processSave = async () => {
     if (!canSave) return;
+    if (!title.trim() || !date) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     const response = await processDdayRequest(dday ? 'PUT' : 'POST', dday && `/${dday.id}`, { ...input, date });
     if (response?.ok) return onSaved(dday ? '바꾼 내용을 저장했어요.' : '디데이를 추가했어요.');
@@ -111,17 +119,22 @@ export const DdayDialog = ({ dday, pinnedCount, onClose, onSaved }: Props) => {
               </label>
             ))}
           </fieldset>
-          <label className="grid gap-1">
-            <span className="text-sm text-muted-foreground">이름</span>
-            <Input
-              placeholder={placeholder}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={30}
-              autoComplete="off"
-              className="text-lg font-semibold"
-            />
-          </label>
+          <div className="grid gap-1">
+            <label className="grid gap-1">
+              <span className="text-sm text-muted-foreground">이름</span>
+              <Input
+                aria-invalid={isTitleMissing || undefined}
+                aria-describedby="dday-title-error"
+                placeholder={placeholder}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={30}
+                autoComplete="off"
+                className="text-lg font-semibold"
+              />
+            </label>
+            <FieldError id="dday-title-error" text={isTitleMissing && '이름을 입력해 주세요.'} />
+          </div>
           {endings.length > 0 && (
             <fieldset className="flex gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">이름 뒤에 붙일 말</legend>
@@ -153,6 +166,7 @@ export const DdayDialog = ({ dday, pinnedCount, onClose, onSaved }: Props) => {
                       { label: '어제', value: processAddDays(today, -1) },
                     ]
               }
+              isMissing={isTried && !date}
               onChange={setDate}
               onTyping={setIsTypingDate}
             />

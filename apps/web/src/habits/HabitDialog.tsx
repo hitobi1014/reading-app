@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,8 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
   const [durationText, setDurationText] = useState(habit?.durationDays?.toString() ?? '');
   const [isCustomDuration, setIsCustomDuration] = useState(!['', '1', '7', '30', '365'].includes(durationText));
   const [goal, setGoal] = useState(habit ? habit.goal : defaultGoal);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -54,22 +57,30 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
   const isForever = !durationText && !isCustomDuration;
   const endOn = processEndOn({ startOn, durationDays });
 
-  const isIntervalWrong = frequency === 'INTERVAL' && !intervalDays;
-  const isAmountWrong = hasAmount && (!dailyAmount || !step);
-  const isDurationWrong = !isForever && !durationDays;
-  const canSave = !isSending && !isTypingStart && !!title.trim() && !isIntervalWrong && !isAmountWrong && !isDurationWrong;
+  const isMissing =
+    !title.trim() ||
+    (frequency === 'INTERVAL' && !intervalText.trim()) ||
+    (hasAmount && (!amountText.trim() || !stepText.trim())) ||
+    (isCustomDuration && !durationText.trim());
+  const isTitleMissing = isTried && !title.trim();
+  const isIntervalMissing = isTried && !intervalText.trim();
+  const isDurationMissing = isTried && isCustomDuration && !durationText.trim();
 
-  // 아직 쓰지 않은 칸은 틀렸다고 하지 않는다
-  const processMessage = () => {
-    if (isIntervalWrong && intervalText) return '반복 간격은 2부터 365까지의 숫자로 써 주세요.';
-    if (hasAmount && ((amountText && !dailyAmount) || (stepText && !step)))
+  const processInputMessage = () => {
+    if (frequency === 'INTERVAL' && intervalText.trim() && !intervalDays) return '반복 간격은 2부터 365까지의 숫자로 써 주세요.';
+    if (hasAmount && ((amountText.trim() && !dailyAmount) || (stepText.trim() && !step)))
       return '양은 8이나 0.5처럼 0보다 큰 숫자로 써 주세요.';
-    if (isDurationWrong && durationText) return '목표 일수는 1부터 3650까지의 숫자로 써 주세요.';
-    return message;
+    return durationText.trim() && !durationDays ? '목표 일수는 1부터 3650까지의 숫자로 써 주세요.' : '';
   };
+  const inputMessage = processInputMessage();
+  const canSave = !isSending && !isTypingStart && !inputMessage;
 
   const processSave = async () => {
     if (!canSave) return;
+    if (isMissing) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     const response = await processHabitRequest(habit ? 'PUT' : 'POST', habit && `/${habit.id}`, {
       title,
@@ -121,15 +132,20 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
         <DialogTitle>{habit ? `${habit.isReading ? '독서' : '습관'} 수정` : '습관 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-5">
           {!habit?.isReading && (
-            <Input
-              aria-label="습관이나 취미 이름"
-              placeholder="물 마시기, 기타 연습"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={100}
-              autoComplete="off"
-              className="text-lg font-semibold"
-            />
+            <div className="grid gap-1">
+              <Input
+                aria-label="습관이나 취미 이름"
+                aria-invalid={isTitleMissing || undefined}
+                aria-describedby="habit-title-error"
+                placeholder="물 마시기, 기타 연습"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={100}
+                autoComplete="off"
+                className="text-lg font-semibold"
+              />
+              <FieldError id="habit-title-error" text={isTitleMissing && '이름을 입력해 주세요.'} />
+            </div>
           )}
           <div className="grid gap-2">
             <fieldset className="grid grid-cols-3 gap-1">
@@ -191,6 +207,8 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
                 <label className="flex items-center gap-2">
                   <Input
                     aria-label="며칠마다 할지"
+                    aria-invalid={isIntervalMissing || undefined}
+                    aria-describedby="habit-interval-error"
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={3}
@@ -200,6 +218,7 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
                   />
                   일마다
                 </label>
+                <FieldError id="habit-interval-error" text={isIntervalMissing && '며칠마다 할지 입력해 주세요.'} />
                 {intervalDays && (
                   <p className="text-sm text-muted-foreground">
                     시작일에 하고, 다음은 {processLongDate(processAddDays(startOn, intervalDays))}이에요.
@@ -232,24 +251,32 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
                 {hasAmount && (
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { label: '채울 양', text: amountText, placeholder: '8', onChange: setAmountText },
-                      { label: '단위', text: unit, placeholder: '잔', onChange: setUnit },
-                      { label: '누를 때마다', text: stepText, placeholder: '1', onChange: setStepText },
-                    ].map(({ label, text, placeholder, onChange }) => (
-                      <label key={label} className="grid gap-1">
-                        <span className="text-sm text-muted-foreground">{label}</span>
-                        <Input
-                          placeholder={placeholder}
-                          inputMode={label === '단위' ? 'text' : 'decimal'}
-                          autoComplete="off"
-                          autoCapitalize="none"
-                          maxLength={10}
-                          value={text}
-                          onChange={(event) => onChange(event.target.value)}
-                          className="tabular-nums"
-                        />
-                      </label>
-                    ))}
+                      { id: 'habit-amount-error', label: '채울 양', text: amountText, placeholder: '8', onChange: setAmountText },
+                      { id: 'habit-unit-error', label: '단위', text: unit, placeholder: '잔', onChange: setUnit },
+                      { id: 'habit-step-error', label: '누를 때마다', text: stepText, placeholder: '1', onChange: setStepText },
+                    ].map(({ id, label, text, placeholder, onChange }) => {
+                      const isEmpty = isTried && label !== '단위' && !text.trim();
+                      return (
+                        <div key={label} className="grid content-start gap-1">
+                          <label className="grid gap-1">
+                            <span className="text-sm text-muted-foreground">{label}</span>
+                            <Input
+                              aria-invalid={isEmpty || undefined}
+                              aria-describedby={id}
+                              placeholder={placeholder}
+                              inputMode={label === '단위' ? 'text' : 'decimal'}
+                              autoComplete="off"
+                              autoCapitalize="none"
+                              maxLength={10}
+                              value={text}
+                              onChange={(event) => onChange(event.target.value)}
+                              className="tabular-nums"
+                            />
+                          </label>
+                          <FieldError id={id} text={isEmpty && '입력해 주세요.'} />
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
                 <p className="text-sm text-muted-foreground">
@@ -277,11 +304,13 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
                     <DurationPicker
                       text={durationText}
                       isCustom={isCustomDuration}
+                      isMissing={isDurationMissing}
                       onChange={(text, isCustom) => {
                         setDurationText(text);
                         setIsCustomDuration(isCustom);
                       }}
                     />
+                    <FieldError id="habit-duration-error" text={isDurationMissing && '목표 일수를 입력해 주세요.'} />
                   </div>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -299,7 +328,7 @@ export const HabitDialog = ({ habit, defaultGoal = null, onClose, onSaved }: Pro
             <p className="text-sm text-muted-foreground">바꾼 빈도{!habit.isReading && '와 하루 목표'}는 이번 주부터 적용돼요.</p>
           )}
           <p role="alert" className="text-destructive empty:hidden">
-            {processMessage()}
+            {inputMessage || message}
           </p>
           <Button type="button" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
             {habit ? '바꾼 내용 저장' : '습관 추가'}

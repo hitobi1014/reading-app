@@ -7,6 +7,8 @@ type Props = {
   title: string;
   allTags: string[];
   tags: string[];
+  /** 비운 채 저장을 눌렀다 */
+  isMissing: boolean;
   onChange: (title: string) => void;
   onPriority: (priority: number) => void;
   onTag: (name: string) => void;
@@ -16,7 +18,7 @@ type Props = {
 
 type Option = { key: string; content: ReactNode; onPick: () => void };
 
-export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, onEnter }: Props) => {
+export const TitleField = ({ title, allTags, tags, isMissing, onChange, onPriority, onTag, onEnter }: Props) => {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const isEnterWaiting = useRef(false);
@@ -119,6 +121,8 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, 
         <input
           ref={input}
           aria-label="할 일"
+          aria-invalid={isMissing || undefined}
+          aria-describedby="title-error"
           placeholder="할 일"
           value={title}
           onChange={(event) => {
@@ -139,7 +143,7 @@ export const TitleField = ({ title, allTags, tags, onChange, onPriority, onTag, 
           aria-expanded={isOpen}
           aria-controls="title-options"
           aria-activedescendant={isOpen && options.length ? `title-option-${activeIndex}` : undefined}
-          className="h-12 w-full bg-transparent px-3 text-lg font-semibold outline-none placeholder:text-muted-foreground"
+          className="h-12 w-full border-b-2 border-transparent bg-transparent px-3 text-lg font-semibold outline-none placeholder:text-muted-foreground aria-invalid:border-destructive"
         />
       </PopoverAnchor>
       <PopoverContent
