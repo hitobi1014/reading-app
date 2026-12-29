@@ -21,6 +21,7 @@ import { MonthPage } from './plans/MonthPage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
+import { Shortcuts } from './shortcuts/Shortcuts';
 import { StatsPage } from './stats/StatsPage';
 import type { Book } from './books/book';
 import type { Theme } from './settings/ThemeSettings';
@@ -231,6 +232,7 @@ export const App = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <NewUpdateNotice />
+        <Shortcuts isAdmin={me.role === 'ADMIN'} />
       </Shell>
     );
   }

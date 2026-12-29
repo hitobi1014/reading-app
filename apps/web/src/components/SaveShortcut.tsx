@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { Command } from 'lucide-react';
 
-const isMac = /Mac/.test(navigator.platform);
+export const isMac = /Mac/.test(navigator.platform);
 
 export const SAVE_KEYS = isMac ? 'Meta+Enter' : 'Control+Enter';
 
