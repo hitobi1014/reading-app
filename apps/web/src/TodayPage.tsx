@@ -20,6 +20,7 @@ import { FocusList } from './plans/FocusList';
 import { processThisWeek } from './plans/plan';
 import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
+import { TodayQuote } from './quotes/TodayQuote';
 import { RecentGrass } from './stats/RecentGrass';
 import { StartCard } from './guide/StartCard';
 import { useStart } from './guide/useStart';
@@ -105,6 +106,7 @@ export const TodayPage = () => {
               </Link>
             </Button>
           </div>
+          <TodayQuote onNotice={setNotice} />
           <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
           {level && <LevelLink level={level} />}
         </div>

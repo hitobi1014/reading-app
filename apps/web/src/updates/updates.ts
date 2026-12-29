@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import bodyChanges from './posts/body-changes.md?raw';
+import dailyQuote from './posts/daily-quote.md?raw';
 import dday from './posts/dday.md?raw';
 import easierLists from './posts/easier-lists.md?raw';
 import inbodyImage from './posts/inbody-image.md?raw';
@@ -24,6 +26,20 @@ type Update = {
 
 /** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
 export const UPDATES: Update[] = [
+  {
+    id: 'body-changes',
+    version: '2026.12.29.3',
+    kind: 'IMPROVEMENT',
+    title: '체성분이 얼마나 변했는지 바로 보여요',
+    content: bodyChanges,
+  },
+  {
+    id: 'daily-quote',
+    version: '2026.12.29.2',
+    kind: 'NEW',
+    title: '홈에서 하루 한 문장을 만나요',
+    content: dailyQuote,
+  },
   {
     id: 'required-fields',
     version: '2026.12.29',
