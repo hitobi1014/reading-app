@@ -6,6 +6,8 @@ import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { CollectionPage } from './collections/CollectionPage';
+import { CollectionsPage } from './collections/CollectionsPage';
 import { SearchPage } from './search/SearchPage';
 import { FeedbackPage } from './feedback/FeedbackPage';
 import { GoalPage } from './goals/GoalPage';
@@ -20,6 +22,7 @@ import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { StatsPage } from './stats/StatsPage';
+import type { Book } from './books/book';
 import type { Theme } from './settings/ThemeSettings';
 import { processFlush } from './offline';
 import { Shell } from './Shell';
@@ -34,6 +37,8 @@ export type Me = Theme & {
   id: string;
   nickname: string;
   role: 'ADMIN' | 'MEMBER';
+  /** 책을 추가할 때 먼저 골라 둘 종류. API가 화면보다 늦게 배포되는 동안에는 없을 수 있다 */
+  defaultFormat?: Book['format'];
   /** 아직 확인하지 않은 의견의 수. 관리자에게만 있다 */
   newFeedbackCount?: number;
   /** 보낸 의견 가운데 반영됐고 아직 확인하지 않은 수 */
@@ -178,7 +183,18 @@ export const App = () => {
           <Route path="/goals/:id" element={<GoalPage />} />
           <Route path="/habits/:id" element={<HabitPage />} />
           <Route path="/library" element={<LibraryPage />} />
-          <Route path="/library/add" element={<BookSearchPage />} />
+          <Route
+            path="/library/add"
+            element={
+              <BookSearchPage
+                defaultFormat={me.defaultFormat ?? 'PAPER'}
+                onDefaultFormatChange={(defaultFormat) => setMe((current) => current && { ...current, defaultFormat })}
+              />
+            }
+          />
+          <Route path="/library/collections" element={<CollectionsPage />} />
+          <Route path="/library/collections/:id" element={<CollectionPage />} />
+          <Route path="/library/stats" element={<StatsPage />} />
           <Route path="/library/:id" element={<BookPage />} />
           <Route
             path="/settings"
@@ -193,7 +209,8 @@ export const App = () => {
           <Route path="/updates" element={<UpdatesPage />} />
           <Route path="/updates/:id" element={<UpdatePage />} />
           <Route path="/badges" element={<BadgesPage />} />
-          <Route path="/stats" element={<StatsPage />} />
+          {/* 전에 저장해 둔 주소로 들어와도 열리게 한다 */}
+          <Route path="/stats" element={<Navigate to="/library/stats" replace />} />
           <Route path="/me" element={<MePage me={me} />} />
           <Route
             path="/feedback"

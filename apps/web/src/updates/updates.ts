@@ -4,6 +4,7 @@ import dailyQuote from './posts/daily-quote.md?raw';
 import dday from './posts/dday.md?raw';
 import easierLists from './posts/easier-lists.md?raw';
 import inbodyImage from './posts/inbody-image.md?raw';
+import library from './posts/library.md?raw';
 import requiredFields from './posts/required-fields.md?raw';
 
 export const UPDATE_KINDS = {
@@ -26,6 +27,13 @@ type Update = {
 
 /** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
 export const UPDATES: Update[] = [
+  {
+    id: 'library',
+    version: '2026.12.29.4',
+    kind: 'NEW',
+    title: '독서 목표를 정하고 책을 컬렉션으로 묶어요',
+    content: library,
+  },
   {
     id: 'body-changes',
     version: '2026.12.29.3',

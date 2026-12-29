@@ -13,6 +13,8 @@ type Stats = {
   /** 최근 53주에 읽은 날만. 오래된 날부터 */
   days: ReadingDay[];
   months: { month: string; bookCount: number; pages: number }[];
+  /** 지금까지 완독한 책. 전에 기기에 저장해 둔 통계에는 없을 수 있다 */
+  finishedBooks?: Pick<Book, 'genre' | 'rating'>[];
 };
 
 /** version이 바뀌면 다시 불러온다 */

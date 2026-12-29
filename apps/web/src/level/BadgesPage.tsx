@@ -22,7 +22,7 @@ export const BadgesPage = () => {
           <ChevronLeft aria-hidden="true" />
           프로필
         </Link>
-        <h1 className="text-3xl">컬렉션</h1>
+        <h1 className="text-3xl">배지</h1>
         {level && (
           <p className="text-muted-foreground tabular-nums">
             배지 {badges.length}개 중 {badges.filter(({ earnedAt }) => earnedAt).length}개를 받았어요. 한번 받은 배지는 기록을
@@ -30,7 +30,7 @@ export const BadgesPage = () => {
           </p>
         )}
       </div>
-      <LoadState name="컬렉션을" isLoaded={!!level} isFailed={isFailed} onRetry={processLoad} />
+      <LoadState name="배지를" isLoaded={!!level} isFailed={isFailed} onRetry={processLoad} />
       {level && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {BADGE_GROUPS.map((group) => (

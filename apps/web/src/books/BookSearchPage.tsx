@@ -1,14 +1,15 @@
 import { type FormEvent, useRef, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Settings } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { type Book, processBookRequest, type SearchItem } from './book';
+import { type Book, BOOK_FORMATS, processBookRequest, type SearchItem } from './book';
 import { BookCover } from './BookCover';
 import { BookDialog } from './BookDialog';
+import { DefaultFormatSheet } from './DefaultFormatSheet';
 
 const SEARCH_TYPES = [
   { value: 'BOOK', label: '종이책' },
@@ -16,10 +17,19 @@ const SEARCH_TYPES = [
   { value: 'EBOOK', label: '전자책' },
 ];
 
-export const BookSearchPage = () => {
+// 오디오북과 웹소설은 YES24에 따로 찾는 종류가 없다
+const processSearchType = (format: Book['format']) => (format === 'EBOOK' ? 'EBOOK' : 'BOOK');
+
+type Props = {
+  /** 주로 읽는 책 종류 */
+  defaultFormat: Book['format'];
+  onDefaultFormatChange: (format: Book['format']) => void;
+};
+
+export const BookSearchPage = ({ defaultFormat, onDefaultFormatChange }: Props) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('BOOK');
+  const [type, setType] = useState(processSearchType(defaultFormat));
   /** 필수 칸을 비운 채 검색을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
   const [isTried, setIsTried] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -27,6 +37,7 @@ export const BookSearchPage = () => {
   const [message, setMessage] = useState('');
   /** 등록할 책. 직접 입력이면 item이 없다 */
   const [adding, setAdding] = useState<{ item?: SearchItem; format: Book['format'] } | null>(null);
+  const [isSetting, setIsSetting] = useState(false);
   const lastRequest = useRef(0);
   const isQueryMissing = isTried && !query.trim();
 
@@ -72,7 +83,17 @@ export const BookSearchPage = () => {
           <ChevronLeft aria-hidden="true" />
           서재
         </Link>
-        <h1 className="text-3xl">책 추가</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-3xl">책 추가</h1>
+          <button
+            type="button"
+            onClick={() => setIsSetting(true)}
+            className="flex min-h-12 items-center gap-1.5 rounded-md px-2 text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
+          >
+            <Settings aria-hidden="true" className="size-5" />
+            기본: {BOOK_FORMATS.find(({ value }) => value === defaultFormat)!.label}
+          </button>
+        </div>
       </div>
       <form role="search" onSubmit={handleSubmit} className="grid gap-2">
         <fieldset className="grid grid-cols-3 gap-1">
@@ -166,10 +187,21 @@ export const BookSearchPage = () => {
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-4">
         <p className="text-muted-foreground">오디오북과 웹소설은 직접 입력해 주세요.</p>
-        <Button type="button" variant="outline" onClick={() => setAdding({ format: 'PAPER' })}>
+        <Button type="button" variant="outline" onClick={() => setAdding({ format: defaultFormat })}>
           직접 입력
         </Button>
       </div>
+      {isSetting && (
+        <DefaultFormatSheet
+          format={defaultFormat}
+          onClose={() => setIsSetting(false)}
+          onSaved={(format) => {
+            setIsSetting(false);
+            onDefaultFormatChange(format);
+            handleType(processSearchType(format));
+          }}
+        />
+      )}
       {adding && (
         <BookDialog
           item={adding.item}

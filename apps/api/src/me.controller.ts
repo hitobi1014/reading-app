@@ -2,15 +2,16 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Pu
 import type { Response } from 'express';
 import { LoginGuard, type LoginRequest } from './auth/login.guard.js';
 import { processClearCookie } from './auth/signed-cookie.js';
-import { ThemeColor, ThemeMode, type User } from './generated/prisma/client.js';
+import { BookFormat, ThemeColor, ThemeMode, type User } from './generated/prisma/client.js';
 import { PrismaService } from './prisma.service.js';
 
-const processMe = ({ id, nickname, role, themeColor, themeMode }: User) => ({
+const processMe = ({ id, nickname, role, themeColor, themeMode, defaultFormat }: User) => ({
   id,
   nickname,
   role,
   themeColor,
   themeMode,
+  defaultFormat,
 });
 
 const processThemeColor = (value: unknown) => {
@@ -23,6 +24,12 @@ const processThemeMode = (value: unknown) => {
   const mode = Object.values(ThemeMode).find((item) => item === value);
   if (value !== undefined && !mode) throw new BadRequestException('고를 수 없는 밝기입니다');
   return mode;
+};
+
+const processDefaultFormat = (value: unknown) => {
+  const format = Object.values(BookFormat).find((item) => item === value);
+  if (value !== undefined && !format) throw new BadRequestException('고를 수 없는 책 종류입니다');
+  return format;
 };
 
 @Controller('me')
@@ -41,10 +48,18 @@ export class MeController {
 
   @Patch()
   async updateMe(@Req() req: LoginRequest, @Body() body: unknown) {
-    const { themeColor, themeMode } = (body ?? {}) as { themeColor?: unknown; themeMode?: unknown };
+    const { themeColor, themeMode, defaultFormat } = (body ?? {}) as {
+      themeColor?: unknown;
+      themeMode?: unknown;
+      defaultFormat?: unknown;
+    };
     const user = await this.prisma.user.update({
       where: { id: req.user.id },
-      data: { themeColor: processThemeColor(themeColor), themeMode: processThemeMode(themeMode) },
+      data: {
+        themeColor: processThemeColor(themeColor),
+        themeMode: processThemeMode(themeMode),
+        defaultFormat: processDefaultFormat(defaultFormat),
+      },
     });
     return processMe(user);
   }

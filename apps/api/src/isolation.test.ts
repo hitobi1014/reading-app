@@ -94,11 +94,13 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   await create(`/books/${bookId}/notes`, note);
   await create('/feedback', { type: 'IDEA', content: MARK });
   const noteId = (await prisma.note.findFirstOrThrow({ where: { bookId } })).id;
+  const collectionId = (await create('/collections', { name: MARK })).id;
   const doneId = (await create('/books', { ...book, status: 'FINISHED', startedOn: DAY, finishedOn: DAY })).id;
   for (const [path, body] of [
     [`/goals/${goalId}/logs/${DAY}`, { value: 1 }],
     [`/habits/${habitId}/logs/${DAY}`, { note: MARK }],
     [`/body/${DAY}`, { weight: 60 }],
+    [`/collections/${collectionId}/books`, { ids: [bookId] }],
     ['/plans/month/2026-03-01', { focusIds: [goalId], resolution: MARK }],
   ] as const) {
     const response = await mine('PUT', path, body);
@@ -145,6 +147,10 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     ['DELETE', `/books/${bookId}/notes/${noteId}`],
     ['PUT', '/books/best/2026', { id: doneId }],
     ['POST', `/books/${doneId}/reread`, { startedOn: DAY }],
+    ['PUT', `/collections/${collectionId}`, { name: '바꿈' }],
+    ['PUT', `/collections/${collectionId}/books`, { ids: [doneId] }],
+    ['PUT', `/books/${bookId}/collections`, { ids: [collectionId] }],
+    ['DELETE', `/collections/${collectionId}`],
     ['DELETE', `/goals/${goalId}/milestones/${milestoneId}`],
     ['DELETE', `/goals/${goalId}`],
     ['DELETE', `/tasks/${taskId}`],
@@ -179,7 +185,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     if (method !== 'GET' || /:\w*id|\/auth\/|\/search$/i.test(path)) continue;
     const url = path.replace(':startOn', path.includes('week') ? DAY : path.includes('year') ? '2026-01-01' : '2026-03-01');
     const text = await (await other('GET', url.replace('/api', ''))).text();
-    for (const secret of [MARK, goalId, taskId, habitId, ddayId, bookId]) assert.ok(!text.includes(secret), `${path} ${text}`);
+    for (const secret of [MARK, goalId, taskId, habitId, ddayId, bookId, collectionId]) assert.ok(!text.includes(secret), `${path} ${text}`);
   }
 
   for (const [method, path, body] of requests) {

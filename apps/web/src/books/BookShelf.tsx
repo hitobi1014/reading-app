@@ -11,8 +11,8 @@ import { Moons } from './Moons';
 type Props = {
   /** 완독한 책. 최근에 완독한 것부터 받아 그대로 꽂는다 */
   books: BookListItem[];
-  /** 올해의 책을 바꾼 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
-  onChanged: (text: string) => void;
+  /** 올해의 책을 바꾼 뒤에 부른다. 새로 불러오고 결과를 알려야 한다. 장르로 걸러 일부만 볼 때는 고르지 않으므로 없다 */
+  onChanged?: (text: string) => void;
 };
 
 /** 완독한 책을 해마다 선반에 나눠 꽂는다 */
@@ -32,9 +32,11 @@ export const BookShelf = ({ books, onChanged }: Props) => {
               <h2 className="text-xl">
                 {year}년 <span className="text-base font-normal text-muted-foreground tabular-nums">{yearBooks.length}권</span>
               </h2>
-              <Button type="button" variant="outline" onClick={() => setPickingYear(year)}>
-                {best ? '올해의 책 바꾸기' : '올해의 책 고르기'}
-              </Button>
+              {onChanged && (
+                <Button type="button" variant="outline" onClick={() => setPickingYear(year)}>
+                  {best ? '올해의 책 바꾸기' : '올해의 책 고르기'}
+                </Button>
+              )}
             </div>
             {best && (
               <div className={`${LIST_CLASS} max-w-xl`}>
@@ -79,7 +81,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
           </section>
         );
       })}
-      {pickingYear && (
+      {pickingYear && onChanged && (
         <BestBookSheet
           year={pickingYear}
           books={books.filter((book) => processYear(book) === pickingYear)}
