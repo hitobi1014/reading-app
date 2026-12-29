@@ -5,12 +5,21 @@ export type BodyField = 'weight' | 'muscle' | 'fatMass' | 'fatPercent' | 'waist'
 /** 체지방량과 체지방률은 하나만 써도 체중이 있으면 서버가 나머지를 계산해 준다 */
 export type BodyLog = { date: string } & Record<BodyField, number | null>;
 
-export const BODY_METRICS: { measure: Goal['measure']; field: BodyField; label: string; unit: string }[] = [
+type Metric = {
+  measure: Goal['measure'];
+  field: BodyField;
+  label: string;
+  unit: string;
+  /** 늘면 좋은 수치인지. 체중은 목적에 따라 달라서 비워 둔다 */
+  isMoreBetter?: boolean;
+};
+
+export const BODY_METRICS: Metric[] = [
   { measure: 'WEIGHT', field: 'weight', label: '체중', unit: 'kg' },
-  { measure: 'MUSCLE', field: 'muscle', label: '골격근량', unit: 'kg' },
-  { measure: 'FAT_MASS', field: 'fatMass', label: '체지방량', unit: 'kg' },
-  { measure: 'FAT_PERCENT', field: 'fatPercent', label: '체지방률', unit: '%' },
-  { measure: 'WAIST', field: 'waist', label: '허리둘레', unit: 'cm' },
+  { measure: 'MUSCLE', field: 'muscle', label: '골격근량', unit: 'kg', isMoreBetter: true },
+  { measure: 'FAT_MASS', field: 'fatMass', label: '체지방량', unit: 'kg', isMoreBetter: false },
+  { measure: 'FAT_PERCENT', field: 'fatPercent', label: '체지방률', unit: '%', isMoreBetter: false },
+  { measure: 'WAIST', field: 'waist', label: '허리둘레', unit: 'cm', isMoreBetter: false },
 ];
 
 type Purpose = {

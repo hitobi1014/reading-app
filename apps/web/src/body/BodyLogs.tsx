@@ -10,6 +10,7 @@ import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processAddDays, processToday } from '@/tasks/task';
 import { BODY_METRICS, BODY_PURPOSES, type BodyLog, processBodyRequest, processFatMass, processFatPercent } from './body';
+import { BodyChanges } from './BodyChanges';
 import { BodyChart } from './BodyChart';
 import { BodyHelp } from './BodyHelp';
 import { BodySummary } from './BodySummary';
@@ -276,7 +277,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
           )}
           {logs.length > 0 && (
             <ul className={LIST_CLASS}>
-              {logs.slice(0, isAllShown ? undefined : RECENT_COUNT).map((log) => (
+              {logs.slice(0, isAllShown ? undefined : RECENT_COUNT).map((log, index) => (
                 <li key={log.date} className="flex items-center pr-1">
                   <button
                     type="button"
@@ -293,6 +294,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
                         .map(({ field, label, unit }) => `${label} ${processValueText(log[field]!, unit)}`)
                         .join(', ')}
                     </span>
+                    <BodyChanges log={log} olderLogs={logs.slice(index + 1)} purpose={purpose} />
                   </button>
                   <Button
                     type="button"
