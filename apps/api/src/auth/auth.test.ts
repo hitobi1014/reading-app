@@ -87,6 +87,7 @@ test('관리자 이메일은 관리자로 가입되고, 다시 로그인해도 �
     role: 'ADMIN',
     themeColor: 'GREEN',
     themeMode: 'SYSTEM',
+    defaultFormat: 'PAPER',
     doneFeedbackCount: 0,
   });
 
