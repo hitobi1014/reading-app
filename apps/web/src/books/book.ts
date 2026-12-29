@@ -97,6 +97,20 @@ export const BOOK_GENRES = [
   { value: 'COMIC', label: '만화' },
 ] as const;
 
+/** 장르로 나눠 볼 때의 묶음. 기타이거나 고르지 않은 책은 NONE에 모은다 */
+export const GENRE_OPTIONS = [...BOOK_GENRES, { value: 'NONE', label: '장르 없음' }] as const;
+
+export type GenreOption = (typeof GENRE_OPTIONS)[number]['value'];
+
+/** 책이 있는 장르만 많은 순서로. 장르 없음은 맨 뒤에 둔다 */
+export const processGenreCounts = (books: Pick<Book, 'genre'>[]) =>
+  GENRE_OPTIONS.map((option) => ({
+    ...option,
+    count: books.filter(({ genre }) => (genre ?? 'NONE') === option.value).length,
+  }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => Number(a.value === 'NONE') - Number(b.value === 'NONE') || b.count - a.count);
+
 export const NOTE_TYPES = [
   { value: 'QUOTE', label: '인용구' },
   { value: 'THOUGHT', label: '내 생각' },
