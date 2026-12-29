@@ -48,8 +48,9 @@ export const TodayPage = () => {
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [params, setParams] = useSearchParams();
-  // 앱 아이콘의 바로가기로 열었으면 할 일(task)이나 독서 기록(reading) 창을 함께 연다
-  const [adding] = useState(() => params.get('add'));
+  // 앱 아이콘의 바로가기나 단축키로 열었으면 할 일(task)이나 독서 기록(reading) 창을 함께 연다. 홈에서 단축키를 또 눌러도 열리게 센다
+  const add = params.get('add');
+  const [adding, setAdding] = useState({ type: '', count: 0 });
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
@@ -74,9 +75,11 @@ export const TodayPage = () => {
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
 
   useEffect(() => {
+    if (!add) return;
+    setAdding(({ count }) => ({ type: add, count: count + 1 }));
     // 새로고침했을 때 창이 다시 열리지 않게 한다
-    if (adding) setParams({}, { replace: true });
-  }, []);
+    setParams({}, { replace: true });
+  }, [add]);
 
   const handleSaved = (text: string) => {
     setIsSorting(false);
@@ -141,7 +144,12 @@ export const TodayPage = () => {
             <Card>
               <CardHeader>
                 <CardTitle>할 일</CardTitle>
-                <AddTaskButton isOpenAtFirst={adding === 'task'} defaultDate={today} onSaved={handleSaved} />
+                <AddTaskButton
+                  key={adding.count}
+                  isOpenAtFirst={adding.type === 'task'}
+                  defaultDate={today}
+                  onSaved={handleSaved}
+                />
               </CardHeader>
               <CardContent>
                 <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
@@ -235,7 +243,7 @@ export const TodayPage = () => {
           </div>
           <div className="grid min-w-0 gap-4">
             <ReadingBooks
-              isLogging={adding === 'reading'}
+              logRequest={adding.type === 'reading' ? adding.count : 0}
               onChanged={(content) => {
                 setNotice(content);
                 setReadingVersion((version) => version + 1);

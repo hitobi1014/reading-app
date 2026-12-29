@@ -20,8 +20,8 @@ import { ProgressBar } from './ProgressBar';
 import { ReviewSheet } from './ReviewSheet';
 
 type Props = {
-  /** 책을 불러오자마자 기록할 수 있게 한다 */
-  isLogging: boolean;
+  /** 0이 아니면 책을 불러오자마자 기록할 수 있게 한다. 다시 요청할 때마다 늘어난다 */
+  logRequest: number;
   /** 독서 기록을 바꾼 뒤에 부른다. 결과를 알리고 독서 습관을 새로 불러와야 한다 */
   onChanged: (notice: NoticeContent) => void;
 };
@@ -29,7 +29,7 @@ type Props = {
 const SHOWN_COUNT = 3;
 
 /** 홈에서 읽는 중인 책을 눌러 읽은 위치를 바로 기록한다 */
-export const ReadingBooks = ({ isLogging, onChanged }: Props) => {
+export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
   const card = useRef<HTMLDivElement>(null);
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
@@ -50,11 +50,14 @@ export const ReadingBooks = ({ isLogging, onChanged }: Props) => {
   const reading = processSortReading(books?.filter(({ status }) => status === 'READING') ?? []);
 
   useEffect(() => {
-    if (!isLogging || !books) return;
+    if (!logRequest || !books) return;
     // 여러 권을 읽고 있으면 어느 책인지 고르도록 카드까지만 데려간다
     if (reading.length === 1) setLogging(reading[0]);
-    else card.current?.scrollIntoView({ block: 'center' });
-  }, [isLogging, !!books]);
+    else {
+      card.current?.scrollIntoView({ block: 'center' });
+      card.current?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
+    }
+  }, [logRequest, !!books]);
 
   return (
     <Card ref={card}>
