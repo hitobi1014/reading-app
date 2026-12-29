@@ -194,6 +194,7 @@ export const App = () => {
           />
           <Route path="/library/collections" element={<CollectionsPage />} />
           <Route path="/library/collections/:id" element={<CollectionPage />} />
+          <Route path="/library/stats" element={<StatsPage />} />
           <Route path="/library/:id" element={<BookPage />} />
           <Route
             path="/settings"
@@ -208,7 +209,8 @@ export const App = () => {
           <Route path="/updates" element={<UpdatesPage />} />
           <Route path="/updates/:id" element={<UpdatePage />} />
           <Route path="/badges" element={<BadgesPage />} />
-          <Route path="/stats" element={<StatsPage />} />
+          {/* 전에 저장해 둔 주소로 들어와도 열리게 한다 */}
+          <Route path="/stats" element={<Navigate to="/library/stats" replace />} />
           <Route path="/me" element={<MePage me={me} />} />
           <Route
             path="/feedback"

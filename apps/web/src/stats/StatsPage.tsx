@@ -1,5 +1,4 @@
-import { ChevronLeft } from 'lucide-react';
-import { Link } from 'react-router';
+import { LibraryHeader } from '@/books/LibraryHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { GenreStats } from './GenreStats';
@@ -13,13 +12,7 @@ export const StatsPage = () => {
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
-      <div>
-        <Link to="/me" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
-          <ChevronLeft aria-hidden="true" />
-          프로필
-        </Link>
-        <h1 className="text-3xl">통계</h1>
-      </div>
+      <LibraryHeader current="/library/stats" />
       <LoadState name="통계를" isLoaded={!!stats} isFailed={isFailed} onRetry={processLoad} />
       {stats && (
         <>

@@ -23,7 +23,7 @@ export const RecentGrass = ({ version }: { version: number }) => {
         {stats && hasDays && (
           <div className={LIST_CLASS}>
             <Link
-              to="/stats"
+              to="/library/stats"
               onClick={() => scrollTo(0, 0)}
               className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
             >

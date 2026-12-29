@@ -64,7 +64,7 @@ export const YearGrass = ({ days }: { days: ReadingDay[] }) => {
               <li key={id}>
                 <Link
                   to={`/library/${book.id}`}
-                  state={{ back: { to: '/stats', label: '통계' } }}
+                  state={{ back: { to: '/library/stats', label: '통계' } }}
                   onClick={() => scrollTo(0, 0)}
                   className="flex min-h-12 items-center gap-3 px-4 outline-ring hover:bg-accent/50 focus-visible:outline-3"
                 >

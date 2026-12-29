@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { PageGuide } from '@/guide/PageGuide';
 import {
   Award,
-  ChartColumn,
   ChevronRight,
   type LucideIcon,
   MessageSquareText,
@@ -54,7 +53,6 @@ export const MePage = ({ me }: Props) => {
           {(
             [
               { to: '/badges', label: '배지', Icon: Award },
-              { to: '/stats', label: '통계', Icon: ChartColumn },
               {
                 to: '/feedback',
                 label: '의견 보내기',

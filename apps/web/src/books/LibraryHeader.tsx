@@ -5,15 +5,16 @@ import { PageGuide } from '@/guide/PageGuide';
 const PAGES = [
   { to: '/library', label: '책' },
   { to: '/library/collections', label: '컬렉션' },
+  { to: '/library/stats', label: '통계' },
 ] as const;
 
 type Props = {
   current: (typeof PAGES)[number]['to'];
   /** 오른쪽 위의 버튼 */
-  children: ReactNode;
+  children?: ReactNode;
 };
 
-/** 서재의 제목과, 책과 컬렉션을 오가는 줄 */
+/** 서재의 제목과, 책, 컬렉션, 통계를 오가는 줄 */
 export const LibraryHeader = ({ current, children }: Props) => (
   <>
     <div className="flex min-h-12 items-center justify-between gap-3">
