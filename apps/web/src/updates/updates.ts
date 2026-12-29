@@ -30,7 +30,7 @@ type Update = {
 export const UPDATES: Update[] = [
   {
     id: 'shortcuts',
-    version: '2026.12.30',
+    version: '2026.12.29.5',
     kind: 'NEW',
     title: 'PC에서 단축키로 바로 옮겨 다녀요',
     content: shortcuts,
