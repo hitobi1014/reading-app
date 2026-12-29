@@ -1,5 +1,6 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { ImageUp, Trash2 } from 'lucide-react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,8 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   const [texts, setTexts] = useState(EMPTY_TEXTS);
   const [isPercent, setIsPercent] = useState(processReadIsPercent);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAllShown, setIsAllShown] = useState(false);
   const [inbody, setInbody] = useState<InbodyResult | null>(null);
@@ -53,6 +56,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   // 고른 날에 이미 잰 수치가 있으면 채워서, 다시 저장해도 다른 수치가 지워지지 않게 한다
   const processPickDate = (picked: string, from = logs) => {
     setDate(picked);
+    setIsTried(false);
     const log = from?.find((item) => item.date === picked);
     // 체중이 없어 한쪽만 있는 기록은 있는 쪽으로 보여 준다
     const isLogPercent = !log || (log.fatMass === null) === (log.fatPercent === null) ? processReadIsPercent() : log.fatMass === null;
@@ -93,7 +97,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   ] as const;
   const isWrong = fields.some(({ name, max }) => processIsWrong(texts[name], max));
   const isEmpty = fields.every(({ name }) => !texts[name].trim());
-  const canSave = !isWrong && !isEmpty && !isFuture && !isTypingDate && !isSending;
+  const canSave = !isWrong && !isFuture && !isTypingDate && !isSending;
   /** 쓰지 않은 쪽의 체지방 */
   const otherFat = isWrong ? null : isPercent ? processFatMass(weight, fat) : processFatPercent(weight, fat);
 
@@ -117,6 +121,10 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
+    if (isEmpty) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     void processSave(date, Object.fromEntries(fields.map(({ name, field }) => [field, processNumber(texts[name])])));
   };
 
@@ -224,7 +232,8 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
                       {label} ({unit})
                     </span>
                     <Input
-                      aria-invalid={processIsWrong(texts[name], max) || undefined}
+                      aria-invalid={processIsWrong(texts[name], max) || (isTried && isEmpty) || undefined}
+                      aria-describedby="body-empty-error"
                       placeholder={latest === undefined ? '' : `전에 ${latest}`}
                       inputMode="decimal"
                       autoComplete="off"
@@ -237,6 +246,7 @@ export const BodyLogs = ({ goal, onChanged }: Props) => {
                 );
               })}
             </div>
+            <FieldError id="body-empty-error" text={isTried && isEmpty && '수치를 하나 이상 입력해 주세요.'} />
             <div className="flex flex-wrap items-center justify-between gap-x-3">
               <p className="text-sm text-muted-foreground tabular-nums">
                 {otherFat === null

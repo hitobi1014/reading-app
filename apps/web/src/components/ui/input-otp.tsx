@@ -49,7 +49,7 @@ function InputOTPSlot({
       data-active={isActive}
       data-filled={!!char}
       className={cn(
-        "relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-md border border-input bg-card text-xl font-semibold transition-colors outline-none aria-invalid:border-destructive data-[filled=true]:border-primary data-[filled=true]:bg-primary data-[filled=true]:text-primary-foreground data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:data-[active=true]:aria-invalid:ring-destructive/40",
+        "relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-md border border-input bg-card text-xl font-semibold transition-colors outline-none aria-invalid:border-b-2 aria-invalid:border-b-destructive data-[filled=true]:border-primary data-[filled=true]:bg-primary data-[filled=true]:text-primary-foreground data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:data-[active=true]:aria-invalid:ring-destructive/40",
         className
       )}
       {...props}

@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,12 +23,15 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
   const [text, setText] = useState('');
   const [date, setDate] = useState(processToday);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAllShown, setIsAllShown] = useState(false);
   const value = processNumber(text);
   const saved = logs.find((log) => log.date === date);
   const isFuture = date > processToday();
   const isWrong = !!text.trim() && value === null;
+  const isMissing = isTried && !text.trim();
 
   const processSave = async (logDate: string, logValue: number) => {
     const response = await processGoalRequest('PUT', `/${id}/logs/${logDate}`, { value: logValue });
@@ -39,10 +43,15 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!text.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     if (value === null || isFuture || isTypingDate || isSending) return;
     setIsSending(true);
     if (await processSave(date, value)) {
       setText('');
+      setIsTried(false);
       setDate(processToday());
     }
     setIsSending(false);
@@ -58,10 +67,9 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
     );
   };
 
-  const processMessage = () => {
-    if (isWrong) return '77.5처럼 숫자로 써 주세요.';
-    if (isFuture) return '오늘이나 지난 날짜를 골라 주세요.';
-    return '';
+  const processValueError = () => {
+    if (isMissing) return '값을 입력해 주세요.';
+    return isWrong && '77.5처럼 숫자로 써 주세요.';
   };
 
   return (
@@ -72,26 +80,30 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-2">
           <div className="flex flex-wrap items-start gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-40">
-              <Input
-                aria-label={unit ? `지금 값 (${unit})` : '지금 값'}
-                aria-invalid={isWrong || undefined}
-                placeholder={currentValue === null ? '' : processValueText(currentValue, null)}
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={15}
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                className={unit ? 'pr-12 tabular-nums' : 'tabular-nums'}
-              />
-              {unit && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-3 flex max-w-9 items-center text-sm text-muted-foreground"
-                >
-                  <span className="truncate">{unit}</span>
-                </span>
-              )}
+            <div className="grid min-w-0 flex-1 gap-1 sm:max-w-40">
+              <div className="relative">
+                <Input
+                  aria-label={unit ? `지금 값 (${unit})` : '지금 값'}
+                  aria-invalid={isWrong || isMissing || undefined}
+                  aria-describedby="goal-log-error"
+                  placeholder={currentValue === null ? '' : processValueText(currentValue, null)}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  maxLength={15}
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  className={unit ? 'pr-12 tabular-nums' : 'tabular-nums'}
+                />
+                {unit && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-3 flex max-w-9 items-center text-sm text-muted-foreground"
+                  >
+                    <span className="truncate">{unit}</span>
+                  </span>
+                )}
+              </div>
+              <FieldError id="goal-log-error" text={processValueError()} />
             </div>
             <DatePicker
               name="기록할 날짜"
@@ -104,12 +116,12 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
               onChange={(picked) => picked && setDate(picked)}
               onTyping={setIsTypingDate}
             />
-            <Button type="submit" className="w-full sm:w-auto" disabled={value === null || isFuture || isTypingDate || isSending}>
+            <Button type="submit" className="w-full sm:w-auto" disabled={isWrong || isFuture || isTypingDate || isSending}>
               {saved ? '바꾸기' : '기록'}
             </Button>
           </div>
           <p role="alert" className="text-sm text-destructive empty:hidden">
-            {processMessage()}
+            {isFuture && '오늘이나 지난 날짜를 골라 주세요.'}
           </p>
           {saved && (
             <p className="text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
   const [type, setType] = useState<Note['type']>(note?.type ?? 'QUOTE');
   const [content, setContent] = useState(note?.content ?? '');
   const [positionText, setPositionText] = useState(note?.position?.toString() ?? '');
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -39,11 +42,16 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
   const limit = processLimit(book);
   const position = positionText ? Number(positionText) : null;
   const positionError = limit && position !== null && position > limit ? `${limit}${unit}까지 쓸 수 있어요.` : '';
-  const canSave = !!content.trim() && !positionError && !isSending;
+  const isContentMissing = isTried && !content.trim();
+  const canSave = !positionError && !isSending;
 
   const handleSubmit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSave) return;
+    if (!content.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     setMessage('');
     const body = { type, content, position };
@@ -100,15 +108,20 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
               </label>
             ))}
           </fieldset>
-          <Textarea
-            autoFocus
-            aria-label="내용"
-            placeholder={type === 'QUOTE' ? '기억하고 싶은 문장' : '읽으면서 든 생각'}
-            maxLength={MAX_CONTENT_LENGTH}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            className="max-h-[40dvh] min-h-32"
-          />
+          <div className="grid gap-1">
+            <Textarea
+              autoFocus
+              aria-label="내용"
+              aria-invalid={isContentMissing || undefined}
+              aria-describedby="note-content-error"
+              placeholder={type === 'QUOTE' ? '기억하고 싶은 문장' : '읽으면서 든 생각'}
+              maxLength={MAX_CONTENT_LENGTH}
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              className="max-h-[40dvh] min-h-32"
+            />
+            <FieldError id="note-content-error" text={isContentMissing && '내용을 입력해 주세요.'} />
+          </div>
           <div className="grid gap-1">
             <label className="flex items-center gap-2">
               <span className="text-muted-foreground">위치 (선택)</span>

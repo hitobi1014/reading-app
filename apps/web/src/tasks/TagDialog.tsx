@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -16,8 +17,11 @@ type Props = {
 export const TagDialog = ({ tags, onClose, onSaved }: Props) => {
   const [name, setName] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
+  const isNameMissing = isTried && !newName;
   const isMerging = newName !== name && tags.includes(newName);
 
   const processSend = async (request: Promise<Response>, savedName: string | null, text: string) => {
@@ -35,6 +39,10 @@ export const TagDialog = ({ tags, onClose, onSaved }: Props) => {
 
   const handleRename = (event: FormEvent) => {
     event.preventDefault();
+    if (!newName) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     const request = fetch('/api/tags', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -78,22 +86,27 @@ export const TagDialog = ({ tags, onClose, onSaved }: Props) => {
           </ul>
         ) : (
           <form onSubmit={handleRename} className="grid gap-4">
-            <label className="grid gap-2">
-              태그 이름
-              <Input
-                autoFocus
-                autoComplete="off"
-                maxLength={30}
-                value={newName}
-                // 제목에서 #으로 고르므로 빈칸과 #은 넣을 수 없다
-                onChange={(event) => setNewName(event.target.value.replace(/[\s#]/g, ''))}
-              />
-            </label>
+            <div className="grid gap-1">
+              <label className="grid gap-2">
+                태그 이름
+                <Input
+                  autoFocus
+                  aria-invalid={isNameMissing || undefined}
+                  aria-describedby="tag-name-error"
+                  autoComplete="off"
+                  maxLength={30}
+                  value={newName}
+                  // 제목에서 #으로 고르므로 빈칸과 #은 넣을 수 없다
+                  onChange={(event) => setNewName(event.target.value.replace(/[\s#]/g, ''))}
+                />
+              </label>
+              <FieldError id="tag-name-error" text={isNameMissing && '이름을 입력해 주세요.'} />
+            </div>
             {isMerging && <p className="text-muted-foreground">이미 있는 태그예요. 두 태그를 합치면 다시 나눌 수 없어요.</p>}
             <p role="alert" className="text-destructive empty:hidden">
               {message}
             </p>
-            <Button type="submit" disabled={isSending || !newName || newName === name}>
+            <Button type="submit" disabled={isSending || newName === name}>
               {isMerging ? `#${newName} 태그와 합치기` : '이름 변경'}
             </Button>
             <DeleteButton

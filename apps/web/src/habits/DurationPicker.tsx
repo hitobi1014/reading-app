@@ -16,10 +16,12 @@ type Props = {
   /** 입력 칸에 쓴 글자. 비어 있으면 계속한다 */
   text: string;
   isCustom: boolean;
+  /** 직접 쓰는 칸을 비운 채 저장을 눌렀다 */
+  isMissing: boolean;
   onChange: (text: string, isCustom: boolean) => void;
 };
 
-export const DurationPicker = ({ text, isCustom, onChange }: Props) => {
+export const DurationPicker = ({ text, isCustom, isMissing, onChange }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const options = [
     ...PRESETS.map((preset) => ({ ...preset, isCustom: false })),
@@ -64,6 +66,8 @@ export const DurationPicker = ({ text, isCustom, onChange }: Props) => {
         <label className="flex items-center gap-2">
           <Input
             aria-label="목표 일수 직접 쓰기"
+            aria-invalid={isMissing || undefined}
+            aria-describedby="habit-duration-error"
             placeholder="100"
             inputMode="numeric"
             autoComplete="off"

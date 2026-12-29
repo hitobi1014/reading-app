@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -19,14 +20,21 @@ export const MilestoneDialog = ({ goal, milestone, onClose, onSaved }: Props) =>
   const [title, setTitle] = useState(milestone?.title ?? '');
   const [dueOn, setDueOn] = useState(milestone?.dueOn ?? goal.dueOn);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
+  const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
   const isOutside = dueOn < goal.startOn || dueOn > goal.dueOn;
-  const canSave = !isSending && !isTypingDate && !isOutside && !!title.trim();
+  const canSave = !isSending && !isTypingDate && !isOutside;
+  const isTitleMissing = isTried && !title.trim();
   const path = `/${goal.id}/milestones`;
 
   const processSave = async () => {
     if (!canSave) return;
+    if (!title.trim()) {
+      setIsTried(true);
+      return processFocusMissing();
+    }
     setIsSending(true);
     const response = await processGoalRequest(milestone ? 'PATCH' : 'POST', milestone ? `${path}/${milestone.id}` : path, {
       title,
@@ -70,15 +78,20 @@ export const MilestoneDialog = ({ goal, milestone, onClose, onSaved }: Props) =>
       >
         <DialogTitle>{milestone ? '중간 목표 수정' : '중간 목표 추가'}</DialogTitle>
         <div className="grid min-w-0 gap-4">
-          <Input
-            aria-label="중간 목표 이름"
-            placeholder="중간 목표 이름"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={100}
-            autoComplete="off"
-            className="text-lg font-semibold"
-          />
+          <div className="grid gap-1">
+            <Input
+              aria-label="중간 목표 이름"
+              aria-invalid={isTitleMissing || undefined}
+              aria-describedby="milestone-title-error"
+              placeholder="중간 목표 이름"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              className="text-lg font-semibold"
+            />
+            <FieldError id="milestone-title-error" text={isTitleMissing && '이름을 입력해 주세요.'} />
+          </div>
           <div className="grid gap-1">
             <p className="text-sm text-muted-foreground">끝낼 날짜</p>
             <DatePicker
