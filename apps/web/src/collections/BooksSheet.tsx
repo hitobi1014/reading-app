@@ -5,6 +5,7 @@ import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { processMatch } from '@/search/initials';
 import { type Collection, processCollectionRequest } from './collection';
 
 type Props = {
@@ -21,10 +22,9 @@ export const BooksSheet = ({ collection, books, onClose, onSaved }: Props) => {
   const [query, setQuery] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
-  const word = query.replaceAll(' ', '').toLowerCase();
   // 이미 넣은 책을 위에 두되, 체크할 때마다 자리가 바뀌지 않게 창을 열 때의 상태로 정한다
   const shown = processSortReading(books)
-    .filter(({ title, author }) => `${title}${author ?? ''}`.replaceAll(' ', '').toLowerCase().includes(word))
+    .filter(({ title, author }) => processMatch(`${title}${author ?? ''}`, query))
     .sort((a, b) => Number(collection.bookIds.includes(b.id)) - Number(collection.bookIds.includes(a.id)));
 
   const handleSubmit = async (event: FormEvent) => {

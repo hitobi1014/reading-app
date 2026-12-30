@@ -3,6 +3,7 @@ import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { GOAL_SELECT, processGoalTitle } from '../goals/goal-id.js';
 import { PrismaService } from '../prisma.service.js';
 import { processTask, TASK_INCLUDE } from '../tasks/tasks.controller.js';
+import { processHasInitial, processInitialPattern } from './initials.js';
 
 const MAX_QUERY_LENGTH = 100;
 /** 종류마다 보여 주는 수. 더 있으면 찾을 말을 더 쓰게 한다 */
@@ -12,6 +13,23 @@ const MAX_COUNT = 20;
 @UseGuards(LoginGuard)
 export class SearchController {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** 초성이 든 말에 맞는 기록의 id. Prisma의 조건으로는 정규식을 쓸 수 없어 따로 찾는다 */
+  private async processInitialIds(userId: string, word: string) {
+    if (!processHasInitial(word)) return [];
+    const pattern = processInitialPattern(word);
+    const tagPattern = processInitialPattern(word.replace(/^#(?=.)/, ''));
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Task" WHERE "userId" = ${userId}::uuid AND ("title" ~* ${pattern} OR "description" ~* ${pattern})
+      UNION ALL SELECT "id" FROM "Tag" WHERE "userId" = ${userId}::uuid AND "name" ~* ${tagPattern}
+      UNION ALL SELECT "id" FROM "Goal" WHERE "userId" = ${userId}::uuid AND ("title" ~* ${pattern} OR "memo" ~* ${pattern})
+      UNION ALL SELECT "id" FROM "Habit" WHERE "userId" = ${userId}::uuid AND "title" ~* ${pattern}
+      UNION ALL SELECT "id" FROM "Study" WHERE "userId" = ${userId}::uuid AND ("title" ~* ${pattern} OR "author" ~* ${pattern})
+      UNION ALL SELECT "id" FROM "StudyLog" WHERE "userId" = ${userId}::uuid AND "memo" ~* ${pattern}
+      UNION ALL SELECT "id" FROM "Book" WHERE "userId" = ${userId}::uuid AND ("title" ~* ${pattern} OR "author" ~* ${pattern})
+      UNION ALL SELECT "id" FROM "Note" WHERE "userId" = ${userId}::uuid AND "content" ~* ${pattern}`;
+    return rows.map(({ id }) => id);
+  }
 
   /** 띄어 쓴 말이 모두 들어 있는 것을 찾는다. 말마다 제목과 내용 중 어디에 있어도 된다 */
   @Get()
@@ -28,15 +46,19 @@ export class SearchController {
       contains: word.replace(/[\\%_]/g, String.raw`\$&`),
       mode: 'insensitive' as const,
     }));
+    // id는 테이블끼리 겹치지 않으므로 한 목록을 모든 종류에 함께 쓴다
+    const byInitials = await Promise.all(words.map(async (word) => ({ id: { in: await this.processInitialIds(userId, word) } })));
     const [tasks, goals, habits, studies, books, notes] = await Promise.all([
       this.prisma.task.findMany({
         where: {
           userId,
           AND: words.map((word, index) => ({
             OR: [
+              byInitials[index],
               { title: filters[index] },
               { description: filters[index] },
               // 태그는 화면에 보이는 대로 #을 붙여 써도 찾는다
+              { tags: { some: byInitials[index] } },
               { tags: { some: { name: { ...filters[index], contains: filters[index].contains.replace(/^#(?=.)/, '') } } } },
             ],
           })),
@@ -47,13 +69,13 @@ export class SearchController {
         take: MAX_COUNT,
       }),
       this.prisma.goal.findMany({
-        where: { userId, AND: filters.map((filter) => ({ OR: [{ title: filter }, { memo: filter }] })) },
+        where: { userId, AND: filters.map((filter, index) => ({ OR: [byInitials[index], { title: filter }, { memo: filter }] })) },
         select: GOAL_SELECT,
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
       }),
       this.prisma.habit.findMany({
-        where: { userId, AND: filters.map((title) => ({ title })) },
+        where: { userId, AND: filters.map((title, index) => ({ OR: [byInitials[index], { title }] })) },
         select: { id: true, title: true },
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
@@ -61,7 +83,14 @@ export class SearchController {
       this.prisma.study.findMany({
         where: {
           userId,
-          AND: filters.map((filter) => ({ OR: [{ title: filter }, { author: filter }, { logs: { some: { memo: filter } } }] })),
+          AND: filters.map((filter, index) => ({
+            OR: [
+              byInitials[index],
+              { title: filter },
+              { author: filter },
+              { logs: { some: { OR: [byInitials[index], { memo: filter }] } } },
+            ],
+          })),
         },
         select: {
           id: true,
@@ -71,7 +100,7 @@ export class SearchController {
           coverUrl: true,
           // 메모에 있는 말로 찾았으면 어떤 기록인지 보여 준다
           logs: {
-            where: { OR: filters.map((memo) => ({ memo })) },
+            where: { OR: [...byInitials, ...filters.map((memo) => ({ memo }))] },
             select: { memo: true },
             orderBy: { date: 'desc' },
             take: 1,
@@ -81,13 +110,13 @@ export class SearchController {
         take: MAX_COUNT,
       }),
       this.prisma.book.findMany({
-        where: { userId, AND: filters.map((filter) => ({ OR: [{ title: filter }, { author: filter }] })) },
+        where: { userId, AND: filters.map((filter, index) => ({ OR: [byInitials[index], { title: filter }, { author: filter }] })) },
         select: { id: true, title: true, author: true, coverUrl: true },
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
       }),
       this.prisma.note.findMany({
-        where: { userId, AND: filters.map((content) => ({ content })) },
+        where: { userId, AND: filters.map((content, index) => ({ OR: [byInitials[index], { content }] })) },
         select: { id: true, content: true, book: { select: { id: true, title: true } } },
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,

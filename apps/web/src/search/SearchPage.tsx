@@ -206,7 +206,7 @@ export const SearchPage = () => {
           className="pl-10"
         />
       </div>
-      {!query && <p className="text-muted-foreground">끝낸 할 일과 다 읽은 책도 찾을 수 있어요. 태그는 #을 붙여 써 보세요.</p>}
+      {!query && <p className="text-muted-foreground">끝낸 할 일과 다 읽은 책도 찾을 수 있어요. 태그는 #을 붙여 써 보세요. ‘ㅇㅎ’처럼 초성만 써도 돼요.</p>}
       {query && <LoadState name="검색 결과를" isLoaded={!!results} isFailed={isFailed} onRetry={processLoad} />}
       <p role="status" className="text-muted-foreground empty:hidden">
         {results && !sections.length && `‘${query}’에 맞는 기록이 없어요. 더 짧은 말로 찾아 보세요.`}
