@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
@@ -10,6 +10,7 @@ import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
 import { HabitList } from '@/habits/HabitList';
 import { useHabits } from '@/habits/useHabits';
+import { StudyCard } from '@/studies/StudyCard';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -79,63 +80,66 @@ export const GoalsPage = () => {
           {sections.map(
             ({ title, items }, index) =>
               (index === 0 || items.length > 0) && (
-                <Card key={title}>
-                  <CardHeader>
-                    <span className="flex items-center">
-                      <CardTitle>{title}</CardTitle>
-                      {index === 0 && items.length > 0 && <GoalHelp />}
-                    </span>
-                    {goals && index === 0 && (
-                      <Button type="button" variant="outline" onClick={() => setIsAdding(true)}>
-                        프로젝트 추가
-                      </Button>
-                    )}
-                  </CardHeader>
-                  <CardContent>
-                    {index === 0 && <LoadState name="프로젝트를" isLoaded={!!goals} isFailed={isFailed} onRetry={processLoad} />}
-                    {goals && index === 0 && !items.length && (
-                      <p className="text-muted-foreground">
-                        이직 준비나 다이어트처럼 끝나는 날이 있는 목표를 추가해 보세요. 할 일을 연결하면 잘 가고 있는지 알려
-                        드려요.
-                      </p>
-                    )}
-                    {items.length > 0 && (
-                      <ul className={LIST_CLASS}>
-                        {items.map((goal) => {
-                          const label = processGoalLabel(goal);
-                          return (
-                            <li key={goal.id}>
-                              <Link
-                                to={`/goals/${goal.id}`}
-                                onClick={() => scrollTo(0, 0)}
-                                className="grid gap-3 p-4 hover:bg-accent/50"
-                              >
-                                <span className="flex items-baseline justify-between gap-3">
-                                  <strong className="min-w-0 text-lg wrap-anywhere">{goal.title}</strong>
-                                  {label && (
-                                    <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>
-                                  )}
-                                </span>
-                                <GoalBar goal={goal} />
-                                <span className="flex justify-between gap-3 text-sm text-muted-foreground">
-                                  <span>
-                                    {processHasTarget(goal) && processNumberText(goal)}
-                                    {!processHasTarget(goal) &&
-                                      goal.percent !== null &&
-                                      `할 일 ${goal.doneCount}/${goal.taskCount}개`}
-                                    {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')},{' '}
-                                    {processLongDate(goal.dueOn)}까지
+                <Fragment key={title}>
+                  <Card>
+                    <CardHeader>
+                      <span className="flex items-center">
+                        <CardTitle>{title}</CardTitle>
+                        {index === 0 && items.length > 0 && <GoalHelp />}
+                      </span>
+                      {goals && index === 0 && (
+                        <Button type="button" variant="outline" onClick={() => setIsAdding(true)}>
+                          프로젝트 추가
+                        </Button>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      {index === 0 && <LoadState name="프로젝트를" isLoaded={!!goals} isFailed={isFailed} onRetry={processLoad} />}
+                      {goals && index === 0 && !items.length && (
+                        <p className="text-muted-foreground">
+                          이직 준비나 다이어트처럼 끝나는 날이 있는 목표를 추가해 보세요. 할 일을 연결하면 잘 가고 있는지 알려
+                          드려요.
+                        </p>
+                      )}
+                      {items.length > 0 && (
+                        <ul className={LIST_CLASS}>
+                          {items.map((goal) => {
+                            const label = processGoalLabel(goal);
+                            return (
+                              <li key={goal.id}>
+                                <Link
+                                  to={`/goals/${goal.id}`}
+                                  onClick={() => scrollTo(0, 0)}
+                                  className="grid gap-3 p-4 hover:bg-accent/50"
+                                >
+                                  <span className="flex items-baseline justify-between gap-3">
+                                    <strong className="min-w-0 text-lg wrap-anywhere">{goal.title}</strong>
+                                    {label && (
+                                      <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>
+                                    )}
                                   </span>
-                                  {goal.percent !== null && <strong className="text-foreground">{goal.percent}%</strong>}
-                                </span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </CardContent>
-                </Card>
+                                  <GoalBar goal={goal} />
+                                  <span className="flex justify-between gap-3 text-sm text-muted-foreground">
+                                    <span>
+                                      {processHasTarget(goal) && processNumberText(goal)}
+                                      {!processHasTarget(goal) &&
+                                        goal.percent !== null &&
+                                        `할 일 ${goal.doneCount}/${goal.taskCount}개`}
+                                      {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')},{' '}
+                                      {processLongDate(goal.dueOn)}까지
+                                    </span>
+                                    {goal.percent !== null && <strong className="text-foreground">{goal.percent}%</strong>}
+                                  </span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </CardContent>
+                  </Card>
+                  {index === 0 && <StudyCard />}
+                </Fragment>
               ),
           )}
         </div>

@@ -23,6 +23,9 @@ import { YearPage } from './plans/YearPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { Shortcuts } from './shortcuts/Shortcuts';
 import { StatsPage } from './stats/StatsPage';
+import { StudiesPage } from './studies/StudiesPage';
+import { StudyAddPage } from './studies/StudyAddPage';
+import { StudyPage } from './studies/StudyPage';
 import type { Book } from './books/book';
 import type { Theme } from './settings/ThemeSettings';
 import { processFlush } from './offline';
@@ -183,6 +186,9 @@ export const App = () => {
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
           <Route path="/habits/:id" element={<HabitPage />} />
+          <Route path="/studies" element={<StudiesPage />} />
+          <Route path="/studies/add" element={<StudyAddPage />} />
+          <Route path="/studies/:id" element={<StudyPage />} />
           <Route path="/library" element={<LibraryPage />} />
           <Route
             path="/library/add"
