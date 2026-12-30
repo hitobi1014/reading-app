@@ -1,7 +1,8 @@
 import { useRef } from 'react';
-import { Command } from 'cmdk';
+import { Command, defaultFilter } from 'cmdk';
 import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { processMatch } from '@/search/initials';
 import { Kbd } from './Kbd';
 import { ADD_MENUS, PAGE_MENUS } from './menus';
 
@@ -11,6 +12,10 @@ type Props = {
   onShowShortcuts: () => void;
   onClose: () => void;
 };
+
+// cmdk는 초성을 모르므로, 찾지 못한 말만 초성으로 다시 찾는다
+const processScore = (label: string, query: string, keywords: string[] = []) =>
+  defaultFilter(label, query, keywords) || Number([label, ...keywords].some((name) => processMatch(name, query)));
 
 const ITEM_CLASS =
   'flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-md px-3 aria-selected:bg-accent aria-selected:text-accent-foreground';
@@ -39,7 +44,7 @@ export const MenuSearch = ({ isAdmin, onMove, onShowShortcuts, onClose }: Props)
         onCloseAutoFocus={(event) => isPicked.current && event.preventDefault()}
       >
         <DialogTitle className="sr-only">메뉴 검색</DialogTitle>
-        <Command label="메뉴 검색" loop className="min-w-0">
+        <Command label="메뉴 검색" loop filter={processScore} className="min-w-0">
           <div className="flex items-center gap-3 border-b px-4">
             <Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             <Command.Input placeholder="메뉴 이름" className="h-14 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />

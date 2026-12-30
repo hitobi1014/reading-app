@@ -1,5 +1,6 @@
 import type { GoalRef } from '@/goals/goal';
 import { processPending, processRequest, processSend } from '@/offline';
+import { processMatch } from '@/search/initials';
 
 /** 할 일을 나눈 작은 일 */
 export type ChecklistItem = { title: string; isDone: boolean };
@@ -80,7 +81,7 @@ export const processWeekday = (date: string) => new Date(date).getUTCDay() || 7;
 
 // 이름의 일부만 써도 찾고, 없는 이름이면 새로 만들 수 있게 한다
 export const processTagOptions = (allTags: string[], selected: string[], query: string) => ({
-  matches: allTags.filter((name) => !selected.includes(name) && name.toLowerCase().includes(query.toLowerCase())),
+  matches: allTags.filter((name) => !selected.includes(name) && processMatch(name, query)),
   newName: query && !allTags.includes(query) && !selected.includes(query) ? query : null,
 });
 

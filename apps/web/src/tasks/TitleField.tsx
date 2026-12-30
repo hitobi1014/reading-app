@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Flag, Hash, Plus } from 'lucide-react';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { processMatch } from '@/search/initials';
 import { PRIORITIES, processTagOptions } from './task';
 
 type Props = {
@@ -32,7 +33,7 @@ export const TitleField = ({ title, allTags, tags, isMissing, onChange, onPriori
   const processOptions = (): Option[] => {
     if (symbol === '!') {
       // !1, !p1, !급함처럼 이어서 쓰면 목록을 좁힌다
-      const matches = PRIORITIES.filter(({ label, text }) => `${label} ${text}`.toLowerCase().includes(query.toLowerCase()));
+      const matches = PRIORITIES.filter(({ label, text }) => processMatch(`${label} ${text}`, query));
       return matches.map(({ value, label, text, color }) => ({
         key: label,
         content: (

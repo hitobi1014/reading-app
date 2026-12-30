@@ -100,3 +100,48 @@ test('기호도 쓴 그대로 찾고, 빈 말은 아무것도 찾지 않는다',
   assert.deepEqual((await processTitles(await request('  '))).tasks, []);
   assert.equal((await request('가'.repeat(101))).status, 400);
 });
+
+test('초성만 쓰거나 글자와 섞어 써도 모든 종류에서 찾는다', async () => {
+  const { id: userId, request } = await processUser();
+  const other = await processUser();
+  const day = new Date('2026-03-01');
+  await prisma.task.create({ data: { userId, title: '여행 준비' } });
+  await prisma.task.create({ data: { userId, title: '숙소', description: '여행 전날까지' } });
+  await prisma.task.create({ data: { userId, title: '렌터카', tags: { create: { userId, name: '여행' } } } });
+  await prisma.task.create({ data: { userId, title: '까치 (밥) 값' } });
+  await prisma.task.create({ data: { userId: other.id, title: '남의 여행' } });
+  await prisma.goal.create({ data: { userId, title: '봄', memo: '여행 가기', startOn: day, dueOn: day } });
+  await prisma.habit.create({ data: { userId, title: '여행 영어', startOn: day } });
+  const book = await prisma.book.create({
+    data: { userId, title: '여행의 이유', author: '김영하', format: 'PAPER', progressUnit: 'PAGE', status: 'READING' },
+  });
+  await prisma.study.create({
+    data: {
+      userId, type: 'TEXTBOOK', status: 'ACTIVE', unit: '챕터', title: 'OPIC',
+      logs: { create: { userId, date: day, memo: '여행 롤플레이' } },
+    },
+  });
+  await prisma.note.create({ data: { userId, bookId: book.id, type: 'QUOTE', content: '여행은 돌아오는 것', date: day } });
+
+  assert.deepEqual(await processTitles(await request('ㅇㅎ')), {
+    tasks: ['렌터카', '숙소', '여행 준비'],
+    goals: ['봄'],
+    habits: ['여행 영어'],
+    studies: ['OPIC'],
+    books: ['여행의 이유'],
+    notes: [undefined],
+  });
+  const found = (await (await request('opic ㄹㅍㄹㅇ')).json()) as { studies: { memo: string }[] };
+  assert.deepEqual(found.studies.map(({ memo }) => memo), ['여행 롤플레이']);
+  // 띄어쓰기를 빼거나, 글자와 섞거나, 저자와 나눠 써도 찾는다
+  for (const query of ['ㅇㅎㅇㅇㅇ', '여ㅎ의', 'ㄱㅇㅎ 이유']) {
+    assert.deepEqual((await processTitles(await request(query))).books, ['여행의 이유'], query);
+  }
+  assert.deepEqual((await processTitles(await request('#ㅇㅎ'))).tasks, ['렌터카']);
+  // 자판은 ㅂㅅ을 이어 치면 ㅄ으로 합친다. 된소리와 기호는 쓴 그대로 찾는다
+  await prisma.task.create({ data: { userId, title: '버스 예매' } });
+  assert.deepEqual((await processTitles(await request('ㅄ'))).tasks, ['버스 예매']);
+  assert.deepEqual((await processTitles(await request('ㄲㅊ(ㅂ)'))).tasks, ['까치 (밥) 값']);
+  assert.deepEqual((await processTitles(await request('ㄱㅊ'))).tasks, []);
+  assert.deepEqual((await processTitles(await other.request('ㅇㅎ'))).tasks, ['남의 여행']);
+});
