@@ -89,6 +89,7 @@ test('교재는 YES24의 정보와 함께, 어학은 전체 분량 없이 등록
     percent: 0,
     dayCount: 0,
     lastLogOn: null,
+    sortOrder: null,
     pace: 'EARLY',
     quota: { amount: 1, days: 2 },
     logs: [],
@@ -131,6 +132,30 @@ test('상태를 바꾸면 시작일과 끝낸 날을 맞춘다', async () => {
   assert.equal((await getStudy(id)).doneOn, processDay(-1));
   await update({ status: 'ACTIVE' });
   assert.deepEqual(await processDates(), ['ACTIVE', processDay(-5), processDay(20), null]);
+});
+
+test('예정인 공부의 순서를 바꾸면 내 공부에만 저장되고, 상태가 바뀌어도 남는다', async () => {
+  const mine = await processUser();
+  const other = await processUser();
+  const planned = { ...TEXTBOOK, status: 'PLANNED' };
+  const [first, second, third] = [
+    await mine.create('/studies', planned),
+    await mine.create('/studies', planned),
+    await mine.create('/studies', planned),
+  ];
+  const theirs = await other.create('/studies', planned);
+  const processOrder = async ({ request }: typeof mine) =>
+    ((await (await request('GET', '/studies')).json()) as { sortOrder: number | null }[]).map(({ sortOrder }) => sortOrder);
+
+  assert.equal((await mine.request('PUT', '/studies/order', { ids: [second, theirs, first] })).status, 204);
+  assert.deepEqual(await processOrder(mine), [2, 0, null]);
+  assert.deepEqual(await processOrder(other), [null]);
+  assert.equal((await mine.request('PATCH', `/studies/${second}`, { status: 'ACTIVE' })).status, 204);
+  assert.deepEqual(await processOrder(mine), [2, 0, null]);
+
+  for (const ids of [undefined, 'x', [third, 'x']]) {
+    assert.equal((await mine.request('PUT', '/studies/order', { ids })).status, 400);
+  }
 });
 
 test('올바르지 않은 값은 저장하지 않는다', async () => {

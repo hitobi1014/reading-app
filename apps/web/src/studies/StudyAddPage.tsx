@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { SearchItem } from '@/books/book';
 import { BookSearchList } from '@/books/BookSearchList';
 import { useBookSearch } from '@/books/useBookSearch';
@@ -15,6 +15,10 @@ import { useStudies } from './useStudies';
 
 export const StudyAddPage = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // 예정 목록에서 왔으면 예정으로 추가하고, 그 목록으로 돌아간다
+  const isPlanned = params.get('status') === 'PLANNED';
+  const backTo = isPlanned ? '/studies?status=PLANNED' : '/studies';
   const [type, setType] = useState<Study['type']>('TEXTBOOK');
   const { query, setQuery, isQueryMissing, isSearching, items, message, handleSubmit } = useBookSearch();
   const { studies } = useStudies();
@@ -29,7 +33,7 @@ export const StudyAddPage = () => {
   return (
     <div className="mx-auto grid max-w-2xl grid-cols-1 gap-4 px-5 py-6">
       <div>
-        <Link to="/studies" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+        <Link to={backTo} className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
           공부
         </Link>
@@ -89,12 +93,13 @@ export const StudyAddPage = () => {
           </div>
         </>
       ) : (
-        <StudyForm type={type} onCancel={() => navigate('/studies')} onSaved={handleSaved} />
+        <StudyForm type={type} isPlanned={isPlanned} onCancel={() => navigate(backTo)} onSaved={handleSaved} />
       )}
       {adding && (
         <StudyDialog
           item={adding.item}
           defaultTitle={query.trim()}
+          isPlanned={isPlanned}
           onClose={() => setAdding(null)}
           onSaved={handleSaved}
         />

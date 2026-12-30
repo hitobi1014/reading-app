@@ -17,6 +17,8 @@ type Props = {
   /** YES24에서 고른 교재 */
   item?: SearchItem;
   defaultTitle?: string;
+  /** 새 공부를 ‘예정’으로 두고 시작할지 */
+  isPlanned?: boolean;
   onCancel: () => void;
   onSaved: (id: string) => void;
 };
@@ -24,7 +26,7 @@ type Props = {
 const UNITS = ['챕터', '쪽', '강'];
 const CUSTOM = '직접 입력';
 
-export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSaved }: Props) => {
+export const StudyForm = ({ type, study, item, defaultTitle = '', isPlanned, onCancel, onSaved }: Props) => {
   const today = processToday();
   // 종류를 바꿔도 단위를 직접 고르기 전에는 그 종류에 맞는 단위를 따라간다
   const defaultUnit = study?.unit ?? STUDY_TYPES.find(({ value }) => value === type)!.unit;
@@ -32,7 +34,7 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
   const [pickedUnit, setPickedUnit] = useState<string | null>(null);
   const [customUnit, setCustomUnit] = useState(study && !UNITS.includes(study.unit) ? study.unit : '회');
   const [totalText, setTotalText] = useState(study?.total?.toString() ?? '');
-  const [startOn, setStartOn] = useState(study ? study.startOn : today);
+  const [startOn, setStartOn] = useState(study ? study.startOn : isPlanned ? null : today);
   const [dueOn, setDueOn] = useState(study?.dueOn ?? null);
   const [materialText, setMaterialText] = useState(study?.materialUrl ?? item?.sourceUrl ?? '');
   const [noteText, setNoteText] = useState(study?.noteUrl ?? '');
@@ -59,7 +61,9 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
     if (study && total !== null && total < study.position) {
       return `이미 ${study.position}${study.unit}까지 기록했어요. 전체 분량을 그 이상으로 써 주세요.`;
     }
-    if (startOn && startOn > today) return '시작일은 오늘까지 고를 수 있어요. 나중에 시작한다면 비워 두세요.';
+    if (startOn && startOn > today) {
+      return `시작일은 오늘까지 고를 수 있어요.${canPlan ? ' 나중에 시작한다면 ‘예정’을 골라 주세요.' : ''}`;
+    }
     return startOn && dueOn && dueOn < startOn ? '목표일을 시작일과 같거나 뒤로 골라 주세요.' : '';
   };
   const inputMessage = processInputMessage();
@@ -72,6 +76,12 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
     if (!item?.total) return;
     if (value === '쪽' && !totalText) setTotalText(item.total.toString());
     if (value !== '쪽' && totalText === item.total.toString()) setTotalText('');
+  };
+
+  // 시작일이 비어 있으면 예정이다
+  const handlePlanned = (isPicked: boolean) => {
+    setStartOn(isPicked ? null : (study?.startOn ?? today));
+    setIsTypingStart(false);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -92,7 +102,6 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
       materialUrl,
       noteUrl,
       goalId: goal?.id ?? null,
-      // 시작일이 비어 있으면 예정이다
       ...(canPlan && { status: startOn ? 'ACTIVE' : 'PLANNED' }),
       ...(item && { author: item.author, isbn13: item.isbn13, coverUrl: item.coverUrl }),
     };
@@ -190,19 +199,40 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
           <p className="text-sm text-muted-foreground">비워 두면 진행률 없이 공부한 날과 메모만 쌓여요.</p>
         )}
       </div>
+      {canPlan && (
+        <fieldset className="grid grid-cols-2 gap-1">
+          <legend className="mb-1 text-sm text-muted-foreground">상태</legend>
+          {[
+            { label: '공부 중', value: false },
+            { label: '예정', value: true },
+          ].map(({ label, value }) => (
+            <label key={label} className={OPTION_CLASS}>
+              <input
+                type="radio"
+                name="study-planned"
+                className="sr-only"
+                checked={!startOn === value}
+                onChange={() => handlePlanned(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="flex flex-wrap gap-x-2 gap-y-4">
-        <div className="grid content-start gap-1">
-          <span className="text-sm text-muted-foreground">시작일</span>
-          <DatePicker
-            name="시작일"
-            date={startOn}
-            text={startOn ?? '예정'}
-            shortcuts={[{ label: '오늘', value: today }]}
-            canClear={canPlan}
-            onChange={setStartOn}
-            onTyping={setIsTypingStart}
-          />
-        </div>
+        {(startOn || !canPlan) && (
+          <div className="grid content-start gap-1">
+            <span className="text-sm text-muted-foreground">시작일</span>
+            <DatePicker
+              name="시작일"
+              date={startOn}
+              text={startOn ?? '날짜 없음'}
+              shortcuts={[{ label: '오늘', value: today }]}
+              onChange={setStartOn}
+              onTyping={setIsTypingStart}
+            />
+          </div>
+        )}
         <div className="grid content-start gap-1">
           <span className="text-sm text-muted-foreground">목표일 (선택)</span>
           <DatePicker
@@ -215,11 +245,6 @@ export const StudyForm = ({ type, study, item, defaultTitle = '', onCancel, onSa
             onTyping={setIsTypingDue}
           />
         </div>
-        {canPlan && (
-          <p className="w-full text-sm text-muted-foreground">
-            {startOn ? '아직 시작하지 않았다면 시작일을 비워 두세요.' : '시작일이 없어서 ‘예정’에 넣어요.'}
-          </p>
-        )}
       </div>
       {!item && (
         <div className="grid gap-1">

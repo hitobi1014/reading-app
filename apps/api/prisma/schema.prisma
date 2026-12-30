@@ -570,6 +570,8 @@ model Study {
   materialUrl String?
   /// 공부한 내용을 정리하는 GitHub이나 노션 주소
   noteUrl     String?
+  /// 예정에서 정한 순서. 정하지 않은 공부는 비어 있고 맨 뒤에 온다
+  sortOrder   Int?
   goalId      String?     @db.Uuid
   goal        Goal?       @relation(fields: [goalId], references: [id], onDelete: SetNull)
   logs        StudyLog[]

@@ -5,6 +5,7 @@ import dday from './posts/dday.md?raw';
 import easierLists from './posts/easier-lists.md?raw';
 import homeLayout from './posts/home-layout.md?raw';
 import inbodyImage from './posts/inbody-image.md?raw';
+import genreBooks from './posts/genre-books.md?raw';
 import goalDaily from './posts/goal-daily.md?raw';
 import initialSearch from './posts/initial-search.md?raw';
 import library from './posts/library.md?raw';
@@ -41,6 +42,13 @@ export const UPDATES: Update[] = [
     kind: 'IMPROVEMENT',
     title: '홈을 열면 할 일이 먼저 보여요',
     content: homeLayout,
+  },
+  {
+    id: 'genre-books',
+    version: '2026.12.30.7',
+    kind: 'IMPROVEMENT',
+    title: '장르별 책을 바로 보고, 공부할 순서를 정해요',
+    content: genreBooks,
   },
   {
     id: 'goal-daily',

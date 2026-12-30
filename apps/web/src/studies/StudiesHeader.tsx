@@ -8,9 +8,13 @@ const PAGES = [
   { to: '/studies/logs', label: '기록' },
 ] as const;
 
-type Props = { current: (typeof PAGES)[number]['to'] };
+type Props = {
+  current: (typeof PAGES)[number]['to'];
+  /** 예정 목록을 보고 있는지. 추가할 때 ‘예정’으로 시작한다 */
+  isPlanned?: boolean;
+};
 
-export const StudiesHeader = ({ current }: Props) => (
+export const StudiesHeader = ({ current, isPlanned }: Props) => (
   <>
     <div>
       <Link to="/goals" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
@@ -20,7 +24,7 @@ export const StudiesHeader = ({ current }: Props) => (
       <div className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="text-3xl">공부</h1>
         <Button asChild>
-          <Link to="/studies/add" onClick={() => scrollTo(0, 0)}>
+          <Link to={`/studies/add${isPlanned ? '?status=PLANNED' : ''}`} onClick={() => scrollTo(0, 0)}>
             공부 추가
           </Link>
         </Button>
