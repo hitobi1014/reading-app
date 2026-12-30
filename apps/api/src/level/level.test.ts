@@ -118,6 +118,40 @@ test('지금까지의 기록이 XP로 반영되고, 여러 번 불러와도 보�
   assert.equal((await fetch(`${baseUrl}/api/level`)).status, 401);
 });
 
+test('공부는 하루에 한 번만 XP를 주고, 퀘스트와 배지, 독서 통계는 바꾸지 않는다', async () => {
+  const { cookie } = await processUser();
+  const processStats = async () => (await processRequest(cookie, 'GET', '/stats')).json();
+  const before = await processLevel(cookie);
+  const stats = await processStats();
+  const today = processToday().toISOString().slice(0, 10);
+  const yesterday = new Date(processToday().getTime() - DAY).toISOString().slice(0, 10);
+  const study = { type: 'TEXTBOOK', status: 'ACTIVE', unit: '챕터', total: 8, startOn: yesterday };
+  const id = await processId(cookie, '/studies', { ...study, title: '코틀린' });
+  const otherId = await processId(cookie, '/studies', { ...study, title: '타입스크립트' });
+  const processXp = async () => (await processLevel(cookie)).xp;
+
+  const logId = await processId(cookie, `/studies/${id}/logs`, { date: today, startValue: 1, endValue: 1 });
+  await processId(cookie, `/studies/${id}/logs`, { date: today, memo: '저녁에 한 번 더' });
+  assert.equal(await processXp(), 5);
+  await processId(cookie, `/studies/${id}/logs`, { date: yesterday, memo: '머리말' });
+  await processId(cookie, `/studies/${otherId}/logs`, { date: today, memo: '1장' });
+  assert.equal(await processXp(), 15);
+  await processRequest(cookie, 'PATCH', `/studies/${id}`, { status: 'DONE' });
+  assert.equal(await processXp(), 65);
+
+  const { quests, badges } = await processLevel(cookie);
+  assert.deepEqual([quests, badges], [before.quests, before.badges]);
+  assert.deepEqual(await processStats(), stats);
+  const { recordedDays } = await (await processRequest(cookie, 'GET', `/plans/year/${today.slice(0, 4)}-01-01`)).json();
+  assert.ok(recordedDays.includes(today));
+
+  // 그날의 다른 기록이 남아 있으면 그대로다
+  await processRequest(cookie, 'DELETE', `/studies/${id}/logs/${logId}`);
+  assert.equal(await processXp(), 65);
+  await processRequest(cookie, 'DELETE', `/studies/${id}`);
+  assert.equal(await processXp(), 5);
+});
+
 test('단위가 다른 기록도 쪽수로 바꿔 XP를 세고, 독서 습관은 따로 더하지 않는다', async () => {
   const { id: userId, cookie } = await processUser();
   await prisma.habit.create({ data: { userId, ...processReadingHabit() } });

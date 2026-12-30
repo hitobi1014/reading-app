@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NavLink } from 'react-router';
 import type { Me } from './App';
+import { useShortcuts } from './shortcuts/useShortcuts';
 import { NewDot } from './updates/NewDot';
 import { useUnreadUpdates } from './updates/updates';
 
@@ -52,6 +53,8 @@ export const Shell = ({ me, children }: Props) => {
     setIsFolded(!isFolded);
   };
 
+  useShortcuts({ BracketRight: handleFold });
+
   return (
     <div className="md:flex">
       <nav
@@ -64,7 +67,8 @@ export const Shell = ({ me, children }: Props) => {
             type="button"
             aria-label="메뉴 접기"
             aria-pressed={isFolded}
-            title={isFolded ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-keyshortcuts="]"
+            title={`${isFolded ? '메뉴 펼치기' : '메뉴 접기'} ( ] )`}
             onClick={handleFold}
             className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
           >

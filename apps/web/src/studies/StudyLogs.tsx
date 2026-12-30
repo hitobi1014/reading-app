@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,6 +7,7 @@ import { processCancel } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processDateText } from '@/tasks/task';
 import { processRangeText, processStudyRequest, type StudyDetail, type StudyLog } from './study';
+import { StudyNoteLink } from './StudyNoteLink';
 
 type Props = {
   study: StudyDetail;
@@ -70,18 +71,7 @@ export const StudyLogs = ({ study: { id, unit, dayCount, logs }, onEdit, onChang
                 >
                   <Trash2 aria-hidden="true" className="text-muted-foreground" />
                 </Button>
-                {log.noteUrl && (
-                  <a
-                    href={log.noteUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="-mt-2 flex min-h-12 items-center gap-1.5 justify-self-start px-4 font-semibold text-primary"
-                  >
-                    <ExternalLink aria-hidden="true" className="size-4" />
-                    정리 보기
-                    <span className="sr-only">({processDateText(log.date)}, 새 창)</span>
-                  </a>
-                )}
+                {log.noteUrl && <StudyNoteLink url={log.noteUrl} of={processDateText(log.date)} />}
               </li>
             ))}
           </ul>

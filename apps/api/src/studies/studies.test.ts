@@ -350,3 +350,58 @@ test('공부 기록은 연결한 프로젝트의 활동으로 남고, 고치거�
   assert.equal((await request('DELETE', `/studies/${id}`)).status, 204);
   assert.deepEqual(await processEvents(), []);
 });
+
+test('모든 공부의 기록을 최근 날짜부터 나눠서 준다', async () => {
+  const { request, create } = await processUser();
+  const other = await processUser();
+  const book = await create('/studies', TEXTBOOK);
+  const opic = await create('/studies', { title: 'OPIC', type: 'ETC', status: 'ACTIVE', unit: '회' });
+  await create(`/studies/${book}/logs`, { date: processDay(-1), startValue: 1, endValue: 2, noteUrl: 'https://github.com/a' });
+  await create(`/studies/${opic}/logs`, { date: processDay(0), memo: '자기소개' });
+  await create(`/studies/${book}/logs`, { date: processDay(-3), memo: '머리말' });
+
+  const processLogs = async (query = '') => (await request('GET', `/studies/logs${query}`)).json();
+  const { count, logs } = await processLogs();
+  assert.equal(count, 3);
+  assert.deepEqual(
+    logs.map((log: { date: string; study: { title: string } }) => [log.date, log.study.title]),
+    [
+      [processDay(0), 'OPIC'],
+      [processDay(-1), TEXTBOOK.title],
+      [processDay(-3), TEXTBOOK.title],
+    ],
+  );
+  const { id: _id, ...second } = logs[1];
+  assert.deepEqual(second, {
+    date: processDay(-1),
+    startValue: 1,
+    endValue: 2,
+    memo: null,
+    noteUrl: 'https://github.com/a',
+    study: { id: book, title: TEXTBOOK.title, unit: '챕터' },
+  });
+  const page = await processLogs('?limit=2');
+  assert.deepEqual([page.count, page.logs.length], [3, 2]);
+  assert.equal((await request('GET', '/studies/logs?limit=0')).status, 400);
+  assert.deepEqual(await (await other.request('GET', '/studies/logs')).json(), { count: 0, logs: [] });
+});
+
+test('공부를 끝내면 활동으로 남고, 다시 공부하거나 지우면 사라진다', async () => {
+  const { userId, request, create } = await processUser();
+  const id = await create('/studies', { ...TEXTBOOK, startOn: processDay(-9) });
+  const processDone = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId, type: 'STUDY_DONE' } })).map(({ refId, date }) => [
+      refId,
+      date.toISOString().slice(0, 10),
+    ]);
+  await create(`/studies/${id}/logs`, { date: processDay(-2), startValue: 1, endValue: 8, status: 'DONE' });
+  assert.deepEqual(await processDone(), [[id, processDay(-2)]]);
+  assert.equal((await request('PATCH', `/studies/${id}`, { doneOn: processDay(-1) })).status, 204);
+  assert.deepEqual(await processDone(), [[id, processDay(-1)]]);
+  assert.equal((await request('PATCH', `/studies/${id}`, { status: 'ACTIVE' })).status, 204);
+  assert.deepEqual(await processDone(), []);
+  assert.equal((await request('PATCH', `/studies/${id}`, { status: 'DONE' })).status, 204);
+  assert.deepEqual(await processDone(), [[id, processDay(0)]]);
+  assert.equal((await request('DELETE', `/studies/${id}`)).status, 204);
+  assert.deepEqual(await processDone(), []);
+});

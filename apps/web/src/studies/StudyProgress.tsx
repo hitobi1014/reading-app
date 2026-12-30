@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PACES, processLongDate } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
-import { processQuotaText, type StudyDetail } from './study';
+import { processDoneText, processQuotaText, type StudyDetail } from './study';
 import { StudyBar } from './StudyBar';
 
 type Props = {
@@ -64,6 +64,7 @@ export const StudyProgress = ({ study, onLog, onEdit, onStatus }: Props) => {
       )}
       <div className="grid gap-1 text-muted-foreground empty:hidden">
         {dates.length > 0 && <p>{dates.join(', ')}</p>}
+        {status === 'DONE' && processDoneText(study) && <p>{processDoneText(study)}.</p>}
         {percent === null && lastLogOn && <p>마지막은 {processLongDate(lastLogOn)}이에요.</p>}
       </div>
       {quota && (

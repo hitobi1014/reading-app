@@ -20,7 +20,7 @@ export class SearchController {
       throw new BadRequestException(`찾을 말은 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
     }
     const words = query.split(/\s+/).filter(Boolean);
-    if (!words.length) return { tasks: [], goals: [], habits: [], books: [], notes: [] };
+    if (!words.length) return { tasks: [], goals: [], habits: [], studies: [], books: [], notes: [] };
 
     const userId = req.user.id;
     // LIKE에서 아무 글자나 뜻하는 %와 _도 쓴 그대로 찾는다
@@ -28,7 +28,7 @@ export class SearchController {
       contains: word.replace(/[\\%_]/g, String.raw`\$&`),
       mode: 'insensitive' as const,
     }));
-    const [tasks, goals, habits, books, notes] = await Promise.all([
+    const [tasks, goals, habits, studies, books, notes] = await Promise.all([
       this.prisma.task.findMany({
         where: {
           userId,
@@ -58,6 +58,28 @@ export class SearchController {
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
       }),
+      this.prisma.study.findMany({
+        where: {
+          userId,
+          AND: filters.map((filter) => ({ OR: [{ title: filter }, { author: filter }, { logs: { some: { memo: filter } } }] })),
+        },
+        select: {
+          id: true,
+          title: true,
+          author: true,
+          type: true,
+          coverUrl: true,
+          // 메모에 있는 말로 찾았으면 어떤 기록인지 보여 준다
+          logs: {
+            where: { OR: filters.map((memo) => ({ memo })) },
+            select: { memo: true },
+            orderBy: { date: 'desc' },
+            take: 1,
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: MAX_COUNT,
+      }),
       this.prisma.book.findMany({
         where: { userId, AND: filters.map((filter) => ({ OR: [{ title: filter }, { author: filter }] })) },
         select: { id: true, title: true, author: true, coverUrl: true },
@@ -75,6 +97,7 @@ export class SearchController {
       tasks: tasks.map(processTask),
       goals: goals.map((goal) => ({ id: goal.id, title: processGoalTitle(goal) })),
       habits,
+      studies: studies.map(({ logs, ...study }) => ({ ...study, memo: logs[0]?.memo ?? null })),
       books,
       notes,
     };

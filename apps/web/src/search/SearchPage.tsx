@@ -5,6 +5,8 @@ import { BookCover } from '@/books/BookCover';
 import { LIST_CLASS } from '@/components/list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import type { Study } from '@/studies/study';
+import { StudyCover } from '@/studies/StudyCover';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processSendDone, type Task } from '@/tasks/task';
@@ -14,6 +16,8 @@ type Results = {
   tasks: Task[];
   goals: { id: string; title: string }[];
   habits: { id: string; title: string }[];
+  /** 메모에 있는 말로 찾았으면 그 메모도 온다. 전에 배포한 API에는 없다 */
+  studies?: (Pick<Study, 'id' | 'title' | 'author' | 'type' | 'coverUrl'> & { memo: string | null })[];
   books: { id: string; title: string; author: string | null; coverUrl: string | null }[];
   notes: { id: string; content: string; book: { id: string; title: string } }[];
 };
@@ -118,6 +122,28 @@ export const SearchPage = () => {
           ),
         },
         {
+          title: '공부',
+          count: results.studies?.length ?? 0,
+          content: processLinks(
+            (results.studies ?? []).map((study) => ({
+              id: study.id,
+              to: `/studies/${study.id}`,
+              content: (
+                <>
+                  <StudyCover study={study} />
+                  <span className="min-w-0 wrap-anywhere">
+                    {study.title}
+                    <span className="block text-sm text-muted-foreground empty:hidden">{study.author}</span>
+                    {study.memo && (
+                      <span className="line-clamp-3 text-sm whitespace-pre-line text-muted-foreground">{study.memo}</span>
+                    )}
+                  </span>
+                </>
+              ),
+            })),
+          ),
+        },
+        {
           title: '책',
           count: results.books.length,
           content: processLinks(
@@ -170,8 +196,8 @@ export const SearchPage = () => {
         <Input
           type="search"
           autoFocus={!query}
-          aria-label="할 일, 목표, 책, 메모에서 찾기"
-          placeholder="할 일, 목표, 책, 메모에서 찾기"
+          aria-label="할 일, 목표, 공부, 책, 메모에서 찾기"
+          placeholder="할 일, 목표, 공부, 책, 메모에서 찾기"
           maxLength={100}
           autoComplete="off"
           enterKeyHint="search"

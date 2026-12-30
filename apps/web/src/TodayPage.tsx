@@ -56,8 +56,10 @@ export const TodayPage = () => {
   const [isRestShown, setIsRestShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
   const [readingVersion, setReadingVersion] = useState(0);
-  // 할 일, 습관, 독서 기록이 바뀌면 XP도 바뀐다
-  const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion]);
+  /** 공부 기록이 바뀔 때마다 늘린다 */
+  const [studyVersion, setStudyVersion] = useState(0);
+  // 할 일, 습관, 독서, 공부 기록이 바뀌면 XP도 바뀐다
+  const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion, studyVersion]);
   const { start, line: startLine, handleHide } = useStart([tasks, habits]);
   const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', true);
   const [isSorting, setIsSorting] = useState(false);
@@ -243,7 +245,13 @@ export const TodayPage = () => {
             </Card>
           </div>
           <div className="grid min-w-0 gap-4">
-            <ActiveStudies logRequest={adding.type === 'study' ? adding.count : 0} onNotice={setNotice} />
+            <ActiveStudies
+              logRequest={adding.type === 'study' ? adding.count : 0}
+              onNotice={(content) => {
+                setNotice(content);
+                setStudyVersion((version) => version + 1);
+              }}
+            />
             <ReadingBooks
               logRequest={adding.type === 'reading' ? adding.count : 0}
               onChanged={(content) => {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, Clock, CornerDownRight, Flag, GripVertical, Repeat, Search } from 'lucide-react';
+import { BookOpen, Check, Clock, CornerDownRight, Flag, GraduationCap, GripVertical, Repeat, Search } from 'lucide-react';
 
 /** 사용 방법에 넣는 작은 화면 그림의 한 줄 */
 const Row = ({ children }: { children: ReactNode }) => (
@@ -39,7 +39,7 @@ const SPINES = [
   { height: 43, color: '#7c5a9e' },
 ];
 
-/** 화면마다 할 수 있는 일을 3개까지만 적는다 */
+/** 화면마다 할 수 있는 일을 짧게 적는다 */
 export const PAGE_GUIDES = {
   홈: [
     {
@@ -90,6 +90,20 @@ export const PAGE_GUIDES = {
       ),
       title: '읽은 데까지 적어요',
       text: '읽는 중인 책에서 마지막 쪽만 쓰면 돼요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <GraduationCap className="text-primary" />
+            코틀린 5챕터
+          </Row>
+          <Bar percent={28} color="bg-primary" />
+          <span className="text-right">4일에 1챕터</span>
+        </>
+      ),
+      title: '공부를 눌러 오늘 한 것을 적어요',
+      text: '목표일이 있으면 얼마나 하면 되는지도 알려 드려요.',
     },
   ],
   플랜: [
@@ -195,6 +209,26 @@ export const PAGE_GUIDES = {
       title: '습관은 홈에서 체크해요',
       text: '깜빡했다면 어제 것도 체크할 수 있어요.',
     },
+    {
+      picture: (
+        <>
+          <Row>
+            <GraduationCap className="text-primary" />
+            교재, 강의
+          </Row>
+          <Row>
+            <Repeat className="text-primary" />
+            매일 영어
+          </Row>
+          <Row>
+            <BookOpen className="text-primary" />
+            소설, 교양
+          </Row>
+        </>
+      ),
+      title: '진도를 남길 것은 공부에 적어요',
+      text: '정한 양 없이 매일 반복하면 습관, 재미로 읽는 책은 서재가 좋아요.',
+    },
   ],
   서재: [
     {
@@ -255,7 +289,7 @@ export const PAGE_GUIDES = {
         </>
       ),
       title: '한 만큼 레벨이 올라요',
-      text: '할 일, 습관, 독서가 모두 경험치가 돼요.',
+      text: '할 일, 습관, 독서, 공부가 모두 경험치가 돼요.',
     },
     {
       picture: (

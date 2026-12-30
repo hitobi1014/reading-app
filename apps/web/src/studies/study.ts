@@ -88,6 +88,13 @@ export const processRangeText = ({ startValue, endValue }: Pick<StudyLog, 'start
 export const processQuotaText = ({ amount, days }: { amount: number; days: number }, unit: string) =>
   `${days === 1 ? '하루' : `${days}일에`} ${amount}${unit}`;
 
+/** 48일 동안 21일 공부했어요. 끝낸 공부에만 쓴다 */
+export const processDoneText = ({ startOn, doneOn, dayCount }: Study) => {
+  const days = startOn && doneOn && (Date.parse(doneOn) - Date.parse(startOn)) / 86_400_000 + 1;
+  if (!dayCount) return days && `${days}일 걸렸어요`;
+  return `${days ? `${days}일 동안 ` : ''}${dayCount}일 공부했어요`;
+};
+
 /** 아직 서버에 보내지 못한 공부 기록과 상태를 공부에 더한다 */
 export const processPendingStudy = <T extends Study & { logs?: StudyLog[] }>(study: T): T => {
   const merged = processPending().reduce((current, { id, method, url, body, error }) => {

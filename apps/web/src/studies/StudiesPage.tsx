@@ -1,9 +1,8 @@
-import { ChevronLeft } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { OPTION_CLASS } from '@/components/option';
-import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
 import { processSortStudies, type Study } from './study';
+import { StudiesHeader } from './StudiesHeader';
 import { StudyList } from './StudyList';
 import { useStudies } from './useStudies';
 
@@ -34,20 +33,7 @@ export const StudiesPage = () => {
 
   return (
     <div className="mx-auto grid max-w-2xl grid-cols-1 gap-4 px-5 py-6">
-      <div>
-        <Link to="/goals" className="inline-flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
-          <ChevronLeft aria-hidden="true" />
-          목표
-        </Link>
-        <div className="flex min-h-12 items-center justify-between gap-3">
-          <h1 className="text-3xl">공부</h1>
-          <Button asChild>
-            <Link to="/studies/add" onClick={() => scrollTo(0, 0)}>
-              공부 추가
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <StudiesHeader current="/studies" />
       <LoadState name="공부를" isLoaded={!!studies} isFailed={isFailed} onRetry={processLoad} />
       {studies && (
         <>

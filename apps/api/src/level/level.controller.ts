@@ -7,7 +7,9 @@ import { processToday, processWeekStart } from '../tasks/task-date.js';
 
 const MAX_LEVEL = 30;
 /** 읽은 1쪽은 1XP. 독서 습관은 쪽수로 이미 세므로 습관 체크에 넣지 않는다 */
-const XP = { TASK: 5, HABIT_LOG: 5, NOTE: 5, FINISH: 50 };
+const XP = { TASK: 5, HABIT_LOG: 5, NOTE: 5, FINISH: 50, STUDY_DONE: 50 };
+/** 공부마다 하루에 한 번. 하루에 여러 번 나눠 기록해도 같다 */
+const STUDY_DAY_XP = 5;
 const GENRE_COUNTS = [5, 10, 30, 50, 100, 500, 1000];
 
 /** 그 레벨이 시작하는 누적 XP */
@@ -23,7 +25,7 @@ export class LevelController {
   async getLevel(@Req() req: LoginRequest) {
     const userId = req.user.id;
     const where = { userId };
-    const [user, savedLogs, savedNotes, books, events, readingHabitLogs] = await Promise.all([
+    const [user, savedLogs, savedNotes, books, events, readingHabitLogs, studyDays] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { seenLevel: true } }),
       this.prisma.readingLog.findMany({
         where,
@@ -37,6 +39,7 @@ export class LevelController {
       }),
       this.prisma.activityEvent.findMany({ where, select: { type: true, refId: true } }),
       this.prisma.habitLog.findMany({ where: { habit: { userId, isReading: true } }, select: { id: true } }),
+      this.prisma.studyLog.groupBy({ by: ['studyId', 'date'], where }),
     ]);
 
     const processWeek = <T extends { date: Date }>(item: T) => ({ ...item, week: processWeekStart(item.date).getTime() });
@@ -63,6 +66,7 @@ export class LevelController {
     const xp =
       Math.floor(processPages(logs)) +
       (Object.keys(XP) as (keyof typeof XP)[]).reduce((sum, type) => sum + processCount(type) * XP[type], 0) +
+      studyDays.length * STUDY_DAY_XP +
       questXp;
     let level = 1;
     while (level < MAX_LEVEL && xp >= processStartXp(level + 1)) level += 1;

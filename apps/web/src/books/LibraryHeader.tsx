@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { PageTabs } from '@/components/PageTabs';
 import { PageGuide } from '@/guide/PageGuide';
 
 const PAGES = [
@@ -24,18 +24,6 @@ export const LibraryHeader = ({ current, children }: Props) => (
       </div>
       {children}
     </div>
-    <nav aria-label="서재" className="flex gap-5 border-b">
-      {PAGES.map(({ to, label }) => (
-        <Link
-          key={to}
-          to={to}
-          replace
-          aria-current={current === to ? 'page' : undefined}
-          className="-mb-px flex min-h-12 items-center border-b-3 border-transparent px-1 text-lg text-muted-foreground aria-[current]:border-primary aria-[current]:font-bold aria-[current]:text-foreground"
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <PageTabs label="서재" pages={PAGES} current={current} />
   </>
 );
