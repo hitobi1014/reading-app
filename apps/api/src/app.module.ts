@@ -22,6 +22,7 @@ import { PushController } from './push/push.controller.js';
 import { PushService } from './push/push.service.js';
 import { SearchController } from './search/search.controller.js';
 import { StatsController } from './stats/stats.controller.js';
+import { StudiesController } from './studies/studies.controller.js';
 import { TagsController } from './tasks/tags.controller.js';
 import { TasksController } from './tasks/tasks.controller.js';
 
@@ -44,6 +45,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     ReadingLogsController,
     NotesController,
     CollectionsController,
+    StudiesController,
     StatsController,
     LevelController,
     PushController,

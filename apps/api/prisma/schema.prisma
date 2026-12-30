@@ -64,6 +64,8 @@ model User {
   feedbacks      Feedback[]
   ddays          Dday[]
   collections    Collection[]
+  studies        Study[]
+  studyLogs      StudyLog[]
 
   @@unique([provider, providerUserId])
 }
@@ -132,6 +134,7 @@ model Goal {
   milestones  Milestone[]
   habits      Habit[]
   books       Book[]
+  studies     Study[]
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
@@ -515,6 +518,75 @@ model ReadingLog {
   /// 같은 기록이 동시에 두 번 저장되는 것도 막는다
   @@unique([bookId, startValue])
   @@index([userId, date])
+}
+
+enum StudyType {
+  /// 교재
+  TEXTBOOK
+  /// 강의
+  LECTURE
+  ETC
+}
+
+enum StudyStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  DONE
+  DROPPED
+}
+
+/// 교재, 강의, 어학처럼 진도를 남기며 하는 공부. 서재의 책과는 이어지지 않는다
+model Study {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @db.Uuid
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  type        StudyType
+  status      StudyStatus
+  /// 진도를 세는 말. 챕터, 쪽, 강이거나 직접 쓴 말
+  unit        String
+  /// 전체 분량. 비어 있으면 진행률 없이 기록만 쌓는다
+  total       Int?
+  /// 예정이면 비어 있다
+  startOn     DateTime?   @db.Date
+  dueOn       DateTime?   @db.Date
+  /// 끝냄으로 바꾼 날. 끝냄이 아니면 비어 있다
+  doneOn      DateTime?   @db.Date
+  /// 저자, ISBN, 표지는 YES24에서 찾아 추가한 교재에만 있다
+  author      String?
+  isbn13      String?
+  coverUrl    String?
+  /// 강의나 교재의 페이지
+  materialUrl String?
+  /// 공부한 내용을 정리하는 GitHub이나 노션 주소
+  noteUrl     String?
+  goalId      String?     @db.Uuid
+  goal        Goal?       @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  logs        StudyLog[]
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([goalId])
+}
+
+/// 하루에 공부한 것 하나. 같은 구간을 다시 공부하면 겹칠 수 있다
+model StudyLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyId    String   @db.Uuid
+  study      Study    @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  /// 끝낸 구간(3~5챕터). 끝낸 것이 없는 날은 둘 다 비어 있다
+  startValue Int?
+  endValue   Int?
+  memo       String?
+  noteUrl    String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, date])
+  @@index([studyId])
 }
 
 /// 알림을 켠 기기. 브라우저가 준 주소와 암호화 열쇠

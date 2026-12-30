@@ -73,6 +73,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   const habit = { title: MARK, startOn: DAY, frequency: 'WEEKLY', weeklyCount: 3 };
   const dday = { kind: 'QUIT', title: MARK, date: DAY, ending: 'QUIT' };
   const book = { title: MARK, format: 'PAPER', progressUnit: 'PAGE', total: 300, status: 'READING' };
+  const study = { title: MARK, type: 'TEXTBOOK', status: 'ACTIVE', unit: '챕터', total: 8, startOn: DAY };
   const milestone = { title: MARK, dueOn: '2026-06-30' };
   const note = { type: 'QUOTE', content: MARK };
   const create = async (path: string, body: object) => {
@@ -94,6 +95,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   await create(`/books/${bookId}/notes`, note);
   await create('/feedback', { type: 'IDEA', content: MARK });
   const noteId = (await prisma.note.findFirstOrThrow({ where: { bookId } })).id;
+  const studyId = (await create('/studies', { ...study, goalId })).id;
   const collectionId = (await create('/collections', { name: MARK })).id;
   const doneId = (await create('/books', { ...book, status: 'FINISHED', startedOn: DAY, finishedOn: DAY })).id;
   for (const [path, body] of [
@@ -151,6 +153,10 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     ['PUT', `/collections/${collectionId}/books`, { ids: [doneId] }],
     ['PUT', `/books/${bookId}/collections`, { ids: [collectionId] }],
     ['DELETE', `/collections/${collectionId}`],
+    ['GET', `/studies/${studyId}`],
+    ['POST', '/studies', { ...study, goalId }],
+    ['PATCH', `/studies/${studyId}`, { title: '바꿈' }],
+    ['DELETE', `/studies/${studyId}`],
     ['DELETE', `/goals/${goalId}/milestones/${milestoneId}`],
     ['DELETE', `/goals/${goalId}`],
     ['DELETE', `/tasks/${taskId}`],
@@ -185,7 +191,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     if (method !== 'GET' || /:\w*id|\/auth\/|\/search$/i.test(path)) continue;
     const url = path.replace(':startOn', path.includes('week') ? DAY : path.includes('year') ? '2026-01-01' : '2026-03-01');
     const text = await (await other('GET', url.replace('/api', ''))).text();
-    for (const secret of [MARK, goalId, taskId, habitId, ddayId, bookId, collectionId]) assert.ok(!text.includes(secret), `${path} ${text}`);
+    for (const secret of [MARK, goalId, taskId, habitId, ddayId, bookId, collectionId, studyId]) assert.ok(!text.includes(secret), `${path} ${text}`);
   }
 
   for (const [method, path, body] of requests) {
