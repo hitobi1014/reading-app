@@ -20,9 +20,9 @@ import { processIsbn13, processYes24Url } from '../books/yes24.js';
 import { processClientId } from '../client-id.js';
 import { Prisma, type Study, type StudyLog, StudyStatus, StudyType } from '../generated/prisma/client.js';
 import { GOAL_SELECT, processGoalId } from '../goals/goal-id.js';
-import { processPercent } from '../goals/goal-progress.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
+import { processProgress, processSchedule } from './study-progress.js';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_UNIT_LENGTH = 10;
@@ -133,26 +133,6 @@ const processLogInput = (body: unknown, { total }: Study, saved?: StudyLog) => {
   return { date, startValue, endValue, memo, noteUrl };
 };
 
-/** 저장하지 않고 기록에서 매번 계산한다. 같은 구간을 다시 공부해도 한 번만 센다 */
-const processProgress = (total: number | null, logs: Pick<StudyLog, 'date' | 'startValue' | 'endValue'>[]) => {
-  let doneCount = 0;
-  let position = 0;
-  for (const { startValue, endValue } of logs.toSorted((a, b) => (a.startValue ?? 0) - (b.startValue ?? 0))) {
-    if (startValue === null || endValue === null || endValue <= position) continue;
-    doneCount += endValue - Math.max(startValue - 1, position);
-    position = endValue;
-  }
-  const days = logs.map(({ date }) => date.toISOString().slice(0, 10)).sort();
-  return {
-    doneCount,
-    /** 가장 멀리 한 곳. 다음 기록은 그다음 번호에서 시작한다 */
-    position,
-    percent: total && processPercent(doneCount / total),
-    dayCount: new Set(days).size,
-    lastLogOn: days.at(-1) ?? null,
-  };
-};
-
 const STUDY_INCLUDE = {
   goal: { select: GOAL_SELECT },
   logs: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
@@ -170,6 +150,7 @@ const processStudy = ({
 }: Prisma.StudyGetPayload<{ include: typeof STUDY_INCLUDE }>) => ({
   ...study,
   ...processProgress(study.total, logs),
+  ...processSchedule({ ...study, startOn, dueOn, logs }, processToday()),
   startOn: startOn && startOn.toISOString().slice(0, 10),
   dueOn: dueOn && dueOn.toISOString().slice(0, 10),
   doneOn: doneOn && doneOn.toISOString().slice(0, 10),
@@ -238,15 +219,31 @@ export class StudiesController {
     if (data.total !== null && last.endValue !== null && data.total < last.endValue) {
       throw new BadRequestException(`이미 ${last.endValue}까지 기록해서 전체 분량을 그보다 작게 바꿀 수 없습니다`);
     }
-    await this.prisma.study.update({ where, data: { ...data, goalId } });
+    await this.prisma.$transaction(async (tx) => {
+      const { goalId: newGoalId, logs } = await tx.study.update({
+        where,
+        data: { ...data, goalId },
+        include: { logs: { select: { id: true } } },
+      });
+      if (newGoalId === study.goalId) return;
+      await tx.activityEvent.updateMany({
+        where: { userId, type: 'STUDY', refId: { in: logs.map((log) => log.id) } },
+        data: { goalId: newGoalId },
+      });
+    });
   }
 
   // 공부 기록도 함께 지워진다
   @Delete(':id')
   @HttpCode(204)
   async deleteStudy(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
-    const { count } = await this.prisma.study.deleteMany({ where: { id, userId: req.user.id } });
-    if (count === 0) throw new NotFoundException('공부가 없습니다');
+    const userId = req.user.id;
+    await this.prisma.$transaction(async (tx) => {
+      const logs = await tx.studyLog.findMany({ where: { studyId: id, userId }, select: { id: true } });
+      await tx.activityEvent.deleteMany({ where: { userId, type: 'STUDY', refId: { in: logs.map((log) => log.id) } } });
+      const { count } = await tx.study.deleteMany({ where: { id, userId } });
+      if (count === 0) throw new NotFoundException('공부가 없습니다');
+    });
   }
 
   @Post(':studyId/logs')
@@ -268,6 +265,7 @@ export class StudiesController {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const { id } = await tx.studyLog.create({ data: { id: clientId, userId, studyId, ...data } });
+        await tx.activityEvent.create({ data: { userId, type: 'STUDY', date: data.date, refId: id, goalId: study.goalId } });
         // 예정이던 공부는 공부 중이 되고, 시작일보다 앞선 기록이면 시작일을 당긴다
         const isPlanned = study.status === 'PLANNED';
         await tx.study.update({
@@ -303,6 +301,7 @@ export class StudiesController {
     const data = processLogInput(body, log.study, log);
     await this.prisma.$transaction(async (tx) => {
       await tx.studyLog.update({ where, data });
+      await tx.activityEvent.updateMany({ where: { userId, type: 'STUDY', refId: id }, data: { date: data.date } });
       if (log.study.startOn && log.study.startOn > data.date) {
         await tx.study.update({ where: { id: studyId, userId }, data: { startOn: data.date } });
       }
@@ -316,7 +315,11 @@ export class StudiesController {
     @Param('studyId', ParseUUIDPipe) studyId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const { count } = await this.prisma.studyLog.deleteMany({ where: { id, studyId, userId: req.user.id } });
-    if (count === 0) throw new NotFoundException('기록이 없습니다');
+    const userId = req.user.id;
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.studyLog.deleteMany({ where: { id, studyId, userId } });
+      if (count === 0) throw new NotFoundException('기록이 없습니다');
+      await tx.activityEvent.deleteMany({ where: { userId, type: 'STUDY', refId: id } });
+    });
   }
 }

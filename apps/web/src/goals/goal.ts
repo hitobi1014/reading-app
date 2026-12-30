@@ -15,8 +15,8 @@ export type Goal = {
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
-  /** TASKS는 끝낸 할 일, SUBGOALS는 하위 프로젝트의 평균, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
-  measure: 'TASKS' | 'SUBGOALS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
+  /** TASKS는 끝낸 할 일, SUBGOALS는 하위 프로젝트의 평균, STUDIES는 연결한 공부의 평균, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
+  measure: 'TASKS' | 'SUBGOALS' | 'STUDIES' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;
   startValue: number | null;
   targetValue: number | null;
@@ -27,7 +27,10 @@ export type Goal = {
   milestones: Milestone[];
   taskCount: number;
   doneCount: number;
-  /** 진행률에 넣을 할 일이나 하위 프로젝트가 없으면 비어 있다 */
+  /** 연결한 공부의 수. 그만둔 것은 뺀다. 전에 기기에 저장해 둔 것에는 없을 수 있다 */
+  studyCount?: number;
+  doneStudyCount?: number;
+  /** 진행률에 넣을 할 일, 하위 프로젝트, 공부가 없으면 비어 있다 */
   percent: number | null;
   elapsedPercent: number;
   pace: string | null;

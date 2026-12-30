@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { processStudyRequest, type Study } from './study';
+import { processPendingStudy, processStudyRequest, type Study } from './study';
 
 export const useStudies = () => {
   const [studies, setStudies] = useState<Study[] | null>(null);
@@ -8,7 +8,7 @@ export const useStudies = () => {
   const processLoad = async () => {
     const response = await processStudyRequest('GET');
     setIsFailed(!response?.ok);
-    if (response?.ok) setStudies(await response.json());
+    if (response?.ok) setStudies(((await response.json()) as Study[]).map(processPendingStudy));
   };
 
   useEffect(() => {

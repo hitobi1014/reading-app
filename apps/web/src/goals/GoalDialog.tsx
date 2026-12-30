@@ -36,6 +36,7 @@ const MAX_MEMO_LENGTH = 5000;
 const MEASURES = [
   { value: 'TASKS', label: '끝낸 할 일' },
   { value: 'SUBGOALS', label: '하위 프로젝트' },
+  { value: 'STUDIES', label: '공부' },
   { value: 'WEIGHT', label: '체성분' },
   { value: 'NUMBER', label: '다른 숫자' },
 ] as const;
@@ -62,10 +63,13 @@ export const GoalDialog = ({ goal, parent: defaultParent, onClose, onSaved }: Pr
   const [message, setMessage] = useState('');
   const children = goal?.children ?? [];
   const unfinishedCount = children.filter(processIsOpen).length;
-  // 하위가 있거나 이미 그렇게 재고 있을 때만 하위 프로젝트로 재는 것을 고를 수 있다
+  // 하위나 공부가 있거나 이미 그렇게 재고 있을 때만 그것으로 재는 것을 고를 수 있다
   const canUseSubgoals = !parent && (children.length > 0 || goal?.measure === 'SUBGOALS');
-  const measures = MEASURES.filter(({ value }) => value !== 'SUBGOALS' || canUseSubgoals);
-  const hasNumbers = measure !== 'TASKS' && measure !== 'SUBGOALS';
+  const canUseStudies = !!goal?.studyCount || goal?.measure === 'STUDIES';
+  const measures = MEASURES.filter(
+    ({ value }) => (value !== 'SUBGOALS' || canUseSubgoals) && (value !== 'STUDIES' || canUseStudies),
+  );
+  const hasNumbers = !['TASKS', 'SUBGOALS', 'STUDIES'].includes(measure);
   const isPeriodWrong = dueOn <= startOn;
   const bodyMetric = BODY_METRICS.find((metric) => metric.measure === measure);
   const startValue = processNumber(startText);
@@ -259,7 +263,7 @@ export const GoalDialog = ({ goal, parent: defaultParent, onClose, onSaved }: Pr
             </p>
           )}
           <div className="grid gap-3">
-            <fieldset className={`grid gap-1 ${canUseSubgoals ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            <fieldset className={`grid gap-1 ${measures.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
               <legend className="mb-1 text-sm text-muted-foreground">진행률을 재는 방법</legend>
               {measures.map(({ value, label }) => (
                 <label key={value} className={OPTION_CLASS}>
@@ -277,6 +281,11 @@ export const GoalDialog = ({ goal, parent: defaultParent, onClose, onSaved }: Pr
             {measure === 'SUBGOALS' && (
               <p className="text-sm text-muted-foreground">
                 하위 프로젝트 진행률의 평균으로 재요. 완료한 것은 100%로 세고, 그만둔 것은 빼요.
+              </p>
+            )}
+            {measure === 'STUDIES' && (
+              <p className="text-sm text-muted-foreground">
+                연결한 공부 진행률의 평균으로 재요. 끝낸 것은 100%로 세고, 그만둔 것과 전체 분량이 없는 것은 빼요.
               </p>
             )}
             {bodyMetric && (

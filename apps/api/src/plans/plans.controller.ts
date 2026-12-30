@@ -5,6 +5,7 @@ import { processGoalTitle } from '../goals/goal-id.js';
 import { processPercent, processSubgoalRatio } from '../goals/goal-progress.js';
 import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
+import { processProgress, processStudyRatio } from '../studies/study-progress.js';
 import { DAY, processDate, processToday, processWeekStart, SEOUL_OFFSET } from '../tasks/task-date.js';
 import { UUID } from '../client-id.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
@@ -223,7 +224,7 @@ export class PlansController {
     const userId = req.user.id;
     const startOn = processMonthStart(startOnText);
     const nextStartOn = new Date(Date.UTC(startOn.getUTCFullYear(), startOn.getUTCMonth() + 1, 1));
-    const [plan, goals, tasks, bodyLogs, { habits, doneEvents }] = await Promise.all([
+    const [plan, goals, tasks, studies, bodyLogs, { habits, doneEvents }] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'MONTH', startOn } } }),
       this.prisma.goal.findMany({
         where: { userId },
@@ -234,6 +235,7 @@ export class PlansController {
         where: { userId, goalId: { not: null }, repeatRule: null },
         select: { goalId: true, doneAt: true },
       }),
+      this.prisma.study.findMany({ where: { userId, goalId: { not: null } }, include: { logs: true } }),
       this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }).then((logs) => logs.map(processFillFat)),
       this.processDone(userId, { gte: startOn, lt: nextStartOn }),
     ]);
@@ -251,6 +253,20 @@ export class PlansController {
               // 그 뒤에 완료한 하위는 그때의 진행률로 센다
               status: child.doneOn && child.doneOn >= date ? 'ACTIVE' : child.status,
               percent: processPercentBefore(child, date),
+            })),
+        );
+        return ratio === null ? null : processPercent(ratio);
+      }
+      if (measure === 'STUDIES') {
+        const ratio = processStudyRatio(
+          studies
+            .filter(({ goalId }) => goalId === id)
+            .map(({ status, doneOn, total, logs }) => ({
+              status: doneOn && doneOn >= date ? 'ACTIVE' : status,
+              percent: processProgress(
+                total,
+                logs.filter((log) => log.date < date),
+              ).percent,
             })),
         );
         return ratio === null ? null : processPercent(ratio);

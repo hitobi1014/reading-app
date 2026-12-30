@@ -9,6 +9,7 @@ import { createApp } from '../app.js';
 import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processToday } from '../tasks/task-date.js';
+import { processSchedule } from './study-progress.js';
 
 const createdUserIds: string[] = [];
 let app: NestExpressApplication;
@@ -88,6 +89,8 @@ test('교재는 YES24의 정보와 함께, 어학은 전체 분량 없이 등록
     percent: 0,
     dayCount: 0,
     lastLogOn: null,
+    pace: 'EARLY',
+    quota: { amount: 1, days: 2 },
     logs: [],
   });
 
@@ -280,4 +283,70 @@ test('같은 기록을 다시 보내도 한 번만 저장한다', async () => {
   // 다른 공부의 기록을 덮어쓰지 않는다
   const otherId = await create('/studies', TEXTBOOK);
   assert.equal((await request('POST', `/studies/${otherId}/logs`, log)).status, 409);
+});
+
+test('목표일까지 할 분량을 어제까지의 기록으로 계산하고, 프로젝트와 같은 기준으로 판단한다', () => {
+  const today = new Date('2026-12-30');
+  const processDate = (days: number) => new Date(today.getTime() + days * DAY);
+  const processResult = (total: number | null, dueDays: number | null, logs: [days: number, start: number, end: number][], status = 'ACTIVE') =>
+    processSchedule(
+      {
+        status: status as 'ACTIVE',
+        total,
+        startOn: processDate(-20),
+        dueOn: dueDays === null ? null : processDate(dueDays),
+        logs: logs.map(([days, startValue, endValue]) => ({ date: processDate(days), startValue, endValue }) as never),
+      },
+      today,
+    );
+
+  // 남은 300쪽을 오늘과 목표일까지 넣어 25일에 나눈다
+  assert.deepEqual(processResult(400, 24, [[-1, 1, 100]]), { pace: 'LATE', quota: { amount: 12, days: 1 } });
+  assert.deepEqual(processResult(8, 11, [[-1, 1, 4]]), { pace: 'LATE', quota: { amount: 1, days: 3 } });
+  // 나누어떨어지지 않으면 목표일을 넘기지 않게 하루는 올리고 며칠은 내린다
+  assert.deepEqual(processResult(30, 9, [[-1, 1, 15]]).quota, { amount: 2, days: 1 });
+  assert.deepEqual(processResult(8, 21, [[-1, 1, 4]]).quota, { amount: 1, days: 5 });
+  assert.deepEqual(processResult(8, 0, [[-1, 1, 7]]).quota, { amount: 1, days: 1 });
+  // 오늘 기록해도 오늘 분량은 그대로다
+  assert.deepEqual(processResult(400, 24, [[-1, 1, 100], [0, 101, 150]]).quota, { amount: 12, days: 1 });
+  // 다 했으면 할 분량이 없다
+  assert.deepEqual(processResult(8, 11, [[0, 1, 8]]), { pace: 'ON_TRACK', quota: null });
+  assert.deepEqual(processResult(8, -1, [[-1, 1, 4]]), { pace: 'OVERDUE', quota: null });
+  assert.deepEqual(processResult(null, -1, []), { pace: 'OVERDUE', quota: null });
+  assert.deepEqual(processResult(8, 11, [[-14, 1, 4]]).pace, 'STOPPED');
+  for (const [total, dueDays, status] of [[null, 11, 'ACTIVE'], [8, null, 'ACTIVE'], [8, 11, 'PAUSED'], [8, -1, 'DONE']] as const) {
+    assert.deepEqual(processResult(total, dueDays, [[-1, 1, 4]], status), { pace: null, quota: null });
+  }
+});
+
+test('공부 기록은 연결한 프로젝트의 활동으로 남고, 고치거나 지우면 함께 바뀐다', async () => {
+  const { userId, request, create } = await processUser();
+  const processGoal = (title: string) => create('/goals', { title, startOn: processDay(-40), dueOn: processDay(60) });
+  const [goalId, otherId] = [await processGoal('학사'), await processGoal('이직')];
+  const id = await create('/studies', { ...TEXTBOOK, goalId });
+  const processEvents = async () =>
+    (await prisma.activityEvent.findMany({ where: { userId } })).map((event) => [
+      event.type,
+      event.refId,
+      event.date.toISOString().slice(0, 10),
+      event.goalId,
+    ]);
+  const processPace = async () => (await (await request('GET', `/goals/${goalId}`)).json()).pace;
+  assert.equal(await processPace(), 'STOPPED');
+
+  const logId = await create(`/studies/${id}/logs`, { date: processDay(-1), memo: '1장' });
+  assert.deepEqual(await processEvents(), [['STUDY', logId, processDay(-1), goalId]]);
+  // 할 일로 재는 프로젝트는 진행률 없이 활동만 센다
+  const goal = await (await request('GET', `/goals/${goalId}`)).json();
+  assert.deepEqual([goal.pace, goal.percent, goal.studyCount], [null, null, 1]);
+
+  assert.equal((await request('PATCH', `/studies/${id}/logs/${logId}`, { date: processDay(-2) })).status, 204);
+  assert.equal((await request('PATCH', `/studies/${id}`, { goalId: otherId })).status, 204);
+  assert.deepEqual(await processEvents(), [['STUDY', logId, processDay(-2), otherId]]);
+  assert.equal((await request('DELETE', `/studies/${id}/logs/${logId}`)).status, 204);
+  assert.deepEqual(await processEvents(), []);
+
+  await create(`/studies/${id}/logs`, { date: processDay(0), memo: '2장' });
+  assert.equal((await request('DELETE', `/studies/${id}`)).status, 204);
+  assert.deepEqual(await processEvents(), []);
 });

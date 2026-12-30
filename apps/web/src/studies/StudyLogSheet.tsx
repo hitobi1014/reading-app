@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import { PENDING_TEXT, processCancel, processSend } from '@/offline';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
-import { MAX_TOTAL, processCount, processLink, processRangeText, processStudyRequest, type Study, type StudyLog } from './study';
+import { MAX_TOTAL, processCount, processLink, processRangeText, processStudyRequest, STUDY_STATUSES, type Study, type StudyLog } from './study';
 
 type Props = {
   study: Study;
@@ -61,8 +62,9 @@ export const StudyLogSheet = ({ study, log, onClose, onChanged }: Props) => {
   const isFuture = date > today;
   const canSave = !isSending && !isTypingDate && !isFuture && noteUrl !== undefined && (!rangeError || isEmpty);
 
-  /** logId는 방금 쓴 기록. 상태만 바꿨으면 없다 */
-  const handleUndo = async (logId?: string) => {
+  /** logId는 방금 쓴 기록, pendingId는 연결이 안 돼 기기에 저장한 기록. 상태만 바꿨으면 logId가 없다 */
+  const handleUndo = async (logId?: string, pendingId?: string) => {
+    if (pendingId && processCancel(pendingId)) return onChanged({ text: '되돌렸어요.' });
     const { status, startOn, doneOn } = study;
     const deleted = logId ? await processStudyRequest('DELETE', `/${study.id}/logs/${logId}`) : null;
     const response =
@@ -78,12 +80,22 @@ export const StudyLogSheet = ({ study, log, onClose, onChanged }: Props) => {
     const response = log
       ? await processStudyRequest('PATCH', `/${study.id}/logs/${log.id}`, body)
       : isEmpty
-        ? await processStudyRequest('PATCH', `/${study.id}`, { status })
-        : await processStudyRequest('POST', `/${study.id}/logs`, { ...body, status });
+        ? await processSend('PATCH', `/api/studies/${study.id}`, {
+            body: { status, doneOn: status === 'DONE' ? today : null },
+            label: `‘${study.title}’ ${STUDY_STATUSES.find(({ value }) => value === status)!.label}`,
+          })
+        : await processSend('POST', `/api/studies/${study.id}/logs`, {
+            body: { ...body, status },
+            label: `‘${study.title}’ ${end === null ? '공부 기록' : processRangeText({ startValue: start, endValue: end }, study.unit)}`,
+          });
     if (response?.ok) {
-      const logId: string | undefined = !log && !isEmpty ? (await response.json()).id : undefined;
+      const isPending = response.status === 202;
+      const id: string | undefined = isPending || (!log && !isEmpty) ? (await response.json()).id : undefined;
       onClose();
-      return onChanged({ text: notice, onUndo: log ? undefined : () => handleUndo(logId) });
+      return onChanged({
+        text: isPending ? `${notice} ${PENDING_TEXT}` : notice,
+        onUndo: log ? undefined : () => handleUndo(isEmpty ? undefined : id, isPending ? id : undefined),
+      });
     }
     setMessage(
       response?.status === 404 || response?.status === 400

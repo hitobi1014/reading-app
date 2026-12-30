@@ -14,6 +14,7 @@ import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processPendingTasks, processSendDone, processToday, type Task } from '@/tasks/task';
+import { GoalStudies } from '@/studies/GoalStudies';
 import { TaskList } from '@/tasks/TaskList';
 import {
   type GoalDetail,
@@ -122,6 +123,7 @@ export const GoalPage = () => {
   const subgoals = goal && !goal.parent && <Subgoals goal={goal} onSaved={handleSubgoalSaved} />;
   const processEmptyText = () => {
     if (goal?.measure === 'SUBGOALS') return '하위 프로젝트를 추가해 주세요';
+    if (goal?.measure === 'STUDIES') return goal.studyCount ? '공부에 전체 분량을 써 주세요' : '공부를 연결해 주세요';
     return goal && processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음';
   };
 
@@ -195,6 +197,9 @@ export const GoalPage = () => {
                 (subgoalCount.count === subgoalCount.doneCount
                   ? `하위 프로젝트 ${subgoalCount.count}개를 모두 끝냈어요.`
                   : `하위 프로젝트는 ${subgoalCount.count}개 중 ${subgoalCount.doneCount}개를 끝냈어요. 진행률은 그 평균이에요.`)}
+              {goal.measure === 'STUDIES' &&
+                goal.percent !== null &&
+                `공부는 ${goal.studyCount}개 중 ${goal.doneStudyCount}개를 끝냈어요. 진행률은 그 평균이에요.`}
               {goal.measure === 'TASKS' &&
                 goal.percent !== null &&
                 `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
@@ -300,6 +305,7 @@ export const GoalPage = () => {
                   )}
                 </CardContent>
               </Card>
+              <GoalStudies key={`studies-${goal.id}`} goal={goal} />
               <GoalBooks key={goal.id} goalId={goal.id} />
               {goal.memo && (
                 <Card>

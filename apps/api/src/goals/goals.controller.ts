@@ -21,6 +21,7 @@ import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
 import { UUID } from '../client-id.js';
+import { processProgress as processStudyProgress, processStudyRatio } from '../studies/study-progress.js';
 import { processProgress, processSubgoalRatio } from './goal-progress.js';
 
 const MAX_TITLE_LENGTH = 100;
@@ -63,7 +64,7 @@ const processMilestoneInput = (body: unknown, goal: Goal, current?: Milestone) =
 
 const processLog = ({ date, value }: GoalLog) => ({ date: date.toISOString().slice(0, 10), value });
 
-// 할 일이나 하위 프로젝트로 재면 숫자에만 쓰는 값은 비운다
+// 할 일이나 하위 프로젝트, 공부로 재면 숫자에만 쓰는 값은 비운다
 const processMeasureInput = (body: unknown, parentId: string | null | undefined, current?: Goal) => {
   const input = (body ?? {}) as {
     measure?: unknown;
@@ -76,7 +77,7 @@ const processMeasureInput = (body: unknown, parentId: string | null | undefined,
   const picked = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
   // 하위 프로젝트는 더 나눌 수 없어서 하위 프로젝트로 잴 수 없다
   const measure = parentId && picked === 'SUBGOALS' ? 'TASKS' : picked;
-  if (measure === 'TASKS' || measure === 'SUBGOALS')
+  if (measure === 'TASKS' || measure === 'SUBGOALS' || measure === 'STUDIES')
     return { measure, unit: null, startValue: null, targetValue: null, bodyPurpose: null } as const;
   if (measure !== 'NUMBER' && !processIsBodyMeasure(measure)) throw new BadRequestException('재는 방식이 올바르지 않습니다');
 
@@ -163,7 +164,7 @@ export class GoalsController {
   /** 하위 프로젝트의 진행률과 활동이 상위에 들어가므로, 상위를 볼 때는 하위도 함께 넘긴다 */
   private async processGoals(goals: GoalWithParent[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
-    const [tasks, activities, logs, milestones, bodyLogs] = await Promise.all([
+    const [tasks, activities, logs, milestones, studies, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
@@ -177,6 +178,7 @@ export class GoalsController {
         where: { goalId: where.goalId },
         orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
       }),
+      this.prisma.study.findMany({ where, include: { logs: true } }),
       goals.some(({ measure }) => processIsBodyMeasure(measure))
         ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }).then((logs) => logs.map(processFillFat))
         : [],
@@ -189,12 +191,16 @@ export class GoalsController {
       const bodyLog = metric && bodyLogs.find((log) => log[metric.field] !== null);
       const currentValue =
         (metric ? bodyLog?.[metric.field] : logs.find(({ goalId }) => goalId === goal.id)?.value) ?? startValue;
+      const goalStudies = studies
+        .filter(({ goalId }) => goalId === goal.id)
+        .map(({ status, total, logs }) => ({ status, percent: processStudyProgress(total, logs).percent }));
       const activityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
       // 몸 기록은 여러 프로젝트가 함께 쓰므로 활동 기록에 프로젝트가 적혀 있지 않다
       const lastActivityOn = bodyLog && (!activityOn || bodyLog.date > activityOn) ? bodyLog.date : activityOn;
       const processRatio = () => {
         if (measure === 'TASKS') return count ? count.doneAt / count._all : null;
         if (measure === 'SUBGOALS') return null;
+        if (measure === 'STUDIES') return processStudyRatio(goalStudies);
         return (currentValue! - startValue!) / (targetValue! - startValue!);
       };
       const result = {
@@ -211,6 +217,9 @@ export class GoalsController {
         dueOn: goal.dueOn.toISOString().slice(0, 10),
         taskCount: count?._all ?? 0,
         doneCount: count?.doneAt ?? 0,
+        /** 그만둔 공부는 세지 않는다 */
+        studyCount: goalStudies.filter(({ status }) => status !== 'DROPPED').length,
+        doneStudyCount: goalStudies.filter(({ status }) => status === 'DONE').length,
         milestones: milestones
           .filter(({ goalId }) => goalId === goal.id)
           .map(({ id, title, dueOn }) => ({ id, title, dueOn: dueOn.toISOString().slice(0, 10) })),
