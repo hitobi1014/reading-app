@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, Clock, Flag, GripVertical, Repeat, Search } from 'lucide-react';
+import { Check, Clock, CornerDownRight, Flag, GripVertical, Repeat, Search } from 'lucide-react';
 
 /** 사용 방법에 넣는 작은 화면 그림의 한 줄 */
 const Row = ({ children }: { children: ReactNode }) => (
@@ -161,6 +161,26 @@ export const PAGE_GUIDES = {
       ),
       title: '할 일을 연결하면 진행률이 올라요',
       text: '일정보다 빠른지 늦은지도 함께 알려 드려요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <Flag className="text-primary" />
+            졸업하기
+          </Row>
+          <Row>
+            <CornerDownRight className="text-muted-foreground" />
+            3-1학기
+          </Row>
+          <Row>
+            <CornerDownRight className="text-muted-foreground" />
+            3-2학기
+          </Row>
+        </>
+      ),
+      title: '긴 프로젝트는 하위 프로젝트로 나눠요',
+      text: '한 학기처럼 기간이 있으면 하위 프로젝트, 시험일처럼 날짜 하나면 중간 목표예요.',
     },
     {
       picture: (
