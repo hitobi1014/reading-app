@@ -9,7 +9,7 @@ import { createApp } from '../app.js';
 import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { processToday } from '../tasks/task-date.js';
-import { processProgress } from './goal-progress.js';
+import { processNumberQuota, processProgress } from './goal-progress.js';
 
 type Task = {
   id: string;
@@ -33,6 +33,7 @@ type Goal = {
   tasks: Task[];
   milestones: { id: string; title: string; dueOn: string }[];
   currentValue: number | null;
+  quota: { amount: number; days: number } | null;
   logs: { date: string; value: number }[];
 };
 
@@ -114,6 +115,34 @@ test('기획서의 예시와 경계에서 진행률과 판단이 맞다', () => 
     assert.deepEqual([result.percent, result.pace], [percent, pace], `${elapsed}일, ${ratio}`);
     assert.equal(processProgress({ ...goal, status: 'PAUSED' }, ratio, null, processDay(elapsed)).pace, null);
   }
+});
+
+test('목표일까지 할 분량을 남은 날로 나누고, 줄이는 목표와 소수도 센다', () => {
+  const today = new Date('2026-12-30');
+  const processQuota = (startValue: number, targetValue: number, before: number, current: number, dueDays: number, startDays = -20, status = 'ACTIVE') => {
+    const processDay = (days: number) => new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
+    const goal = { status: status as 'ACTIVE', startOn: processDay(startDays), dueOn: processDay(dueDays), startValue, targetValue };
+    return processNumberQuota(goal, before, current, today);
+  };
+
+  // 남은 300을 오늘과 목표일까지 넣어 25일에 나눈다. 오늘 기록해도 그대로다
+  assert.deepEqual(processQuota(0, 400, 100, 100, 24), { amount: 12, days: 1 });
+  assert.deepEqual(processQuota(0, 400, 100, 150, 24), { amount: 12, days: 1 });
+  assert.deepEqual(processQuota(0, 30, 15, 15, 9), { amount: 2, days: 1 });
+  // 80kg에서 72kg으로, 1보다 적게 남으면 남은 만큼만
+  assert.deepEqual(processQuota(80, 72, 78, 78, 71), { amount: 1, days: 12 });
+  assert.deepEqual(processQuota(80, 72, 72.3, 72.3, 9), { amount: 0.3, days: 10 });
+  // 소수 계산의 오차로 하루치가 늘지 않는다
+  assert.deepEqual(processQuota(0, 30.3, 0.3, 0.3, 9), { amount: 3, days: 1 });
+  // 시작 전이면 시작일부터 나눈다
+  assert.deepEqual(processQuota(0, 100, 0, 0, 19, 10), { amount: 10, days: 1 });
+  // 어제 목표를 넘겼다가 오늘 되돌아왔다
+  assert.deepEqual(processQuota(80, 72, 71, 73, 9), { amount: 1, days: 10 });
+  // 다 했거나 목표일이 지났거나 쉬는 중이면 없다
+  assert.equal(processQuota(0, 100, 50, 100, 9), null);
+  assert.equal(processQuota(80, 72, 73, 71, 9), null);
+  assert.equal(processQuota(0, 100, 50, 50, -1), null);
+  assert.equal(processQuota(0, 100, 50, 50, 9, -20, 'PAUSED'), null);
 });
 
 test('연결한 할 일로 진행률을 재고, 반복 할 일은 보여 주기만 한다', async () => {
@@ -237,6 +266,8 @@ test('숫자로 재는 프로젝트는 가장 최근 날짜의 값으로 진행�
   assert.equal((await processSave(-7, 79.456)).status, 204);
   const goal = await processGoal(cookie, id);
   assert.deepEqual([goal.currentValue, goal.percent, goal.elapsedPercent, goal.pace], [77, 38, 50, 'LATE']);
+  // 오늘의 77이 아니라 지난주의 79.46에서 72까지 7.46을 51일에 나눈다
+  assert.deepEqual(goal.quota, { amount: 1, days: 6 });
   assert.deepEqual(goal.logs, [{ date: processDays(0), value: 77 }, { date: processDays(-7), value: 79.46 }]);
   assert.equal(await prisma.activityEvent.count({ where: { userId, type: 'GOAL_LOG', goalId: id } }), 2);
 

@@ -22,7 +22,7 @@ import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
 import { UUID } from '../client-id.js';
 import { processProgress as processStudyProgress, processStudyRatio } from '../studies/study-progress.js';
-import { processProgress, processSubgoalRatio } from './goal-progress.js';
+import { processNumberQuota, processProgress, processSubgoalRatio } from './goal-progress.js';
 
 const MAX_TITLE_LENGTH = 100;
 const MAX_MEMO_LENGTH = 5000;
@@ -164,13 +164,20 @@ export class GoalsController {
   /** 하위 프로젝트의 진행률과 활동이 상위에 들어가므로, 상위를 볼 때는 하위도 함께 넘긴다 */
   private async processGoals(goals: GoalWithParent[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
-    const [tasks, activities, logs, milestones, studies, bodyLogs] = await Promise.all([
+    const today = processToday();
+    const [tasks, activities, logs, logsBefore, milestones, studies, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
       // 프로젝트마다 가장 최근 기록 하나
       this.prisma.goalLog.findMany({
         where: { goalId: where.goalId },
+        orderBy: { date: 'desc' },
+        distinct: ['goalId'],
+      }),
+      // 오늘 할 분량은 어제까지의 기록으로 센다
+      this.prisma.goalLog.findMany({
+        where: { goalId: where.goalId, date: { lt: today } },
         orderBy: { date: 'desc' },
         distinct: ['goalId'],
       }),
@@ -183,7 +190,6 @@ export class GoalsController {
         ? this.prisma.bodyLog.findMany({ where: { userId }, orderBy: { date: 'desc' } }).then((logs) => logs.map(processFillFat))
         : [],
     ]);
-    const today = processToday();
     const results = goals.map((goal) => {
       const count = tasks.find(({ goalId }) => goalId === goal.id)?._count;
       const { measure, startValue, targetValue } = goal;
@@ -229,6 +235,11 @@ export class GoalsController {
         targetValue,
         bodyPurpose: goal.bodyPurpose,
         currentValue: startValue === null ? null : currentValue,
+        /** 목표일까지 days일마다 할 분량. 숫자로 재는 프로젝트에만 있다 */
+        quota:
+          measure === 'NUMBER'
+            ? processNumberQuota(goal, logsBefore.find(({ goalId }) => goalId === goal.id)?.value ?? startValue!, currentValue!, today)
+            : null,
         ...processProgress(goal, processRatio(), lastActivityOn, today),
       };
       return { goal, result, lastActivityOn };

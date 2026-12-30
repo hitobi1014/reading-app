@@ -1,4 +1,4 @@
-import type { GoalRef } from '@/goals/goal';
+import { type GoalRef, processValueText } from '@/goals/goal';
 import { processPending, processRequest } from '@/offline';
 
 export type Study = {
@@ -85,8 +85,8 @@ export const processRangeText = ({ startValue, endValue }: Pick<StudyLog, 'start
 };
 
 /** 하루 12쪽, 3일에 1챕터 */
-export const processQuotaText = ({ amount, days }: { amount: number; days: number }, unit: string) =>
-  `${days === 1 ? '하루' : `${days}일에`} ${amount}${unit}`;
+export const processQuotaText = ({ amount, days }: { amount: number; days: number }, unit: string | null) =>
+  `${days === 1 ? '하루' : `${days}일에`} ${processValueText(amount, unit)}`;
 
 /** 48일 동안 21일 공부했어요. 끝낸 공부에만 쓴다 */
 export const processDoneText = ({ startOn, doneOn, dayCount }: Study) => {

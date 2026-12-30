@@ -15,6 +15,7 @@ import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processPendingTasks, processSendDone, processToday, type Task } from '@/tasks/task';
 import { GoalStudies } from '@/studies/GoalStudies';
+import { processQuotaText } from '@/studies/study';
 import { TaskList } from '@/tasks/TaskList';
 import {
   type GoalDetail,
@@ -116,6 +117,8 @@ export const GoalPage = () => {
   const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
 
+  const leftDays = goal && (Date.parse(goal.dueOn) - Date.parse(processToday())) / 86_400_000;
+
   const children = goal?.children ?? [];
   const unfinished = children.filter(processIsOpen);
   const subgoalCount = processSubgoalCount(children);
@@ -204,6 +207,16 @@ export const GoalPage = () => {
                 goal.percent !== null &&
                 `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
             </p>
+            {goal.quota && (
+              <div className="grid gap-1 border-t pt-4">
+                <p className="text-lg font-semibold">
+                  {processQuotaText(goal.quota, goal.unit)}씩 {goal.targetValue! > goal.startValue! ? '하면' : '줄이면'} 돼요
+                </p>
+                <p className="text-muted-foreground">
+                  {leftDays ? `목표일까지 ${leftDays}일 남았어요.` : '오늘이 목표일이에요.'}
+                </p>
+              </div>
+            )}
             {isBehind && next && <p>다음으로 ‘{next.title}’부터 해 보세요.</p>}
             {isAllDone && (
               <div className="grid gap-3 border-t pt-4">

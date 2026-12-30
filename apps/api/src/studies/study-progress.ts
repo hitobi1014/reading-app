@@ -1,5 +1,5 @@
 import type { Study, StudyLog } from '../generated/prisma/client.js';
-import { processPercent, processProgress as processGoalProgress } from '../goals/goal-progress.js';
+import { processPercent, processProgress as processGoalProgress, processQuota } from '../goals/goal-progress.js';
 import { DAY } from '../tasks/task-date.js';
 
 /** 저장하지 않고 기록에서 매번 계산한다. 같은 구간을 다시 공부해도 한 번만 센다 */
@@ -43,12 +43,7 @@ export const processSchedule = (
     total,
     logs.filter(({ date }) => date < today),
   );
-  const remaining = total - before.doneCount;
-  const days = (dueOn.getTime() - today.getTime()) / DAY + 1;
-  // days일마다 amount만큼 하면 목표일까지 끝난다
-  const quota =
-    remaining >= days ? { amount: Math.ceil(remaining / days), days: 1 } : { amount: 1, days: Math.floor(days / remaining) };
-  return { pace, quota };
+  return { pace, quota: processQuota(total - before.doneCount, (dueOn.getTime() - today.getTime()) / DAY + 1) };
 };
 
 /** 연결한 공부 진행률의 평균. 끝낸 것은 100%로 세고, 그만둔 것과 전체 분량이 없는 것은 뺀다 */

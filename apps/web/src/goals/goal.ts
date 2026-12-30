@@ -21,6 +21,8 @@ export type Goal = {
   startValue: number | null;
   targetValue: number | null;
   currentValue: number | null;
+  /** 숫자로 재는 프로젝트를 목표일까지 끝내려면 days일마다 할 분량. 전에 기기에 저장해 둔 것에는 없을 수 있다 */
+  quota?: { amount: number; days: number } | null;
   /** 체성분으로 잴 때 고른 목적: 다이어트, 린매스업, 벌크업 */
   bodyPurpose: 'CUT' | 'LEAN' | 'BULK' | null;
   /** 날짜 순서 */

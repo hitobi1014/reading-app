@@ -1,5 +1,6 @@
 import { CornerDownRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { processQuotaText } from '@/studies/study';
 import {
   type Goal,
   processGoalLabel,
@@ -31,6 +32,7 @@ export const GoalRow = ({ goal, children = [], under }: Props) => {
     if (processIsWaiting(goal)) return `${processLongDate(goal.startOn)}부터`;
     const { count, doneCount } = processSubgoalCount(children);
     const texts = [`${processLongDate(goal.dueOn)}까지`];
+    if (goal.quota) texts.unshift(`${processQuotaText(goal.quota, goal.unit)}씩`);
     if (processHasTarget(goal)) texts.unshift(processNumberText(goal));
     else if (goal.measure === 'SUBGOALS') texts.unshift(count ? `하위 프로젝트 ${doneCount}/${count}개` : '하위 프로젝트를 추가해 주세요');
     else if (goal.measure === 'STUDIES') texts.unshift(goal.studyCount ? `공부 ${goal.doneStudyCount}/${goal.studyCount}개` : '공부를 연결해 주세요');
