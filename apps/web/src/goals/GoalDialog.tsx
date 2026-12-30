@@ -7,13 +7,26 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
+import { GoalPicker } from '@/tasks/GoalPicker';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { processToday } from '@/tasks/task';
-import { type Goal, GOAL_STATUSES, processAddMonths, processGoalRequest, processNumber } from './goal';
+import {
+  type Goal,
+  GOAL_STATUSES,
+  type GoalDetail,
+  processAddMonths,
+  processGoalRequest,
+  processIsOpen,
+  processLongDate,
+  processNumber,
+} from './goal';
+import { SubgoalConnect } from './SubgoalConnect';
 
 type Props = {
   /** 없으면 새 프로젝트를 추가한다 */
-  goal?: Goal;
+  goal?: GoalDetail;
+  /** 새 프로젝트를 이 프로젝트의 하위로 추가한다 */
+  parent?: Goal;
   onClose: () => void;
   onSaved: (id: string) => void;
 };
@@ -22,16 +35,19 @@ const MAX_MEMO_LENGTH = 5000;
 
 const MEASURES = [
   { value: 'TASKS', label: '끝낸 할 일' },
+  { value: 'SUBGOALS', label: '하위 프로젝트' },
   { value: 'WEIGHT', label: '체성분' },
   { value: 'NUMBER', label: '다른 숫자' },
 ] as const;
 
-export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
+export const GoalDialog = ({ goal, parent: defaultParent, onClose, onSaved }: Props) => {
   const [title, setTitle] = useState(goal?.title ?? '');
   const [memo, setMemo] = useState(goal?.memo ?? '');
   const [status, setStatus] = useState(goal?.status ?? 'ACTIVE');
-  const [startOn, setStartOn] = useState(goal?.startOn ?? processToday());
-  const [dueOn, setDueOn] = useState(goal?.dueOn ?? processAddMonths(processToday(), 3));
+  const [startOn, setStartOn] = useState(goal?.startOn ?? defaultParent?.startOn ?? processToday());
+  const [dueOn, setDueOn] = useState(goal?.dueOn ?? defaultParent?.dueOn ?? processAddMonths(processToday(), 3));
+  const [parent, setParent] = useState(goal?.parent ?? defaultParent ?? null);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [measure, setMeasure] = useState(goal?.measure ?? 'TASKS');
   const [startText, setStartText] = useState(goal?.startValue?.toString() ?? '');
   const [targetText, setTargetText] = useState(goal?.targetValue?.toString() ?? '');
@@ -44,6 +60,12 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
   const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
+  const children = goal?.children ?? [];
+  const unfinishedCount = children.filter(processIsOpen).length;
+  // 하위가 있거나 이미 그렇게 재고 있을 때만 하위 프로젝트로 재는 것을 고를 수 있다
+  const canUseSubgoals = !parent && (children.length > 0 || goal?.measure === 'SUBGOALS');
+  const measures = MEASURES.filter(({ value }) => value !== 'SUBGOALS' || canUseSubgoals);
+  const hasNumbers = measure !== 'TASKS' && measure !== 'SUBGOALS';
   const isPeriodWrong = dueOn <= startOn;
   const bodyMetric = BODY_METRICS.find((metric) => metric.measure === measure);
   const startValue = processNumber(startText);
@@ -52,12 +74,20 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
 
   const processInputMessage = () => {
     if (isPeriodWrong) return '목표일을 시작일보다 뒤로 골라 주세요.';
-    if (measure === 'TASKS') return '';
+    if (!hasNumbers) return '';
     if ((startText.trim() && startValue === null) || (targetText.trim() && targetValue === null))
       return '값은 77.5처럼 숫자로 써 주세요.';
     return startValue !== null && startValue === targetValue ? '목표 값을 시작 값과 다르게 써 주세요.' : '';
   };
   const inputMessage = processInputMessage();
+
+  const processPeriodNote = () => {
+    if (!parent || isPeriodWrong) return '';
+    if (startOn < parent.startOn) return `‘${parent.title}’의 시작일인 ${processLongDate(parent.startOn)}보다 일러요.`;
+    return dueOn > parent.dueOn ? `‘${parent.title}’의 목표일인 ${processLongDate(parent.dueOn)}보다 늦어요.` : '';
+  };
+  const periodNote = processPeriodNote();
+  const name = goal ? '프로젝트 수정' : defaultParent ? '하위 프로젝트 추가' : '프로젝트 추가';
   const canSave = !isSending && !isTypingStart && !isTypingDue && !inputMessage;
 
   // 체성분을 고르면 마지막으로 잰 값을 시작 값으로 채운다. 불러오지 못하면 직접 쓰면 된다
@@ -78,6 +108,11 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
     if (latest) setStartText(latest.toString());
   };
 
+  const handleParent = (value: Goal | null) => {
+    setParent(value);
+    if (value && measure === 'SUBGOALS') setMeasure('TASKS');
+  };
+
   const handlePurpose = (value: Goal['bodyPurpose']) => {
     setBodyPurpose(value);
     const purpose = BODY_PURPOSES.find((item) => item.value === value);
@@ -86,7 +121,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
 
   const processSave = async () => {
     if (!canSave) return;
-    if (!title.trim() || (measure !== 'TASKS' && (!startText.trim() || !targetText.trim()))) {
+    if (!title.trim() || (hasNumbers && (!startText.trim() || !targetText.trim()))) {
       setIsTried(true);
       return processFocusMissing();
     }
@@ -94,8 +129,8 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
       return setMessage(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있어요. 지금은 ${memo.length}자예요.`);
     }
     setIsSending(true);
-    const number = measure !== 'TASKS' && { unit, startValue, targetValue, bodyPurpose };
-    const body = { title, memo, status, startOn, dueOn, measure, ...number };
+    const number = hasNumbers && { unit, startValue, targetValue, bodyPurpose };
+    const body = { title, memo, status, startOn, dueOn, measure, parentId: parent?.id ?? null, ...number };
     const response = await processGoalRequest(goal ? 'PATCH' : 'POST', goal && `/${goal.id}`, body);
     if (response?.ok) return onSaved(goal ? goal.id : (await response.json()).id);
     setMessage(
@@ -124,8 +159,29 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
           (event.currentTarget as HTMLElement).focus();
         }}
       >
-        <DialogTitle>{goal ? '프로젝트 수정' : '프로젝트 추가'}</DialogTitle>
-        <div className="grid min-w-0 gap-4">
+        <DialogTitle>{name}</DialogTitle>
+        {defaultParent && (
+          <fieldset className="grid grid-cols-2 gap-1">
+            <legend className="sr-only">추가하는 방법</legend>
+            {[
+              { value: false, label: '새로 만들기' },
+              { value: true, label: '있는 프로젝트 연결' },
+            ].map(({ value, label }) => (
+              <label key={label} className={OPTION_CLASS}>
+                <input
+                  type="radio"
+                  name="goal-connect"
+                  className="sr-only"
+                  checked={isConnecting === value}
+                  onChange={() => setIsConnecting(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {isConnecting && <SubgoalConnect parent={defaultParent!} onSaved={onSaved} />}
+        <div className={isConnecting ? 'hidden' : 'grid min-w-0 gap-4'}>
           <div className="grid gap-1">
             <Input
               aria-label="프로젝트 이름"
@@ -160,6 +216,11 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
               ))}
             </fieldset>
           )}
+          {goal && goal.status !== 'DONE' && status === 'DONE' && unfinishedCount > 0 && (
+            <p className="text-p2">
+              아직 끝내지 않은 하위 프로젝트가 {unfinishedCount}개 있어요. 완료해도 그대로 남아서 계속할 수 있어요.
+            </p>
+          )}
           <dl className="flex flex-wrap gap-x-2 gap-y-4">
             <div className="grid content-start gap-1">
               <dt className="text-sm text-muted-foreground">시작일</dt>
@@ -192,10 +253,15 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
               </dd>
             </div>
           </dl>
+          {periodNote && (
+            <p className="text-p2">
+              {periodNote} 그대로 {goal ? '저장' : '추가'}할 수 있어요.
+            </p>
+          )}
           <div className="grid gap-3">
-            <fieldset className="grid grid-cols-3 gap-1">
+            <fieldset className={`grid gap-1 ${canUseSubgoals ? 'grid-cols-2' : 'grid-cols-3'}`}>
               <legend className="mb-1 text-sm text-muted-foreground">진행률을 재는 방법</legend>
-              {MEASURES.map(({ value, label }) => (
+              {measures.map(({ value, label }) => (
                 <label key={value} className={OPTION_CLASS}>
                   <input
                     type="radio"
@@ -208,6 +274,11 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
                 </label>
               ))}
             </fieldset>
+            {measure === 'SUBGOALS' && (
+              <p className="text-sm text-muted-foreground">
+                하위 프로젝트 진행률의 평균으로 재요. 완료한 것은 100%로 세고, 그만둔 것은 빼요.
+              </p>
+            )}
             {bodyMetric && (
               <fieldset className="grid grid-cols-4 gap-1">
                 <legend className="mb-1 text-sm text-muted-foreground">목적</legend>
@@ -242,7 +313,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
                 ))}
               </fieldset>
             )}
-            {measure !== 'TASKS' && (
+            {hasNumbers && (
               <div className={`grid gap-2 ${bodyMetric ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 {[
                   {
@@ -297,6 +368,23 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
               </div>
             )}
           </div>
+          {goal && (
+            <div className="grid justify-items-start gap-1">
+              <p className="text-sm text-muted-foreground">상위 프로젝트</p>
+              {children.length > 0 ? (
+                <p className="text-sm">하위 프로젝트가 있어서 다른 프로젝트의 하위로 넣을 수 없어요.</p>
+              ) : (
+                <div className="flex max-w-full items-center gap-1">
+                  <GoalPicker goal={parent} childId={goal.id} onChange={handleParent} />
+                  {parent && (
+                    <Button type="button" variant="ghost" className="px-3" onClick={() => setParent(null)}>
+                      연결 풀기
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <div className="rounded-md border border-input bg-card pt-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <LazyDescriptionField name="메모와 링크" description={memo} onChange={setMemo} />
           </div>
@@ -304,7 +392,7 @@ export const GoalDialog = ({ goal, onClose, onSaved }: Props) => {
             {inputMessage || message}
           </p>
           <Button type="button" disabled={!canSave} onClick={processSave} aria-keyshortcuts={SAVE_KEYS}>
-            {goal ? '바꾼 내용 저장' : '프로젝트 추가'}
+            {goal ? '바꾼 내용 저장' : name}
             <SaveShortcut />
           </Button>
         </div>

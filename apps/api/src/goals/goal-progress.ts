@@ -3,6 +3,14 @@ import { DAY } from '../tasks/task-date.js';
 
 export const processPercent = (ratio: number) => Math.round(Math.min(1, Math.max(0, ratio)) * 100);
 
+/** 하위 프로젝트 진행률의 평균. 완료한 것은 100%, 아직 잴 수 없는 것은 0%로 세고 그만둔 것은 뺀다 */
+export const processSubgoalRatio = (children: { status: Goal['status']; percent: number | null }[]) => {
+  const percents = children
+    .filter(({ status }) => status !== 'DROPPED')
+    .map(({ status, percent }) => (status === 'DONE' ? 100 : (percent ?? 0)));
+  return percents.length ? percents.reduce((sum, percent) => sum + percent, 0) / percents.length / 100 : null;
+};
+
 /**
  * 진행률과 잘 가고 있는지의 판단. 저장하지 않고 볼 때마다 계산한다.
  * ratio는 진행률을 잴 수 없으면 null, lastActivityOn은 이 목표로 마지막에 무언가 한 날

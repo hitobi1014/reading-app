@@ -1,17 +1,22 @@
 import { processRequest } from '@/offline';
-import type { Task } from '@/tasks/task';
+import { processToday, type Task } from '@/tasks/task';
+
+/** 다른 기록에 연결한 프로젝트. parent는 전에 기기에 저장해 둔 기록에는 없을 수 있다 */
+export type GoalRef = { id: string; title: string; parent?: { title: string } | null };
 
 export type Milestone = { id: string; title: string; dueOn: string };
 
 export type Goal = {
   id: string;
   title: string;
+  /** 하위 프로젝트일 때 상위 프로젝트 */
+  parent?: { id: string; title: string; startOn: string; dueOn: string } | null;
   memo: string | null;
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
-  /** TASKS는 끝낸 할 일, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
-  measure: 'TASKS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
+  /** TASKS는 끝낸 할 일, SUBGOALS는 하위 프로젝트의 평균, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
+  measure: 'TASKS' | 'SUBGOALS' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;
   startValue: number | null;
   targetValue: number | null;
@@ -22,13 +27,15 @@ export type Goal = {
   milestones: Milestone[];
   taskCount: number;
   doneCount: number;
-  /** 진행률에 넣을 할 일이 없으면 비어 있다 */
+  /** 진행률에 넣을 할 일이나 하위 프로젝트가 없으면 비어 있다 */
   percent: number | null;
   elapsedPercent: number;
   pace: string | null;
 };
 
 export type GoalDetail = Goal & {
+  /** 하위 프로젝트. 전에 기기에 저장해 둔 것에는 없을 수 있다 */
+  children?: Goal[];
   tasks: Task[];
   /** 최근 날짜부터 */
   logs: { date: string; value: number }[];
@@ -50,13 +57,39 @@ export const PACES: Record<string, { label: string; color: string }> = {
   OVERDUE: { label: '목표일 지남', color: 'text-p2' },
 };
 
+/** 시작일이 아직 오지 않은 하위 프로젝트 */
+export const processIsWaiting = ({ parent, status, startOn }: Goal) => !!parent && status === 'ACTIVE' && startOn > processToday();
+
 /** 진행 중이면 잘 가고 있는지, 아니면 지금의 상태 */
-export const processGoalLabel = ({ status, pace }: Goal) => {
+export const processGoalLabel = (goal: Goal) => {
+  const { status, pace } = goal;
+  if (processIsWaiting(goal)) return { label: '시작 전', color: 'text-muted-foreground' };
   if (status !== 'ACTIVE') return { label: GOAL_STATUSES.find(({ value }) => value === status)!.label, color: 'text-muted-foreground' };
   return pace ? PACES[pace] : null;
 };
 
 export const processIsOpen = ({ status }: Goal) => status === 'ACTIVE' || status === 'PAUSED';
+
+/** 하위 프로젝트는 어느 프로젝트의 하위인지 함께 쓴다 */
+export const processGoalName = ({ title, parent }: GoalRef) => (parent ? `${parent.title} › ${title}` : title);
+
+/** 상위의 평균에 들어가는 대로, 하위를 완료하면 100%이고 시작 전이면 0%로 보여 준다 */
+export const processGoalPercent = (goal: Goal) => {
+  if (goal.parent && goal.status === 'DONE') return 100;
+  return processIsWaiting(goal) ? (goal.percent ?? 0) : goal.percent;
+};
+
+/** 그만둔 것을 뺀 하위 프로젝트의 수와 그중 완료한 수 */
+export const processSubgoalCount = (children: Goal[]) => ({
+  count: children.filter(({ status }) => status !== 'DROPPED').length,
+  doneCount: children.filter(({ status }) => status === 'DONE').length,
+});
+
+/** 상위 프로젝트마다 하위를 모은다. 상위가 목록에 없는 하위는 따로 둔다 */
+export const processGoalTree = (goals: Goal[]) =>
+  goals
+    .filter(({ parent }) => !goals.some(({ id }) => id === parent?.id))
+    .map((goal) => ({ goal, children: goals.filter(({ parent }) => parent?.id === goal.id) }));
 
 const longFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
 

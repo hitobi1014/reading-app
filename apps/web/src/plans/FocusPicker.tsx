@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Goal, processGoalRequest } from '@/goals/goal';
+import { type Goal, processGoalName, processGoalRequest } from '@/goals/goal';
 import { type Habit, processFrequencyText, processHabitRequest, processIsEnded } from '@/habits/habit';
 import { LoadState } from '@/tasks/LoadState';
 import { MAX_FOCUS_COUNT } from './plan';
@@ -27,7 +27,7 @@ export const FocusPicker = ({ ids, onChange }: Props) => {
       name: '프로젝트',
       options: (loaded?.goals ?? [])
         .filter(({ id, status }) => status === 'ACTIVE' || ids.includes(id))
-        .map(({ id, title }) => ({ id, title, text: '' })),
+        .map((goal) => ({ id: goal.id, title: processGoalName(goal), text: '' })),
     },
     {
       name: '꾸준히',

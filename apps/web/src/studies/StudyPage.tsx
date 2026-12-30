@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { processGoalName } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processStudyRequest, STUDY_STATUSES, STUDY_TYPES, type StudyDetail, type StudyLog } from './study';
@@ -125,7 +126,7 @@ export const StudyPage = () => {
               >
                 <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
                 <span className="sr-only">연결한 프로젝트</span>
-                <span className="min-w-0 flex-1 wrap-anywhere">{shown.goal.title}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{processGoalName(shown.goal)}</span>
                 <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
               </Link>
             )}

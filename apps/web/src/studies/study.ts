@@ -1,3 +1,4 @@
+import type { GoalRef } from '@/goals/goal';
 import { processRequest } from '@/offline';
 
 export type Study = {
@@ -16,7 +17,7 @@ export type Study = {
   coverUrl: string | null;
   materialUrl: string | null;
   noteUrl: string | null;
-  goal: { id: string; title: string } | null;
+  goal: GoalRef | null;
   /** 겹친 곳을 한 번만 센 분량 */
   doneCount: number;
   /** 가장 멀리 한 곳 */

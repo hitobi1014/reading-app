@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
@@ -20,8 +21,10 @@ import {
   processGoalRequest,
   processHasTarget,
   processIsOpen,
+  processIsWaiting,
   processLongDate,
   processNumberText,
+  processSubgoalCount,
 } from './goal';
 import { GoalBooks } from './GoalBooks';
 import { GoalBar } from './GoalBar';
@@ -30,6 +33,7 @@ import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
 import { GoalLogs } from './GoalLogs';
 import { Milestones } from './Milestones';
+import { Subgoals } from './Subgoals';
 
 export const GoalPage = () => {
   const { id } = useParams();
@@ -39,6 +43,8 @@ export const GoalPage = () => {
   const [isFailed, setIsFailed] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  /** 하위 프로젝트 때문에 한 번 더 묻는 창 */
+  const [asking, setAsking] = useState<'COMPLETE' | 'MEASURE' | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
@@ -54,9 +60,12 @@ export const GoalPage = () => {
     if (loaded) setGoal({ ...loaded, tasks: processPendingTasks(loaded.tasks, ({ goal }) => goal?.id === id) });
   };
 
+  // 상위와 하위를 오갈 때는 화면이 그대로 남으므로 새로 불러온다
   useEffect(() => {
+    setGoal(null);
+    setNotice(null);
     void processLoad();
-  }, []);
+  }, [id]);
 
   const handleCheck = async (task: Task, isDone: boolean) => {
     const request = ++lastRequest.current;
@@ -71,13 +80,14 @@ export const GoalPage = () => {
     if (request === lastRequest.current) await processLoad();
   };
 
-  const handleComplete = async () => {
-    const response = await processGoalRequest('PATCH', `/${id}`, { status: 'DONE' });
-    setNotice({
-      text: response?.ok ? '프로젝트를 완료했어요.' : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.',
-    });
+  const processPatch = async (body: object, text: string) => {
+    setAsking(null);
+    const response = await processGoalRequest('PATCH', `/${id}`, body);
+    setNotice({ text: response?.ok ? text : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     if (response?.ok) await processLoad();
   };
+
+  const handleComplete = () => processPatch({ status: 'DONE' }, '프로젝트를 완료했어요.');
 
   const handleSaved = (text: string) => {
     setNotice({ text });
@@ -87,6 +97,11 @@ export const GoalPage = () => {
   const handleLogChanged = (changed: NoticeContent) => {
     setNotice(changed);
     void processLoad();
+  };
+
+  const handleSubgoalSaved = (text: string) => {
+    handleSaved(text);
+    if (goal?.measure === 'TASKS' && !goal.children?.length) setAsking('MEASURE');
   };
 
   const goalHabits = habits?.filter((habit) => habit.goal?.id === id && !processIsEnded(habit)) ?? [];
@@ -99,6 +114,16 @@ export const GoalPage = () => {
   // 날짜가 빠른 중간 목표의 할 일부터 권한다
   const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
+
+  const children = goal?.children ?? [];
+  const unfinished = children.filter(processIsOpen);
+  const subgoalCount = processSubgoalCount(children);
+  const isAllDone = goal?.status === 'ACTIVE' && subgoalCount.count > 0 && subgoalCount.count === subgoalCount.doneCount;
+  const subgoals = goal && !goal.parent && <Subgoals goal={goal} onSaved={handleSubgoalSaved} />;
+  const processEmptyText = () => {
+    if (goal?.measure === 'SUBGOALS') return '하위 프로젝트를 추가해 주세요';
+    return goal && processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음';
+  };
 
   // 나눈 뒤에는 중간 목표가 먼저, 나누기 전에는 바로 할 일이 보이게 한다
   const isDivided = !!goal?.milestones.length;
@@ -123,6 +148,17 @@ export const GoalPage = () => {
         </div>
         {goal && !isMissing && (
           <div className="grid gap-1">
+            {goal.parent && (
+              <Link
+                to={`/goals/${goal.parent.id}`}
+                onClick={() => scrollTo(0, 0)}
+                className="flex min-h-12 items-center gap-1.5 justify-self-start font-semibold text-primary"
+              >
+                <Target aria-hidden="true" className="size-5 shrink-0" />
+                <span className="sr-only">상위 프로젝트</span>
+                <span className="min-w-0 wrap-anywhere underline underline-offset-4">{goal.parent.title}</span>
+              </Link>
+            )}
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
@@ -140,7 +176,7 @@ export const GoalPage = () => {
           <Card aria-label="진행률" className="gap-4 px-4">
             <div className="flex items-baseline justify-between gap-3">
               {goal.percent === null ? (
-                <strong className="text-lg">{processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음'}</strong>
+                <strong className="text-lg">{processEmptyText()}</strong>
               ) : (
                 <strong className="text-5xl leading-none tabular-nums">{goal.percent}%</strong>
               )}
@@ -154,19 +190,32 @@ export const GoalPage = () => {
               {processHasTarget(goal) && `${processNumberText(goal)}. `}
               {goal.status === 'ACTIVE' && `기간은 ${goal.elapsedPercent}% 지났`}
               {goal.status === 'ACTIVE' && (processHasTarget(goal) || goal.percent === null ? '어요.' : '고, ')}
-              {!processHasTarget(goal) &&
+              {goal.measure === 'SUBGOALS' &&
+                goal.percent !== null &&
+                (subgoalCount.count === subgoalCount.doneCount
+                  ? `하위 프로젝트 ${subgoalCount.count}개를 모두 끝냈어요.`
+                  : `하위 프로젝트는 ${subgoalCount.count}개 중 ${subgoalCount.doneCount}개를 끝냈어요. 진행률은 그 평균이에요.`)}
+              {goal.measure === 'TASKS' &&
                 goal.percent !== null &&
                 `할 일은 ${goal.taskCount}개 중 ${goal.doneCount}개를 끝냈어요.`}
             </p>
             {isBehind && next && <p>다음으로 ‘{next.title}’부터 해 보세요.</p>}
-            {goal.pace === 'OVERDUE' && (
+            {isAllDone && (
+              <div className="grid gap-3 border-t pt-4">
+                <p>하위 프로젝트를 모두 끝냈어요. 이 프로젝트도 완료할까요?</p>
+                <Button type="button" onClick={handleComplete}>
+                  프로젝트 완료하기
+                </Button>
+              </div>
+            )}
+            {goal.pace === 'OVERDUE' && !isAllDone && (
               <div className="grid gap-3 border-t pt-4">
                 <p>목표일이 지났어요. 다 했으면 완료하고, 더 필요하면 기간을 늘려 주세요.</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
                     기간 늘리기
                   </Button>
-                  <Button type="button" onClick={handleComplete}>
+                  <Button type="button" onClick={() => (unfinished.length ? setAsking('COMPLETE') : handleComplete())}>
                     완료하기
                   </Button>
                 </div>
@@ -181,6 +230,7 @@ export const GoalPage = () => {
                   <BodyLogs goal={goal} onChanged={handleLogChanged} />
                 </Card>
               )}
+              {children.length > 0 && subgoals}
               {isDivided && milestones}
               <Card>
                 <CardHeader>
@@ -201,6 +251,7 @@ export const GoalPage = () => {
                 </CardContent>
               </Card>
               {!isDivided && milestones}
+              {!children.length && subgoals}
               {looseDone.length > 0 && (
                 <Card>
                   <CardHeader>
@@ -274,6 +325,56 @@ export const GoalPage = () => {
             handleSaved('바꾼 내용을 저장했어요.');
           }}
         />
+      )}
+      {asking === 'MEASURE' && (
+        <Dialog open onOpenChange={() => setAsking(null)}>
+          <DialogContent>
+            <DialogTitle>진행률 재는 방법을 바꿀까요?</DialogTitle>
+            <DialogDescription className="text-base">
+              지금은 끝낸 할 일로 재고 있어요. 바꾸면 하위 프로젝트 진행률의 평균이 이 프로젝트의 진행률이 돼요. 나중에
+              ‘수정’에서 바꿀 수 있어요.
+            </DialogDescription>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => setAsking(null)}>
+                그대로 두기
+              </Button>
+              <Button
+                type="button"
+                onClick={() => processPatch({ measure: 'SUBGOALS' }, '이제 하위 프로젝트의 평균으로 진행률을 재요.')}
+              >
+                바꾸기
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {asking === 'COMPLETE' && (
+        <Dialog open onOpenChange={() => setAsking(null)}>
+          <DialogContent>
+            <DialogTitle>이 프로젝트를 완료할까요?</DialogTitle>
+            <DialogDescription className="text-base">
+              아직 끝내지 않은 하위 프로젝트가 {unfinished.length}개 있어요. 완료해도 그대로 남아서 계속할 수 있어요.
+            </DialogDescription>
+            <ul className="divide-y rounded-md border bg-card">
+              {unfinished.map((child) => (
+                <li key={child.id} className="flex justify-between gap-3 px-4 py-3">
+                  <span className="min-w-0 font-semibold wrap-anywhere">{child.title}</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {processIsWaiting(child) ? '시작 전' : `${child.percent ?? 0}%`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => setAsking(null)}>
+                그대로 두기
+              </Button>
+              <Button type="button" onClick={handleComplete}>
+                완료하기
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>

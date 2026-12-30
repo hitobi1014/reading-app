@@ -18,7 +18,8 @@ import {
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { processClientId, processClientTime, UUID } from '../client-id.js';
-import { type Goal, type Milestone, Prisma, type Tag, type Task } from '../generated/prisma/client.js';
+import { GOAL_SELECT } from '../goals/goal-id.js';
+import { type Milestone, Prisma, type Tag, type Task } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processNextDate, processNowTime, processToday, SEOUL_OFFSET, TIME } from './task-date.js';
 
@@ -40,7 +41,7 @@ const REPEAT_RULES = [
 ];
 
 // 할 일과 함께 불러올 것
-export const TASK_INCLUDE = { tags: true, goal: true, milestone: true } as const;
+export const TASK_INCLUDE = { tags: true, goal: { select: GOAL_SELECT }, milestone: true } as const;
 // 중요도끼리 묶고, 그 안에서는 끌어서 정한 순서
 /** 순서를 바꿀 때 보낸 id 목록 */
 export const processOrderIds = (body: unknown) => {
@@ -75,14 +76,14 @@ export const processTask = ({
   postponeCount,
   repeatRule,
   doneAt,
-}: Task & { tags: Tag[]; goal: Goal | null; milestone: Milestone | null }) => ({
+}: Task & { tags: Tag[]; goal: Prisma.GoalGetPayload<{ select: typeof GOAL_SELECT }> | null; milestone: Milestone | null }) => ({
   id,
   title,
   description,
   checklist,
   priority,
   tags: tags.map(({ name }) => name),
-  goal: goal && { id: goal.id, title: goal.title },
+  goal,
   milestone: milestone && { id: milestone.id, title: milestone.title },
   date: date && date.toISOString().slice(0, 10),
   time,

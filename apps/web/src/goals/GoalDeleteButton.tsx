@@ -10,6 +10,8 @@ export const GoalDeleteButton = ({ goal, onDeleted }: Props) => {
     .filter(Boolean)
     .join('와 ');
 
+  const childCount = goal.children?.length ?? 0;
+
   const handleDelete = async () => {
     const response = await processGoalRequest('DELETE', `/${goal.id}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
@@ -36,6 +38,11 @@ export const GoalDeleteButton = ({ goal, onDeleted }: Props) => {
       name={goal.title}
       description={
         <>
+          {childCount > 0 && (
+            <strong className="mb-3 block text-foreground">
+              하위 프로젝트 {childCount}개는 지우지 않고 따로 있는 프로젝트로 남겨요.
+            </strong>
+          )}
           {deletedTogether && `${deletedTogether}도 함께 삭제돼요. `}
           연결한 할 일, 습관, 책은 지우지 않고 남겨요. 삭제한 프로젝트는 되돌릴 수 없어요.
         </>

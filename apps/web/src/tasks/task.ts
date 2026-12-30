@@ -1,3 +1,4 @@
+import type { GoalRef } from '@/goals/goal';
 import { processPending, processRequest, processSend } from '@/offline';
 
 /** 할 일을 나눈 작은 일 */
@@ -12,7 +13,7 @@ export type Task = {
   priority: number | null;
   tags: string[];
   /** 연결한 프로젝트 */
-  goal: { id: string; title: string } | null;
+  goal: GoalRef | null;
   /** 할 일을 묶은 중간 목표. 프로젝트 안에 있다 */
   milestone: { id: string; title: string } | null;
   date: string | null;

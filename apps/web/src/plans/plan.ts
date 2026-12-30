@@ -69,7 +69,7 @@ export type YearPlan = {
 export type CalendarPlan = {
   startOn: string;
   tasks: Task[];
-  goals: { id: string; title: string; startOn: string; dueOn: string; milestones: Milestone[] }[];
+  goals: { id: string; title: string; parent?: { title: string } | null; startOn: string; dueOn: string; milestones: Milestone[] }[];
 };
 
 export const MAX_FOCUS_COUNT = 3;

@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { processAddMonths } from '@/goals/goal';
+import { processAddMonths, processGoalName } from '@/goals/goal';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -35,11 +35,13 @@ export const CalendarPage = () => {
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? (startOn === thisMonth ? today : startOn);
   const tasks = plan?.tasks.filter(({ date }) => date === selected) ?? [];
-  const dues = (plan?.goals ?? []).flatMap(({ id, title, dueOn, milestones }) => [
-    ...(dueOn === selected ? [{ key: id, id, title, text: '프로젝트 목표일' }] : []),
+  const dues = (plan?.goals ?? []).flatMap(({ id, title, parent, dueOn, milestones }) => [
+    ...(dueOn === selected
+      ? [{ key: id, id, title: processGoalName({ id, title, parent }), text: '프로젝트 목표일' }]
+      : []),
     ...milestones
       .filter((item) => item.dueOn === selected)
-      .map((item) => ({ key: item.id, id, title: item.title, text: `${title}의 중간 목표` })),
+      .map((item) => ({ key: item.id, id, title: item.title, text: `${processGoalName({ id, title, parent })}의 중간 목표` })),
   ]);
 
   const handleMoveMonth = (step: number) => {

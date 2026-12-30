@@ -16,16 +16,21 @@ import {
 } from '@nestjs/common';
 import { BODY_METRICS, processFillFat, processIsBodyMeasure } from '../body/body-metrics.js';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
-import { BodyPurpose, type Goal, type GoalLog, GoalStatus, type Milestone } from '../generated/prisma/client.js';
+import { BodyPurpose, type Goal, type GoalLog, GoalStatus, type Milestone, type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE, TASK_ORDER } from '../tasks/tasks.controller.js';
-import { processProgress } from './goal-progress.js';
+import { UUID } from '../client-id.js';
+import { processProgress, processSubgoalRatio } from './goal-progress.js';
 
 const MAX_TITLE_LENGTH = 100;
 const MAX_MEMO_LENGTH = 5000;
 const MAX_UNIT_LENGTH = 10;
 const MAX_VALUE = 1_000_000_000;
+const GOAL_ORDER = [{ dueOn: 'asc' as const }, { createdAt: 'asc' as const }];
+const PARENT_INCLUDE = { parent: { select: { id: true, title: true, startOn: true, dueOn: true } } };
+
+type GoalWithParent = Prisma.GoalGetPayload<{ include: typeof PARENT_INCLUDE }>;
 
 const processIsStatus = (value: unknown): value is GoalStatus => Object.values(GoalStatus).some((status) => status === value);
 
@@ -58,8 +63,8 @@ const processMilestoneInput = (body: unknown, goal: Goal, current?: Milestone) =
 
 const processLog = ({ date, value }: GoalLog) => ({ date: date.toISOString().slice(0, 10), value });
 
-// 재는 방식이 할 일이면 숫자에만 쓰는 값은 비운다
-const processMeasureInput = (body: unknown, current?: Goal) => {
+// 할 일이나 하위 프로젝트로 재면 숫자에만 쓰는 값은 비운다
+const processMeasureInput = (body: unknown, parentId: string | null | undefined, current?: Goal) => {
   const input = (body ?? {}) as {
     measure?: unknown;
     unit?: unknown;
@@ -68,8 +73,11 @@ const processMeasureInput = (body: unknown, current?: Goal) => {
     bodyPurpose?: unknown;
   };
 
-  const measure = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
-  if (measure === 'TASKS') return { measure, unit: null, startValue: null, targetValue: null, bodyPurpose: null } as const;
+  const picked = input.measure === undefined ? (current?.measure ?? 'TASKS') : input.measure;
+  // 하위 프로젝트는 더 나눌 수 없어서 하위 프로젝트로 잴 수 없다
+  const measure = parentId && picked === 'SUBGOALS' ? 'TASKS' : picked;
+  if (measure === 'TASKS' || measure === 'SUBGOALS')
+    return { measure, unit: null, startValue: null, targetValue: null, bodyPurpose: null } as const;
   if (measure !== 'NUMBER' && !processIsBodyMeasure(measure)) throw new BadRequestException('재는 방식이 올바르지 않습니다');
 
   const unit = input.unit === undefined ? (current?.unit ?? null) : input.unit;
@@ -96,7 +104,7 @@ const processMeasureInput = (body: unknown, current?: Goal) => {
 };
 
 // 요청에 없는 값은 current에 있던 값을 그대로 쓴다
-const processGoalInput = (body: unknown, current?: Goal) => {
+const processGoalInput = (body: unknown, parentId: string | null | undefined, current?: Goal) => {
   const input = (body ?? {}) as {
     title?: unknown;
     memo?: unknown;
@@ -127,7 +135,7 @@ const processGoalInput = (body: unknown, current?: Goal) => {
     dueOn,
     // 완료한 프로젝트를 고쳐도 처음 완료한 날을 지킨다
     doneOn: status !== 'DONE' ? null : current?.status === 'DONE' ? current.doneOn : processToday(),
-    ...processMeasureInput(body, current),
+    ...processMeasureInput(body, parentId, current),
   };
 };
 
@@ -136,7 +144,24 @@ const processGoalInput = (body: unknown, current?: Goal) => {
 export class GoalsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async processGoals(goals: Goal[], userId: string) {
+  /** 상위 프로젝트로 고른 것이 규칙에 맞는지 확인한다. 보내지 않으면 undefined라서 전의 연결이 그대로 남는다 */
+  private async processParentId(body: unknown, userId: string, id?: string) {
+    const { parentId } = (body ?? {}) as { parentId?: unknown };
+    if (parentId === undefined || parentId === null) return parentId;
+    const parent =
+      typeof parentId === 'string' && UUID.test(parentId)
+        ? await this.prisma.goal.findUnique({ where: { id: parentId, userId } })
+        : null;
+    if (!parent) throw new BadRequestException('상위 프로젝트가 없습니다');
+    if (parent.id === id) throw new BadRequestException('자기 자신을 상위 프로젝트로 고를 수 없습니다');
+    if (parent.parentId) throw new BadRequestException('하위 프로젝트 아래에는 하위 프로젝트를 둘 수 없습니다');
+    if (id && (await this.prisma.goal.findFirst({ where: { parentId: id } })))
+      throw new BadRequestException('하위 프로젝트가 있는 프로젝트는 다른 프로젝트의 하위가 될 수 없습니다');
+    return parent.id;
+  }
+
+  /** 하위 프로젝트의 진행률과 활동이 상위에 들어가므로, 상위를 볼 때는 하위도 함께 넘긴다 */
+  private async processGoals(goals: GoalWithParent[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
     const [tasks, activities, logs, milestones, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
@@ -157,7 +182,7 @@ export class GoalsController {
         : [],
     ]);
     const today = processToday();
-    return goals.map((goal) => {
+    const results = goals.map((goal) => {
       const count = tasks.find(({ goalId }) => goalId === goal.id)?._count;
       const { measure, startValue, targetValue } = goal;
       const metric = processIsBodyMeasure(measure) ? BODY_METRICS[measure] : null;
@@ -169,11 +194,17 @@ export class GoalsController {
       const lastActivityOn = bodyLog && (!activityOn || bodyLog.date > activityOn) ? bodyLog.date : activityOn;
       const processRatio = () => {
         if (measure === 'TASKS') return count ? count.doneAt / count._all : null;
+        if (measure === 'SUBGOALS') return null;
         return (currentValue! - startValue!) / (targetValue! - startValue!);
       };
-      return {
+      const result = {
         id: goal.id,
         title: goal.title,
+        parent: goal.parent && {
+          ...goal.parent,
+          startOn: goal.parent.startOn.toISOString().slice(0, 10),
+          dueOn: goal.parent.dueOn.toISOString().slice(0, 10),
+        },
         memo: goal.memo,
         status: goal.status,
         startOn: goal.startOn.toISOString().slice(0, 10),
@@ -188,35 +219,63 @@ export class GoalsController {
         startValue,
         targetValue,
         bodyPurpose: goal.bodyPurpose,
-        currentValue: measure === 'TASKS' ? null : currentValue,
+        currentValue: startValue === null ? null : currentValue,
         ...processProgress(goal, processRatio(), lastActivityOn, today),
       };
+      return { goal, result, lastActivityOn };
+    });
+    return results.map(({ goal, result, lastActivityOn }) => {
+      const children = results.filter((item) => item.goal.parentId === goal.id);
+      if (!children.length) return result;
+      const latestOn =
+        [lastActivityOn, ...children.map((child) => child.lastActivityOn)]
+          .filter((date) => date !== null)
+          .sort((a, b) => a.getTime() - b.getTime())
+          .at(-1) ?? null;
+      const ratio =
+        goal.measure === 'SUBGOALS'
+          ? processSubgoalRatio(children.map(({ goal: { status }, result: { percent } }) => ({ status, percent })))
+          : result.percent === null
+            ? null
+            : result.percent / 100;
+      return { ...result, ...processProgress(goal, ratio, latestOn, today) };
     });
   }
 
   @Get()
   async getGoals(@Req() req: LoginRequest) {
     const userId = req.user.id;
-    const goals = await this.prisma.goal.findMany({ where: { userId }, orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] });
+    const goals = await this.prisma.goal.findMany({ where: { userId }, include: PARENT_INCLUDE, orderBy: GOAL_ORDER });
     return this.processGoals(goals, userId);
   }
 
   @Get(':id')
   async getGoal(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const userId = req.user.id;
-    const goal = await this.prisma.goal.findUnique({ where: { id, userId } });
-    if (!goal) throw new NotFoundException('프로젝트가 없습니다');
-    const [[result], tasks, logs] = await Promise.all([
-      this.processGoals([goal], userId),
+    const goals = await this.prisma.goal.findMany({
+      where: { userId, OR: [{ id }, { parentId: id }] },
+      include: PARENT_INCLUDE,
+      orderBy: GOAL_ORDER,
+    });
+    if (!goals.some((goal) => goal.id === id)) throw new NotFoundException('프로젝트가 없습니다');
+    const [results, tasks, logs] = await Promise.all([
+      this.processGoals(goals, userId),
       this.prisma.task.findMany({ where: { userId, goalId: id }, include: TASK_INCLUDE, orderBy: TASK_ORDER }),
       this.prisma.goalLog.findMany({ where: { goalId: id }, orderBy: { date: 'desc' } }),
     ]);
-    return { ...result, tasks: tasks.map(processTask), logs: logs.map(processLog) };
+    return {
+      ...results.find((goal) => goal.id === id)!,
+      children: results.filter((goal) => goal.id !== id),
+      tasks: tasks.map(processTask),
+      logs: logs.map(processLog),
+    };
   }
 
   @Post()
   async createGoal(@Req() req: LoginRequest, @Body() body: unknown) {
-    const { id } = await this.prisma.goal.create({ data: { ...processGoalInput(body), userId: req.user.id } });
+    const userId = req.user.id;
+    const parentId = await this.processParentId(body, userId);
+    const { id } = await this.prisma.goal.create({ data: { ...processGoalInput(body, parentId), parentId, userId } });
     return { id };
   }
 
@@ -226,10 +285,12 @@ export class GoalsController {
     const where = { id, userId: req.user.id };
     const goal = await this.prisma.goal.findUnique({ where });
     if (!goal) throw new NotFoundException('프로젝트가 없습니다');
-    await this.prisma.goal.update({ where, data: processGoalInput(body, goal) });
+    const parentId = await this.processParentId(body, req.user.id, id);
+    const data = processGoalInput(body, parentId === undefined ? goal.parentId : parentId, goal);
+    await this.prisma.goal.update({ where, data: { ...data, parentId } });
   }
 
-  // 할 일은 연결만 풀리고, 이미 한 일의 기록은 남는다
+  // 할 일과 하위 프로젝트는 연결만 풀리고, 이미 한 일의 기록은 남는다
   @Delete(':id')
   @HttpCode(204)
   async deleteGoal(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
