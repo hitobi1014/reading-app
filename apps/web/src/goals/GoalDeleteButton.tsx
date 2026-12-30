@@ -44,7 +44,7 @@ export const GoalDeleteButton = ({ goal, onDeleted }: Props) => {
             </strong>
           )}
           {deletedTogether && `${deletedTogether}도 함께 삭제돼요. `}
-          연결한 할 일, 습관, 책은 지우지 않고 남겨요. 삭제한 프로젝트는 되돌릴 수 없어요.
+          연결한 할 일, 습관, 책, 공부는 지우지 않고 남겨요. 삭제한 프로젝트는 되돌릴 수 없어요.
         </>
       }
       onDelete={handleDelete}

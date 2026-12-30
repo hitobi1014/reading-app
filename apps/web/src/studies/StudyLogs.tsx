@@ -3,6 +3,7 @@ import { ExternalLink, Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { processCancel } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processDateText } from '@/tasks/task';
 import { processRangeText, processStudyRequest, type StudyDetail, type StudyLog } from './study';
@@ -20,6 +21,7 @@ export const StudyLogs = ({ study: { id, unit, dayCount, logs }, onEdit, onChang
   const [isAllShown, setIsAllShown] = useState(false);
 
   const handleDelete = async ({ id: logId, ...log }: StudyLog) => {
+    if (processCancel(logId)) return onChanged({ text: '기록을 지웠어요.' });
     const response = await processStudyRequest('DELETE', `/${id}/logs/${logId}`);
     // 다른 기기에서 이미 지웠어도 바라던 결과와 같다
     if (!response?.ok && response?.status !== 404) {

@@ -401,6 +401,39 @@ test('하위 프로젝트의 평균으로 진행률을 재고, 하위에서 한 
   assert.equal((await processGoal(cookie, childId)).parent, null);
 });
 
+test('연결한 공부의 평균으로 진행률을 재고, 하위 프로젝트에도 연결할 수 있다', async () => {
+  const { cookie } = await processUser();
+  const period = { startOn: processDays(-40), dueOn: processDays(60) };
+  const processId = async (path: string, body: object) => (await processCreate<{ id: string }>(cookie, path, body)).id;
+  const parentId = await processId('/goals', { title: '졸업', ...period, measure: 'SUBGOALS' });
+  const goalId = await processId('/goals', { title: '3-1학기', ...period, parentId, measure: 'STUDIES' });
+  const processStudy = (title: string, body = {}) =>
+    processId('/studies', { title, type: 'TEXTBOOK', status: 'ACTIVE', unit: '챕터', total: 10, goalId, ...body });
+  assert.equal((await processGoal(cookie, goalId)).percent, null);
+
+  const studyId = await processStudy('자료구조', { startOn: processDays(-5) });
+  await processId(`/studies/${studyId}/logs`, { date: processDays(-1), startValue: 1, endValue: 5 });
+  // 끝낸 공부는 다 채우지 않았어도 100%이고, 그만둔 것과 전체 분량이 없는 것은 뺀다
+  await processStudy('운영체제', { status: 'DONE' });
+  await processStudy('네트워크', { status: 'PLANNED' });
+  await processStudy('그만둔 과목', { status: 'DROPPED' });
+  await processStudy('OPIC 말하기', { total: null });
+
+  const goal = (await processGoal(cookie, goalId)) as Goal & { studyCount: number; doneStudyCount: number };
+  assert.deepEqual([goal.percent, goal.studyCount, goal.doneStudyCount], [50, 4, 1]);
+  assert.equal((await processGoal(cookie, parentId)).percent, 50);
+
+  const month = `${processDays(0).slice(0, 7)}-01`;
+  const plan = (await (await processRequest(cookie, 'GET', `/plans/month/${month}`)).json()) as {
+    progresses: { id: string; to: number | null }[];
+  };
+  assert.equal(plan.progresses.find(({ id }) => id === goalId)?.to, 50);
+
+  // 할 일로 재면 공부를 진행률에 넣지 않는다
+  await processRequest(cookie, 'PATCH', `/goals/${goalId}`, { measure: 'TASKS' });
+  assert.equal((await processGoal(cookie, goalId)).percent, null);
+});
+
 test('한 단계만 나누고, 연결은 바꾸거나 풀 수 있다', async () => {
   const { cookie } = await processUser();
   const other = await processUser();

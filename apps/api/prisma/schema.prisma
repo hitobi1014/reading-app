@@ -98,6 +98,7 @@ enum GoalMeasure {
   WAIST
   FAT_MASS
   SUBGOALS
+  STUDIES
 }
 
 /// 체성분 프로젝트의 목적. 먼저 보여 줄 수치와 체중 변화의 기준이 달라진다
@@ -373,9 +374,10 @@ enum ActivityType {
   READING
   FINISH
   NOTE
+  STUDY
 }
 
-/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록, 독서 기록이고, FINISH는 책이다
+/// 집계용 기록. 원본은 refId가 가리키는 할 일, 목표 기록, 몸 기록, 꾸준히 기록, 독서 기록, 공부 기록이고, FINISH는 책이다
 model ActivityEvent {
   id     String       @id @default(uuid()) @db.Uuid
   userId String       @db.Uuid

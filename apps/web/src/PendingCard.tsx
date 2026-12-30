@@ -8,7 +8,7 @@ import { type PendingItem, processCancel, processRetry, usePending } from './off
 
 const processErrorText = ({ error, url }: PendingItem) => {
   if (error === 404) return '다른 기기에서 삭제한 항목이에요.';
-  if (error === 409 && url.endsWith('/logs')) return '다른 기록과 읽은 곳이 겹쳐요. 책에서 겹친 기록을 고치고 다시 보내 주세요.';
+  if (error === 409 && url.startsWith('/api/books/') && url.endsWith('/logs')) return '다른 기록과 읽은 곳이 겹쳐요. 책에서 겹친 기록을 고치고 다시 보내 주세요.';
   return '서버가 받지 못했어요. 지우고 다시 남겨 주세요.';
 };
 
@@ -44,20 +44,20 @@ export const PendingCard = () => {
         {failed.length > 0 && (
           <ul className={LIST_CLASS}>
             {failed.map((item) => {
-              const bookId = item.url.match(/^\/api\/books\/([^/]+)/)?.[1];
+              const [, type, id] = item.url.match(/^\/api\/(books|studies)\/([^/]+)/) ?? [];
               return (
                 <li key={item.id} className="grid gap-1 px-4 pt-3">
                   <span className="font-semibold wrap-anywhere">{item.label}</span>
                   <span className="text-sm text-destructive">{processErrorText(item)}</span>
                   <span className="flex justify-end gap-2">
-                    {bookId && item.error !== 404 && (
+                    {id && item.error !== 404 && (
                       <Button asChild variant="ghost">
                         <Link
-                          to={`/library/${bookId}`}
+                          to={type === 'books' ? `/library/${id}` : `/studies/${id}`}
                           state={{ back: { to: '/', label: '홈' } }}
                           onClick={() => scrollTo(0, 0)}
                         >
-                          책 보기
+                          {type === 'books' ? '책 보기' : '공부 보기'}
                         </Link>
                       </Button>
                     )}

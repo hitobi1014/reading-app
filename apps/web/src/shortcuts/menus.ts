@@ -13,6 +13,8 @@ export const ADD_MENUS: Menu[] = [
   { to: '/?add=task', label: '할 일 추가', keywords: ['투두', 'todo'], code: 'KeyN', keyText: 'N' },
   { to: '/?add=reading', label: '독서 기록', keywords: ['진행도', '쪽수'], code: 'KeyR', keyText: 'R' },
   { to: '/library/add', label: '책 추가', keywords: ['도서 등록'], code: 'KeyB', keyText: 'B' },
+  { to: '/?add=study', label: '공부 기록', keywords: ['진도', '챕터', '강의'], code: 'KeyS', keyText: 'S' },
+  { to: '/studies/add', label: '공부 추가', keywords: ['교재', '강의', '어학'], code: 'KeyA', keyText: 'A' },
 ];
 
 export const PAGE_MENUS: Menu[] = [
@@ -26,6 +28,7 @@ export const PAGE_MENUS: Menu[] = [
   { to: '/plan/month', label: '월간 플랜' },
   { to: '/plan/year', label: '연간 플랜' },
   { to: '/plan/calendar', label: '캘린더', keywords: ['달력', '일정'] },
+  { to: '/studies', label: '공부 목록', keywords: ['교재', '강의', '어학', '진도'] },
   { to: '/body', label: '체성분', keywords: ['체중', '몸무게', '인바디'] },
   { to: '/library/collections', label: '책 컬렉션' },
   { to: '/library/stats', label: '독서 통계', keywords: ['잔디', '장르', '별점'] },

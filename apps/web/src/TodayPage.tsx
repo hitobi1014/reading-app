@@ -22,6 +22,7 @@ import { ReviewLink } from './plans/ReviewLink';
 import { usePlan } from './plans/usePlan';
 import { TodayQuote } from './quotes/TodayQuote';
 import { RecentGrass } from './stats/RecentGrass';
+import { ActiveStudies } from './studies/ActiveStudies';
 import { StartCard } from './guide/StartCard';
 import { useStart } from './guide/useStart';
 import { FoldButton } from './components/FoldButton';
@@ -48,7 +49,7 @@ export const TodayPage = () => {
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [params, setParams] = useSearchParams();
-  // 앱 아이콘의 바로가기나 단축키로 열었으면 할 일(task)이나 독서 기록(reading) 창을 함께 연다. 홈에서 단축키를 또 눌러도 열리게 센다
+  // 앱 아이콘의 바로가기나 단축키로 열었으면 할 일(task), 독서 기록(reading), 공부 기록(study) 창을 함께 연다. 홈에서 단축키를 또 눌러도 열리게 센다
   const add = params.get('add');
   const [adding, setAdding] = useState({ type: '', count: 0 });
   const [isYesterday, setIsYesterday] = useState(false);
@@ -242,6 +243,7 @@ export const TodayPage = () => {
             </Card>
           </div>
           <div className="grid min-w-0 gap-4">
+            <ActiveStudies logRequest={adding.type === 'study' ? adding.count : 0} onNotice={setNotice} />
             <ReadingBooks
               logRequest={adding.type === 'reading' ? adding.count : 0}
               onChanged={(content) => {

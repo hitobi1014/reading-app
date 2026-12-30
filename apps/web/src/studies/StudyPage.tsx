@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { processGoalName } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processStudyRequest, STUDY_STATUSES, STUDY_TYPES, type StudyDetail, type StudyLog } from './study';
+import { processPendingStudy, processStudyRequest, STUDY_STATUSES, STUDY_TYPES, type StudyDetail, type StudyLog } from './study';
 import { StudyCover } from './StudyCover';
 import { StudyDeleteButton } from './StudyDeleteButton';
 import { StudyDialog } from './StudyDialog';
@@ -30,7 +30,7 @@ export const StudyPage = () => {
     const isGone = response?.status === 404 || response?.status === 400;
     setIsMissing(isGone);
     setIsFailed(!response?.ok && !isGone);
-    if (response?.ok) setStudy(await response.json());
+    if (response?.ok) setStudy(processPendingStudy((await response.json()) as StudyDetail));
   };
 
   useEffect(() => {
@@ -115,6 +115,7 @@ export const StudyPage = () => {
             <StudyProgress
               study={shown}
               onLog={() => setLogging({})}
+              onEdit={() => setIsEditing(true)}
               onStatus={(status, text) => handleStatus(shown, status, text)}
             />
             {shown.goal && (

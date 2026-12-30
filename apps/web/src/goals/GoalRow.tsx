@@ -33,6 +33,7 @@ export const GoalRow = ({ goal, children = [], under }: Props) => {
     const texts = [`${processLongDate(goal.dueOn)}까지`];
     if (processHasTarget(goal)) texts.unshift(processNumberText(goal));
     else if (goal.measure === 'SUBGOALS') texts.unshift(count ? `하위 프로젝트 ${doneCount}/${count}개` : '하위 프로젝트를 추가해 주세요');
+    else if (goal.measure === 'STUDIES') texts.unshift(goal.studyCount ? `공부 ${goal.doneStudyCount}/${goal.studyCount}개` : '공부를 연결해 주세요');
     else if (goal.taskCount) texts.unshift(`할 일 ${goal.doneCount}/${goal.taskCount}개`);
     else if (goal.status !== 'DONE' || !under) texts.unshift(processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음');
     return texts.join(', ');
