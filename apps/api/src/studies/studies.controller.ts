@@ -56,7 +56,11 @@ const processDates = (status: StudyStatus, input: Record<string, unknown>, curre
   const isDateChanged = input.startOn !== undefined || input.dueOn !== undefined;
   if (isDateChanged && startOn && dueOn && dueOn < startOn) throw new BadRequestException('목표일은 시작일보다 빠를 수 없습니다');
   // 끝낸 공부를 고쳐도 처음 끝낸 날을 지킨다
-  const doneOn = status !== 'DONE' ? null : current?.status === 'DONE' ? current.doneOn : today;
+  const doneOn =
+    status !== 'DONE' ? null : (processInput(input.doneOn, current?.status === 'DONE' ? current.doneOn : null) ?? today);
+  if (doneOn && (doneOn > today || (startOn && doneOn < startOn))) {
+    throw new BadRequestException('끝낸 날은 시작일부터 오늘까지여야 합니다');
+  }
   return { startOn, dueOn, doneOn };
 };
 
@@ -256,16 +260,24 @@ export class StudiesController {
     if (await processIsSaved()) return { id: clientId };
     const data = processLogInput(body, study);
 
+    // 기록하면서 잠시 중단, 그만두기, 끝내기로 함께 바꿀 수 있다
+    const { status } = (body ?? {}) as { status?: unknown };
+    const picked = (['PAUSED', 'DROPPED', 'DONE'] as const).find((item) => item === status);
+    if (status !== undefined && !picked) throw new BadRequestException('상태가 올바르지 않습니다');
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const { id } = await tx.studyLog.create({ data: { id: clientId, userId, studyId, ...data } });
         // 예정이던 공부는 공부 중이 되고, 시작일보다 앞선 기록이면 시작일을 당긴다
-        if (study.status === 'PLANNED' || (study.startOn && study.startOn > data.date)) {
-          await tx.study.update({
-            where: { id: studyId, userId },
-            data: { startOn: data.date, ...(study.status === 'PLANNED' && { status: 'ACTIVE' }) },
-          });
-        }
+        const isPlanned = study.status === 'PLANNED';
+        await tx.study.update({
+          where: { id: studyId, userId },
+          data: {
+            status: picked ?? (isPlanned ? 'ACTIVE' : study.status),
+            ...((isPlanned || (study.startOn && study.startOn > data.date)) && { startOn: data.date }),
+            ...(picked && { doneOn: picked === 'DONE' ? data.date : null }),
+          },
+        });
         return { id };
       });
     } catch (error) {

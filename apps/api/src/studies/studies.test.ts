@@ -227,6 +227,23 @@ test('첫 기록을 남기면 예정이던 공부가 시작되고, 앞선 기록
   assert.deepEqual(await processState(), ['PAUSED', processDay(-4)]);
 });
 
+test('기록하면서 끝낼 수 있고, 되돌리면 전에 끝낸 날도 돌아온다', async () => {
+  const { request, create, getStudy } = await processUser();
+  const id = await create('/studies', { ...TEXTBOOK, startOn: processDay(-5) });
+  const log = { date: processDay(-2), startValue: 1, endValue: 8 };
+  assert.equal((await request('POST', `/studies/${id}/logs`, { ...log, status: 'PLANNED' })).status, 400);
+  await create(`/studies/${id}/logs`, { ...log, status: 'DONE' });
+  const { status, doneOn, percent } = await getStudy(id);
+  assert.deepEqual([status, doneOn, percent], ['DONE', processDay(-2), 100]);
+
+  assert.equal((await request('PATCH', `/studies/${id}`, { status: 'ACTIVE' })).status, 204);
+  assert.equal((await request('PATCH', `/studies/${id}`, { status: 'DONE', doneOn: processDay(-2) })).status, 204);
+  assert.equal((await getStudy(id)).doneOn, processDay(-2));
+  for (const wrong of [processDay(1), processDay(-6)]) {
+    assert.equal((await request('PATCH', `/studies/${id}`, { doneOn: wrong })).status, 400);
+  }
+});
+
 test('올바르지 않은 기록은 저장하지 않는다', async () => {
   const { request, create, getStudy } = await processUser();
   const id = await create('/studies', { ...TEXTBOOK, startOn: processDay(-3) });
