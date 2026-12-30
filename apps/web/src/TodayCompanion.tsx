@@ -113,18 +113,18 @@ export const TodayCompanion = ({ tasks, habits, level, startLine }: Props) => {
           className="block rounded-md outline-ring focus-visible:outline-3"
         >
           <span key={hopCount} className={`block ${hopCount ? 'raccoon-hop' : ''}`}>
-            <Raccoon level={level} isHappy={isCheering || (!!doneCount && !leftCount)} className="h-29" />
+            <Raccoon level={level} isHappy={isCheering || (!!doneCount && !leftCount)} className="h-25" />
           </span>
         </button>
       </BookshopScene>
-      {/* 폰에서는 단추 아래, 넓은 화면에서는 단추 왼쪽에 말풍선을 둔다 */}
+      {/* 할 일이 아래로 밀리지 않게 말풍선을 그림 안에 둔다 */}
       <p
         aria-live="polite"
-        className="relative mx-5 mt-3 grid min-h-18 content-center rounded-md border bg-card px-4 py-3 md:absolute md:right-40 md:bottom-12 md:mx-0 md:mt-0 md:min-h-0 md:max-w-sm"
+        className="absolute top-3 right-32 left-5 rounded-md border bg-card px-3 py-2 text-sm md:top-auto md:right-40 md:bottom-11 md:left-auto md:max-w-sm md:px-4 md:py-3 md:text-base"
       >
         <span
           aria-hidden="true"
-          className="absolute -top-[7px] right-12 size-3 rotate-45 border-t border-l bg-card md:top-1/2 md:-right-[7px] md:-translate-y-1/2 md:border-l-0 md:border-r"
+          className="absolute top-1/2 -right-[7px] size-3 -translate-y-1/2 rotate-45 border-t border-r bg-card"
         />
         <span key={line} className="block motion-safe:animate-in motion-safe:fade-in">
           {line}

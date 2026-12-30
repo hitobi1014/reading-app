@@ -27,33 +27,31 @@ export const PinnedDdays = ({ onChanged }: Props) => {
 
   return (
     <>
-      {/* 폰에서도 한 줄에 나란히 두어 할 일이 아래로 밀리지 않게 한다 */}
+      {/* 할 일이 아래로 밀리지 않게 한 줄에 나란히 두고, 3열일 때는 오른쪽 좁은 열에 세로로 놓는다 */}
       <ul
         aria-label="고정한 디데이"
-        className={`grid gap-2 @3xl:gap-4 ${['', 'grid-cols-2', 'grid-cols-3'][pinned.length - 1]}`}
+        className={`grid divide-x rounded-md border bg-card @min-[68rem]:grid-cols-1 @min-[68rem]:divide-x-0 @min-[68rem]:divide-y ${['', 'grid-cols-2', 'grid-cols-3'][pinned.length - 1]}`}
       >
         {pinned.map((dday) => {
-          const { phrase, value, small, dayText, isSpecial } = processDdayText(dday);
+          const { phrase, value, small, isSpecial } = processDdayText(dday);
           return (
             <li key={dday.id} className="grid min-w-0">
               <button
                 type="button"
                 onClick={() => setOpened(dday)}
-                className={`grid min-w-0 rounded-md border py-3 text-left break-keep outline-ring focus-visible:outline-3 @3xl:px-4 ${isSpecial ? 'bg-accent' : 'bg-card hover:bg-accent/50'} ${isAlone ? 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 @3xl:flex @3xl:items-baseline' : 'content-start px-2'}`}
+                className={`flex min-w-0 py-2 text-left break-keep outline-ring hover:bg-accent/50 focus-visible:outline-3 @min-[68rem]:flex-row @min-[68rem]:items-center @min-[68rem]:justify-between @min-[68rem]:gap-3 @min-[68rem]:px-4 ${isSpecial ? 'bg-accent' : ''} ${isAlone ? 'min-h-12 items-center justify-between gap-3 px-4' : 'min-h-15 flex-col justify-center px-2 @3xl:px-4'}`}
               >
-                <span className={`line-clamp-2 font-medium wrap-anywhere @3xl:text-base ${isAlone ? '' : 'text-sm'}`}>{phrase}</span>
-                <strong
-                  className={`@3xl:text-2xl @3xl:leading-8 ${isAlone ? 'row-span-2 text-xl' : 'text-[15px] leading-6 tracking-tight'} ${isSpecial ? 'text-primary' : ''}`}
+                <span
+                  className={`line-clamp-1 min-w-0 break-all @min-[68rem]:line-clamp-2 @min-[68rem]:text-base @min-[68rem]:text-foreground ${isAlone ? '' : 'text-sm text-muted-foreground'}`}
                 >
-                  {value}
-                </strong>
-                <span className="text-sm text-muted-foreground">
-                  {small}
-                  {/* 폰에서 여러 개면 좁아서 날짜는 눌렀을 때 보여 준다 */}
-                  <span className={isAlone ? '' : 'hidden @3xl:inline'}>
-                    {small && ', '}
-                    {dayText}
-                  </span>
+                  {phrase}
+                </span>
+                <span className="shrink-0 @min-[68rem]:grid @min-[68rem]:text-right">
+                  <strong className={`@min-[68rem]:text-base ${isAlone ? '' : 'text-[15px] tracking-tight'} ${isSpecial ? 'text-primary' : ''}`}>
+                    {value}
+                  </strong>
+                  {/* 좁으면 이름과 숫자만 보이고, 나머지는 눌렀을 때 보여 준다 */}
+                  <span className="hidden text-sm text-muted-foreground @min-[68rem]:inline">{small}</span>
                 </span>
               </button>
             </li>
