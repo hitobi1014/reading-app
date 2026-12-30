@@ -37,7 +37,7 @@ type Update = {
 export const UPDATES: Update[] = [
   {
     id: 'home-layout',
-    version: '2026.12.30.7',
+    version: '2026.12.30.8',
     kind: 'IMPROVEMENT',
     title: '홈을 열면 할 일이 먼저 보여요',
     content: homeLayout,
