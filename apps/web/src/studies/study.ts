@@ -18,6 +18,8 @@ export type Study = {
   materialUrl: string | null;
   noteUrl: string | null;
   goal: GoalRef | null;
+  /** 예정에서 정한 순서. 정하지 않았으면 null */
+  sortOrder?: number | null;
   /** 겹친 곳을 한 번만 센 분량 */
   doneCount: number;
   /** 가장 멀리 한 곳 */

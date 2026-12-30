@@ -15,5 +15,5 @@ export const useStudies = () => {
     void processLoad();
   }, []);
 
-  return { studies, isFailed, processLoad };
+  return { studies, setStudies, isFailed, processLoad };
 };

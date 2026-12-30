@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -23,6 +24,7 @@ import { Prisma, type Study, type StudyLog, StudyStatus, StudyType } from '../ge
 import { GOAL_SELECT, processGoalId } from '../goals/goal-id.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
+import { processOrderIds } from '../tasks/tasks.controller.js';
 import { processProgress, processSchedule } from './study-progress.js';
 
 const MAX_TITLE_LENGTH = 200;
@@ -235,6 +237,17 @@ export class StudiesController {
       },
     });
     return { id };
+  }
+
+  // 예정인 공부의 순서. 다시 예정으로 되돌리면 제자리로 가도록 상태가 바뀌어도 지우지 않는다
+  @Put('order')
+  @HttpCode(204)
+  async sortStudies(@Req() req: LoginRequest, @Body() body: unknown) {
+    await this.prisma.$transaction(
+      processOrderIds(body).map((id, index) =>
+        this.prisma.study.updateMany({ where: { id, userId: req.user.id }, data: { sortOrder: index } }),
+      ),
+    );
   }
 
   @Patch(':id')

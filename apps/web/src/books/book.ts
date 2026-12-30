@@ -147,9 +147,9 @@ export const processPositionError = (book: Book, start: number, end: number) => 
   return end <= start ? `${start}${unit}보다 뒤를 써 주세요.` : '';
 };
 
-/** 정한 순서대로 놓고, 순서를 정하지 않은 책은 추가한 순서대로 뒤에 놓는다 */
-export const processSortPlanned = (books: BookListItem[]) =>
-  books.toSorted((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
+/** 책과 공부를 정한 순서대로 놓고, 순서를 정하지 않은 것은 추가한 순서대로 뒤에 놓는다 */
+export const processSortPlanned = <T extends { sortOrder?: number | null }>(items: T[]) =>
+  items.toSorted((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
 
 /** 방금 기록한 책이 맨 앞이고, 기록이 없으면 나중에 추가한 책이 앞이다 */
 export const processSortReading = (books: BookListItem[]) =>
