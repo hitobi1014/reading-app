@@ -23,7 +23,7 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
     // 서울 날짜를 2026-12-27 모양으로 쓴다
-    link.download = `심야책방-${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.json`;
+    link.download = `또바기-${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.json`;
     link.click();
     // 바로 지우면 파일을 받기 전에 주소가 사라지는 브라우저가 있다
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);

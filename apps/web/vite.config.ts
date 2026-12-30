@@ -14,8 +14,8 @@ export default defineConfig({
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: '심야 책방',
-        short_name: '심야 책방',
+        name: '또바기',
+        short_name: '또바기',
         description: '목표, 할 일, 독서를 함께 관리해요',
         lang: 'ko',
         theme_color: '#115e59',

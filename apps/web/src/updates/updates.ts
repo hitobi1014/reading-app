@@ -36,7 +36,7 @@ export const UPDATES: Update[] = [
     id: 'study-history',
     version: '2026.12.30.4',
     kind: 'NEW',
-    title: '공부한 기록을 날짜별로 돌아봐요',
+    title: '이름이 또바기로 바뀌고, 공부한 날을 돌아봐요',
     content: studyHistory,
   },
   {
