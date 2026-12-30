@@ -111,6 +111,9 @@ export class PlansController {
       }),
     ]);
 
+    // 상위 프로젝트는 하위의 것까지 센다
+    const processGoalIds = (id: string) => [id, ...goals.filter(({ parentId }) => parentId === id).map((child) => child.id)];
+
     // 프로젝트는 그 주의 할 일과 연결한 습관으로, 습관은 그 주에 한 날로 얼마나 했는지 본다
     const focuses = (plan?.focusIds ?? []).flatMap((id) => {
       const habit = habits.find((item) => item.id === id);
@@ -126,7 +129,8 @@ export class PlansController {
         };
       const goal = goals.find((item) => item.id === id);
       if (!goal) return [];
-      const goalTasks = tasks.filter(({ goalId }) => goalId === id);
+      const goalIds = processGoalIds(id);
+      const goalTasks = tasks.filter(({ goalId }) => goalId && goalIds.includes(goalId));
       return {
         id,
         type: 'GOAL',
@@ -134,18 +138,19 @@ export class PlansController {
         taskCount: goalTasks.length,
         doneCount: goalTasks.filter(({ doneAt }) => doneAt).length,
         habits: habits
-          .filter(({ goalId }) => goalId === id)
+          .filter(({ goalId }) => goalId && goalIds.includes(goalId))
           .map((item) => processHabitWeek(item, startOn))
           .filter(({ target }) => target > 0),
         isOngoing: goal.status === 'ACTIVE',
       };
     });
 
+    const focusIds = focuses.flatMap(({ id }) => processGoalIds(id));
     const others = new Map<string, number>();
     let focusDoneCount = 0;
     for (const { type, refId, goalId } of doneEvents) {
       const habit = habits.find(({ logs }) => logs.some(({ id }) => id === refId));
-      if (focuses.some(({ id }) => id === goalId || id === habit?.id)) {
+      if (focusIds.some((id) => id === goalId || id === habit?.id)) {
         focusDoneCount += 1;
         continue;
       }
