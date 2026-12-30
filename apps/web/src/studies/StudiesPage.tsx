@@ -22,7 +22,7 @@ const processTab = ({ status }: Study) => (status === 'PAUSED' ? 'DROPPED' : sta
 
 const EMPTY_TEXT = {
   ACTIVE: '공부 중인 것이 없어요. 교재나 강의, 어학 공부를 추가해 보세요.',
-  PLANNED: '앞으로 할 공부가 여기에 모여요. 시작일을 비우고 추가하면 돼요.',
+  PLANNED: '앞으로 할 공부가 여기에 모여요. 위의 ‘공부 추가’를 누르면 예정으로 넣을 수 있어요.',
   DONE: '끝낸 공부가 여기에 쌓여요.',
   DROPPED: '멈춘 공부가 없어요.',
 };
@@ -53,7 +53,7 @@ export const StudiesPage = () => {
 
   return (
     <div className="mx-auto grid max-w-2xl grid-cols-1 gap-4 px-5 py-6">
-      <StudiesHeader current="/studies" />
+      <StudiesHeader current="/studies" isPlanned={tab === 'PLANNED'} />
       <LoadState name="공부를" isLoaded={!!studies} isFailed={isFailed} onRetry={processLoad} />
       {studies && (
         <>
