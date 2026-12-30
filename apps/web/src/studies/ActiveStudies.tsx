@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processSortStudies, processStudyRequest, type Study } from './study';
@@ -23,7 +23,7 @@ const SHOWN_COUNT = 3;
 
 /** 홈에서 공부 중인 것을 눌러 바로 기록한다. 공부 중인 것이 없으면 보이지 않는다 */
 export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
-  const card = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { studies, isFailed, processLoad } = useStudies();
   const [logging, setLogging] = useState<Study | null>(null);
@@ -35,8 +35,8 @@ export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
     if (!active.length) return void navigate('/studies/add');
     // 여러 개를 공부하고 있으면 무엇인지 고르도록 카드까지만 데려간다
     if (active.length === 1) return setLogging(active[0]);
-    card.current?.scrollIntoView({ block: 'center' });
-    card.current?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: 'center' });
+    list.current?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
   }, [logRequest, !!studies]);
 
   const handleChanged = (notice: NoticeContent) => {
@@ -59,10 +59,7 @@ export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
   if (!active.length && !isFailed) return null;
 
   return (
-    <Card ref={card}>
-      <CardHeader>
-        <CardTitle>공부</CardTitle>
-      </CardHeader>
+    <div ref={list}>
       <CardContent>
         <LoadState name="공부를" isLoaded={!!studies} isFailed={isFailed} onRetry={processLoad} />
         {active.length > 0 && (
@@ -121,6 +118,6 @@ export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
           }}
         />
       )}
-    </Card>
+    </div>
   );
 };

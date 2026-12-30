@@ -40,8 +40,8 @@ type Props = {
 };
 
 export const BookshopScene = ({ bookCount = 0, children }: Props) => (
-  <div className="relative h-44 overflow-hidden bg-wall">
-    <svg width="100%" height="176" aria-hidden="true" className="absolute inset-0">
+  <div className="relative h-36 overflow-hidden bg-wall">
+    <svg width="100%" height="176" aria-hidden="true" className="absolute inset-x-0 bottom-0">
       <defs>
         {/* 화면이 넓어져도 책이 커지지 않고 옆으로 이어지게 한다 */}
         <pattern id="books" width="233" height="58" patternUnits="userSpaceOnUse">
@@ -61,7 +61,16 @@ export const BookshopScene = ({ bookCount = 0, children }: Props) => (
       </svg>
       <rect y="146" width="100%" height="30" fill="#8A5A3C" />
       <rect y="146" width="100%" height="6" fill="#B57B50" />
-      <svg x="30%" className="overflow-visible">
+      {/* 폰에서는 말풍선 아래에 들어가게 작은 책을 세 권씩 쌓는다 */}
+      <g className="md:hidden">
+        {STACK.slice(0, bookCount).map(({ color, width, left }, index) => (
+          <g key={color} transform={`translate(${24 + left / 3 + Math.floor(index / 3) * 62} ${138 - (index % 3) * 8})`}>
+            <rect width={width / 2.2} height="8" rx="1.5" fill={color} />
+            <rect y="6" width={width / 2.2} height="2" rx="1" opacity=".15" />
+          </g>
+        ))}
+      </g>
+      <svg x="30%" className="hidden overflow-visible md:block">
         {STACK.slice(0, bookCount).map(({ color, width, left }, index) => (
           <g key={color} transform={`translate(${left - 63} ${131 - index * 15})`}>
             <rect width={width} height="15" rx="2" fill={color} />

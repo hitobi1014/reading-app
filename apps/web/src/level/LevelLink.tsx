@@ -6,14 +6,14 @@ import { XpBar } from './XpBar';
 
 type Props = { level: NonNullable<ReturnType<typeof useLevel>['level']> };
 
-/** 홈의 레벨 요약. 새 소식은 창을 띄우지 않고 여기에 글로 알린다 */
+/** 홈이 3열일 때 오른쪽 열의 레벨 요약. 새 소식은 창을 띄우지 않고 여기에 글로 알린다 */
 export const LevelLink = ({ level: { level, seenLevel, xp, startXp, nextXp, quests, badges } }: Props) => {
   const doneCount = quests.filter(({ value, target }) => value >= target).length;
   return (
     <Link
       to="/me"
       onClick={() => scrollTo(0, 0)}
-      className="flex items-center gap-4 rounded-md border bg-card px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
+      className="hidden items-center gap-4 rounded-md border bg-card px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3 @min-[68rem]:flex"
     >
       <LevelIcon level={level} className="w-12 shrink-0" />
       <span className="grid min-w-0 flex-1 gap-1">

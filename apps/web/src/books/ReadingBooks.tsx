@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import type { NoticeContent } from '@/tasks/Notice';
 import {
@@ -30,7 +30,7 @@ const SHOWN_COUNT = 3;
 
 /** 홈에서 읽는 중인 책을 눌러 읽은 위치를 바로 기록한다 */
 export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
-  const card = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [books, setBooks] = useState<BookListItem[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [logging, setLogging] = useState<BookListItem | null>(null);
@@ -54,16 +54,13 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
     // 여러 권을 읽고 있으면 어느 책인지 고르도록 카드까지만 데려간다
     if (reading.length === 1) setLogging(reading[0]);
     else {
-      card.current?.scrollIntoView({ block: 'center' });
-      card.current?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
+      list.current?.scrollIntoView({ block: 'center' });
+      list.current?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
     }
   }, [logRequest, !!books]);
 
   return (
-    <Card ref={card}>
-      <CardHeader>
-        <CardTitle>읽는 중인 책</CardTitle>
-      </CardHeader>
+    <div ref={list}>
       <CardContent>
         <LoadState name="책을" isLoaded={!!books} isFailed={isFailed} onRetry={processLoad} />
         {reading.length > 0 && (
@@ -142,6 +139,6 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
           }}
         />
       )}
-    </Card>
+    </div>
   );
 };

@@ -13,6 +13,7 @@ import { AddHabitButton } from './habits/AddHabitButton';
 import { HabitList } from './habits/HabitList';
 import { processIsActive, processIsDue, processLog } from './habits/habit';
 import { useHabits } from './habits/useHabits';
+import { LevelBadge } from './level/LevelBadge';
 import { LevelLink } from './level/LevelLink';
 import { useLevel } from './level/useLevel';
 import { PendingCard } from './PendingCard';
@@ -42,6 +43,8 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
   weekday: 'long',
 });
+// 폰에서는 날짜와 같은 줄에 레벨과 검색이 들어가게 요일을 줄인다
+const shortDateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
 
 export const TodayPage = () => {
   const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
@@ -54,6 +57,7 @@ export const TodayPage = () => {
   const [adding, setAdding] = useState({ type: '', count: 0 });
   const [isYesterday, setIsYesterday] = useState(false);
   const [isRestShown, setIsRestShown] = useState(false);
+  const [isHabitDoneShown, setIsHabitDoneShown] = useState(false);
   /** 독서 기록이 바뀔 때마다 늘려 잔디를 새로 불러온다 */
   const [readingVersion, setReadingVersion] = useState(0);
   /** 공부 기록이 바뀔 때마다 늘린다 */
@@ -61,7 +65,7 @@ export const TodayPage = () => {
   // 할 일, 습관, 독서, 공부 기록이 바뀌면 XP도 바뀐다
   const { level, isFailed: isLevelFailed, processLoad: processLoadLevel } = useLevel([tasks, habits, readingVersion, studyVersion]);
   const { start, line: startLine, handleHide } = useStart([tasks, habits]);
-  const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', true);
+  const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', false);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
   const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
@@ -74,6 +78,8 @@ export const TodayPage = () => {
   const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
   // 쉬는 날에 한 것도 보여 준다
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
+  const openHabits = dueHabits.filter((habit) => !processLog(habit, habitDate)?.isDone);
+  const doneHabits = dueHabits.filter((habit) => processLog(habit, habitDate)?.isDone);
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
 
@@ -99,24 +105,24 @@ export const TodayPage = () => {
     <>
       <TodayCompanion tasks={tasks} habits={habits} level={level?.level} startLine={startLine} />
       <div className="@container mx-auto grid max-w-400 gap-4 px-5 py-6 lg:px-8">
-        <div className="grid items-center gap-4 @3xl:grid-cols-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1">
-              <h1 className="text-3xl">{dateFormat.format(new Date())}</h1>
-              <PageGuide page="홈" />
-            </div>
+        <div className="grid items-center gap-x-6 gap-y-3 @min-[68rem]:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="flex items-center">
+            <h1 className="text-2xl whitespace-nowrap md:text-3xl">
+              <span className="md:hidden">{shortDateFormat.format(new Date())}</span>
+              <span className="hidden md:inline">{dateFormat.format(new Date())}</span>
+            </h1>
+            <PageGuide page="홈" />
+            {level && <LevelBadge level={level} />}
             {/* PC에서는 왼쪽 메뉴에 있다 */}
-            <Button asChild variant="ghost" size="icon" className="size-12 shrink-0 md:hidden">
+            <Button asChild variant="ghost" size="icon" className="-mr-3 size-12 shrink-0 md:hidden">
               <Link to="/search" aria-label="검색" onClick={() => scrollTo(0, 0)}>
                 <Search aria-hidden="true" className="size-6" />
               </Link>
             </Button>
           </div>
           <TodayQuote onNotice={setNotice} />
-          <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
-          {level && <LevelLink level={level} />}
         </div>
-        <PinnedDdays onChanged={(text) => setNotice({ text })} />
+        <LoadState name="레벨을" isLoaded={!!level} isFailed={isLevelFailed} onRetry={processLoadLevel} />
         <PendingCard />
         {start && (
           <StartCard
@@ -128,9 +134,16 @@ export const TodayPage = () => {
           />
         )}
         {[7, 1, 2].includes(processWeekday(today)) && <ReviewLink />}
-        {/* 메뉴를 접으면 자리가 늘어나므로 화면이 아니라 이 칸의 너비로 열 수를 정한다. 두 열일 때 독서는 할 일 아래로 간다 */}
-        <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @min-[68rem]:grid-cols-3 @min-[68rem]:grid-rows-none">
-          <div className="grid min-w-0 gap-4">
+        {/* 메뉴를 접으면 자리가 늘어나므로 화면이 아니라 이 칸의 너비로 열 수를 정한다.
+            오늘 할 것을 앞에 두고, 하루에 한 번 훑는 것은 1열에서는 뒤로, 3열에서는 오른쪽 좁은 열로 보낸다 */}
+        <div className="grid items-start gap-4 @3xl:grid-cols-2 @min-[68rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_20rem] @min-[68rem]:grid-rows-[auto_1fr]">
+          <div className="contents @3xl:*:col-span-2 @min-[68rem]:col-start-3 @min-[68rem]:grid @min-[68rem]:gap-4 @min-[68rem]:*:col-span-1">
+            {/* 3열보다 좁으면 날짜 옆의 LevelBadge가 대신한다 */}
+            {level && <LevelLink level={level} />}
+            <PinnedDdays onChanged={(text) => setNotice({ text })} />
+          </div>
+          {/* 1열에서는 두 묶음을 풀어 할 일, 꾸준히, 공부와 독서, 목표 순서로 놓는다 */}
+          <div className="contents @3xl:grid @3xl:min-w-0 @3xl:gap-4 @min-[68rem]:row-span-2 @min-[68rem]:row-start-1">
             {late.length > 0 && (
               <Card>
                 <CardHeader>
@@ -178,9 +191,31 @@ export const TodayPage = () => {
                 </Link>
               </CardContent>
             </Card>
+            <Card className="order-3 @3xl:order-none">
+              <CardHeader>
+                <CardTitle>공부와 독서</CardTitle>
+              </CardHeader>
+              <div>
+                <ActiveStudies
+                  logRequest={adding.type === 'study' ? adding.count : 0}
+                  onNotice={(content) => {
+                    setNotice(content);
+                    setStudyVersion((version) => version + 1);
+                  }}
+                />
+                <ReadingBooks
+                  logRequest={adding.type === 'reading' ? adding.count : 0}
+                  onChanged={(content) => {
+                    setNotice(content);
+                    setReadingVersion((version) => version + 1);
+                    void processLoadHabits();
+                  }}
+                />
+              </div>
+            </Card>
           </div>
-          <div className="grid min-w-0 gap-4 @3xl:row-span-2 @min-[68rem]:row-span-1">
-            <Card>
+          <div className="contents @3xl:grid @3xl:min-w-0 @3xl:gap-4 @min-[68rem]:row-span-2 @min-[68rem]:row-start-1">
+            <Card className="order-2 @3xl:order-none">
               <CardHeader>
                 <CardTitle>꾸준히</CardTitle>
                 {hasOwnHabit && (
@@ -207,11 +242,24 @@ export const TodayPage = () => {
               </CardHeader>
               <CardContent>
                 <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-                {dueHabits.length > 0 && (
-                  <HabitList habits={dueHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
+                {openHabits.length > 0 && (
+                  <HabitList habits={openHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
                 )}
                 {!!habits?.length && !dueHabits.length && (
                   <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
+                )}
+                {doneHabits.length > 0 && !openHabits.length && (
+                  <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관을 모두 해냈어요.</p>
+                )}
+                {doneHabits.length > 0 && (
+                  <>
+                    <FoldButton isOpen={isHabitDoneShown} onToggle={() => setIsHabitDoneShown(!isHabitDoneShown)}>
+                      {isYesterday ? '어제' : '오늘'} 해낸 습관 {doneHabits.length}개
+                    </FoldButton>
+                    {isHabitDoneShown && (
+                      <HabitList habits={doneHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
+                    )}
+                  </>
                 )}
                 {restHabits.length > 0 && (
                   <>
@@ -228,7 +276,7 @@ export const TodayPage = () => {
                 )}
               </CardContent>
             </Card>
-            <Card>
+            <Card className="order-4 @3xl:order-none">
               <CardHeader>
                 <CardTitle>이번 주에 집중할 목표</CardTitle>
               </CardHeader>
@@ -244,24 +292,9 @@ export const TodayPage = () => {
               </CardContent>
             </Card>
           </div>
-          <div className="grid min-w-0 gap-4">
-            <ActiveStudies
-              logRequest={adding.type === 'study' ? adding.count : 0}
-              onNotice={(content) => {
-                setNotice(content);
-                setStudyVersion((version) => version + 1);
-              }}
-            />
-            <ReadingBooks
-              logRequest={adding.type === 'reading' ? adding.count : 0}
-              onChanged={(content) => {
-                setNotice(content);
-                setReadingVersion((version) => version + 1);
-                void processLoadHabits();
-              }}
-            />
-            <RecentGrass version={readingVersion} />
+          <div className="order-5 grid min-w-0 items-start gap-4 empty:hidden @3xl:order-none @3xl:col-span-2 @3xl:grid-cols-2 @min-[68rem]:col-span-1 @min-[68rem]:col-start-3 @min-[68rem]:grid-cols-1">
             <TodayNote />
+            <RecentGrass version={readingVersion} />
           </div>
         </div>
       </div>
