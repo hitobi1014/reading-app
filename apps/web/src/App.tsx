@@ -24,6 +24,7 @@ import { SettingsPage } from './settings/SettingsPage';
 import { Shortcuts } from './shortcuts/Shortcuts';
 import { StatsPage } from './stats/StatsPage';
 import { StudiesPage } from './studies/StudiesPage';
+import { StudyHistoryPage } from './studies/StudyHistoryPage';
 import { StudyAddPage } from './studies/StudyAddPage';
 import { StudyPage } from './studies/StudyPage';
 import type { Book } from './books/book';
@@ -159,7 +160,7 @@ export const App = () => {
   if (isKakaoBrowser) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6 py-10">
-        <h1 className="text-4xl">심야 책방</h1>
+        <h1 className="text-4xl">또바기</h1>
         <p>카카오톡 안에서는 구글 로그인을 할 수 없어요. 다른 브라우저에서 이어서 진행해 주세요.</p>
         <Button asChild>
           <a href={externalBrowserUrl}>브라우저로 열기</a>
@@ -187,6 +188,7 @@ export const App = () => {
           <Route path="/goals/:id" element={<GoalPage />} />
           <Route path="/habits/:id" element={<HabitPage />} />
           <Route path="/studies" element={<StudiesPage />} />
+          <Route path="/studies/logs" element={<StudyHistoryPage />} />
           <Route path="/studies/add" element={<StudyAddPage />} />
           <Route path="/studies/:id" element={<StudyPage />} />
           <Route path="/library" element={<LibraryPage />} />
@@ -245,7 +247,7 @@ export const App = () => {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6 py-10">
-      <h1 className="text-4xl">심야 책방</h1>
+      <h1 className="text-4xl">또바기</h1>
       {isLoading && <p className="text-muted-foreground">불러오는 중이에요</p>}
       {!isLoading && !isVerified && (
         <InviteCodeForm
@@ -259,7 +261,7 @@ export const App = () => {
       {!isLoading && isVerified && (
         <div className="grid gap-2">
           <h2 className="text-2xl">초대를 확인했어요</h2>
-          <p className="text-muted-foreground">구글 계정으로 가입하면 책방 문이 열려요.</p>
+          <p className="text-muted-foreground">구글 계정으로 가입하면 바로 시작할 수 있어요.</p>
         </div>
       )}
       <p role="status" className="empty:hidden">

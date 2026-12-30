@@ -1,6 +1,6 @@
 import { PACES } from '@/goals/goal';
 import { processDateText } from '@/tasks/task';
-import { processQuotaText, type Study, STUDY_STATUSES } from './study';
+import { processDoneText, processQuotaText, type Study, STUDY_STATUSES } from './study';
 import { StudyBar } from './StudyBar';
 
 type Props = { study: Study };
@@ -22,7 +22,7 @@ export const StudySummary = ({ study }: Props) => {
   return (
     <span className="grid min-w-0 flex-1 gap-1.5">
       <strong className="line-clamp-2 font-semibold wrap-anywhere">{title}</strong>
-      {percent !== null && status !== 'PLANNED' && (
+      {percent !== null && status !== 'PLANNED' && status !== 'DONE' && (
         <>
           <StudyBar percent={percent} />
           <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
@@ -35,6 +35,7 @@ export const StudySummary = ({ study }: Props) => {
         </>
       )}
       {detail && <span className="text-sm text-muted-foreground">{detail}</span>}
+      {status === 'DONE' && <span className="text-sm text-muted-foreground empty:hidden">{processDoneText(study)}</span>}
       {(quota || pace) && (
         <span className="flex justify-between gap-3 text-sm font-semibold tabular-nums">
           {quota && <span>{processQuotaText(quota, unit)}</span>}

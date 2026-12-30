@@ -388,7 +388,7 @@ export class PlansController {
       startOn: startOnText,
       resolution: plan?.resolution ?? null,
       focuses,
-      /** 할 일, 습관, 독서, 숫자, 체성분 중 무엇이든 기록한 날 */
+      /** 할 일, 습관, 독서, 공부, 숫자, 체성분 중 무엇이든 기록한 날 */
       recordedDays: recordedDays.map(({ date }) => processDateText(date)),
       doneGoals: goals.flatMap(({ id, title, parent, doneOn }) =>
         doneOn && doneOn >= period.gte && doneOn < period.lt ? { id, title: processGoalTitle({ title, parent }), doneOn: processDateText(doneOn) } : [],

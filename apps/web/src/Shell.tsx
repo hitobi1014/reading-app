@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NavLink } from 'react-router';
 import type { Me } from './App';
+import { useShortcuts } from './shortcuts/useShortcuts';
 import { NewDot } from './updates/NewDot';
 import { useUnreadUpdates } from './updates/updates';
 
@@ -52,6 +53,8 @@ export const Shell = ({ me, children }: Props) => {
     setIsFolded(!isFolded);
   };
 
+  useShortcuts({ BracketRight: handleFold });
+
   return (
     <div className="md:flex">
       <nav
@@ -59,12 +62,13 @@ export const Shell = ({ me, children }: Props) => {
         className={`fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t bg-card px-2 py-1.5 md:sticky md:inset-x-auto md:top-0 md:flex md:h-dvh md:shrink-0 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:py-4 ${isFolded ? 'md:w-20' : 'md:w-52 md:px-3'}`}
       >
         <div className={`mb-3 hidden items-center md:flex ${isFolded ? 'justify-center' : 'justify-between pl-3'}`}>
-          {!isFolded && <p className="text-2xl font-bold">심야 책방</p>}
+          {!isFolded && <p className="text-2xl font-bold">또바기</p>}
           <button
             type="button"
             aria-label="메뉴 접기"
             aria-pressed={isFolded}
-            title={isFolded ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-keyshortcuts="]"
+            title={`${isFolded ? '메뉴 펼치기' : '메뉴 접기'} ( ] )`}
             onClick={handleFold}
             className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
           >

@@ -56,6 +56,8 @@ export const LevelCard = ({ level: { level, seenLevel, xp, nextXp, startXp, badg
               ['메모 1개', 5],
               ['할 일 1개 끝내기', 5],
               ['습관 1번 체크', 5],
+              ['공부 기록 (공부마다 하루 한 번)', 5],
+              ['공부 1개 끝내기', 50],
             ].map(([label, value]) => (
               <div key={label} className="col-span-2 grid grid-cols-subgrid">
                 <dt>{label}</dt>

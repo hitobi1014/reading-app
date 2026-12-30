@@ -2,7 +2,7 @@ import { MonitorPlay, Pencil } from 'lucide-react';
 import { BookCover } from '@/books/BookCover';
 import type { Study } from './study';
 
-type Props = { study: Study; className?: string };
+type Props = { study: Pick<Study, 'type' | 'title' | 'coverUrl'>; className?: string };
 
 /** 교재는 표지를, 표지가 없는 강의와 기타는 아이콘을 보여 준다 */
 export const StudyCover = ({ study: { type, title, coverUrl }, className = 'w-10' }: Props) => {

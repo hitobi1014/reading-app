@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -29,6 +30,7 @@ const MAX_UNIT_LENGTH = 10;
 const MAX_AUTHOR_LENGTH = 300;
 const MAX_URL_LENGTH = 2000;
 const MAX_MEMO_LENGTH = 1000;
+const LOG_LIMIT = 30;
 
 const processUrl = (value: unknown) => {
   if (value === null || value === '') return null;
@@ -156,6 +158,25 @@ const processStudy = ({
   doneOn: doneOn && doneOn.toISOString().slice(0, 10),
 });
 
+const processLog = ({ id, date, startValue, endValue, memo, noteUrl }: StudyLog) => ({
+  id,
+  date: date.toISOString().slice(0, 10),
+  startValue,
+  endValue,
+  memo,
+  noteUrl,
+});
+
+/** 끝낸 공부를 활동으로 남기고, 다시 공부하면 지운다 */
+const processDoneEvent = async (tx: Prisma.TransactionClient, { id, userId, doneOn, goalId }: Study) => {
+  if (!doneOn) return tx.activityEvent.deleteMany({ where: { userId, type: 'STUDY_DONE', refId: id } });
+  return tx.activityEvent.upsert({
+    where: { type_refId: { type: 'STUDY_DONE', refId: id } },
+    create: { userId, type: 'STUDY_DONE', date: doneOn, refId: id, goalId },
+    update: { date: doneOn, goalId },
+  });
+};
+
 @Controller('studies')
 @UseGuards(LoginGuard)
 export class StudiesController {
@@ -171,20 +192,30 @@ export class StudiesController {
     return studies.map(processStudy);
   }
 
+  /** 모든 공부의 기록. 최근 날짜부터 limit개와 모두 몇 개인지 */
+  @Get('logs')
+  async getLogs(@Req() req: LoginRequest, @Query('limit') limit = String(LOG_LIMIT)) {
+    if (!/^[1-9]\d{0,5}$/.test(limit)) throw new BadRequestException('불러올 수가 올바르지 않습니다');
+    const where = { userId: req.user.id };
+    const [count, logs] = await Promise.all([
+      this.prisma.studyLog.count({ where }),
+      this.prisma.studyLog.findMany({
+        where,
+        include: { study: { select: { id: true, title: true, unit: true } } },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        take: Number(limit),
+      }),
+    ]);
+    return { count, logs: logs.map(({ study, ...log }) => ({ ...processLog(log), study })) };
+  }
+
   @Get(':id')
   async getStudy(@Req() req: LoginRequest, @Param('id', ParseUUIDPipe) id: string) {
     const study = await this.prisma.study.findUnique({ where: { id, userId: req.user.id }, include: STUDY_INCLUDE });
     if (!study) throw new NotFoundException('공부가 없습니다');
     return {
       ...processStudy(study),
-      logs: study.logs.map(({ id, date, startValue, endValue, memo, noteUrl }) => ({
-        id,
-        date: date.toISOString().slice(0, 10),
-        startValue,
-        endValue,
-        memo,
-        noteUrl,
-      })),
+      logs: study.logs.map(processLog),
     };
   }
 
@@ -220,15 +251,16 @@ export class StudiesController {
       throw new BadRequestException(`이미 ${last.endValue}까지 기록해서 전체 분량을 그보다 작게 바꿀 수 없습니다`);
     }
     await this.prisma.$transaction(async (tx) => {
-      const { goalId: newGoalId, logs } = await tx.study.update({
+      const { logs, ...saved } = await tx.study.update({
         where,
         data: { ...data, goalId },
         include: { logs: { select: { id: true } } },
       });
-      if (newGoalId === study.goalId) return;
+      await processDoneEvent(tx, saved);
+      if (saved.goalId === study.goalId) return;
       await tx.activityEvent.updateMany({
         where: { userId, type: 'STUDY', refId: { in: logs.map((log) => log.id) } },
-        data: { goalId: newGoalId },
+        data: { goalId: saved.goalId },
       });
     });
   }
@@ -240,7 +272,7 @@ export class StudiesController {
     const userId = req.user.id;
     await this.prisma.$transaction(async (tx) => {
       const logs = await tx.studyLog.findMany({ where: { studyId: id, userId }, select: { id: true } });
-      await tx.activityEvent.deleteMany({ where: { userId, type: 'STUDY', refId: { in: logs.map((log) => log.id) } } });
+      await tx.activityEvent.deleteMany({ where: { userId, type: { in: ['STUDY', 'STUDY_DONE'] }, refId: { in: [id, ...logs.map((log) => log.id)] } } });
       const { count } = await tx.study.deleteMany({ where: { id, userId } });
       if (count === 0) throw new NotFoundException('공부가 없습니다');
     });
@@ -268,7 +300,7 @@ export class StudiesController {
         await tx.activityEvent.create({ data: { userId, type: 'STUDY', date: data.date, refId: id, goalId: study.goalId } });
         // 예정이던 공부는 공부 중이 되고, 시작일보다 앞선 기록이면 시작일을 당긴다
         const isPlanned = study.status === 'PLANNED';
-        await tx.study.update({
+        const saved = await tx.study.update({
           where: { id: studyId, userId },
           data: {
             status: picked ?? (isPlanned ? 'ACTIVE' : study.status),
@@ -276,6 +308,7 @@ export class StudiesController {
             ...(picked && { doneOn: picked === 'DONE' ? data.date : null }),
           },
         });
+        if (picked) await processDoneEvent(tx, saved);
         return { id };
       });
     } catch (error) {

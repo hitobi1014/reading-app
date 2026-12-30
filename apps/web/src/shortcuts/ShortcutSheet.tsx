@@ -15,6 +15,7 @@ const GROUPS = [
     rows: [
       { label: '단축키 보기', keys: ['Shift', '?'] },
       { label: '메뉴 검색', keys: [CONTROL, 'K'] },
+      { label: '왼쪽 메뉴 접기, 펼치기', keys: [']'] },
     ],
   },
   { title: '바로 기록', rows: processRows(ADD_MENUS) },
