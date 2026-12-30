@@ -10,11 +10,12 @@ type Props = {
   study?: Study;
   item?: SearchItem;
   defaultTitle?: string;
+  isPlanned?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
 };
 
-export const StudyDialog = ({ study, item, defaultTitle, onClose, onSaved }: Props) => {
+export const StudyDialog = ({ study, item, defaultTitle, isPlanned, onClose, onSaved }: Props) => {
   const [type, setType] = useState<Study['type']>(study?.type ?? 'TEXTBOOK');
 
   return (
@@ -29,7 +30,15 @@ export const StudyDialog = ({ study, item, defaultTitle, onClose, onSaved }: Pro
       >
         <DialogTitle>{study ? '공부 수정' : '교재 추가'}</DialogTitle>
         {study && <StudyTypePicker type={type} onChange={setType} />}
-        <StudyForm type={type} study={study} item={item} defaultTitle={defaultTitle} onCancel={onClose} onSaved={onSaved} />
+        <StudyForm
+          type={type}
+          study={study}
+          item={item}
+          defaultTitle={defaultTitle}
+          isPlanned={isPlanned}
+          onCancel={onClose}
+          onSaved={onSaved}
+        />
       </DialogContent>
     </Dialog>
   );
