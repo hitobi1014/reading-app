@@ -96,6 +96,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   await create('/feedback', { type: 'IDEA', content: MARK });
   const noteId = (await prisma.note.findFirstOrThrow({ where: { bookId } })).id;
   const studyId = (await create('/studies', { ...study, goalId })).id;
+  const studyLogId = (await create(`/studies/${studyId}/logs`, { date: DAY, memo: MARK })).id;
   const collectionId = (await create('/collections', { name: MARK })).id;
   const doneId = (await create('/books', { ...book, status: 'FINISHED', startedOn: DAY, finishedOn: DAY })).id;
   for (const [path, body] of [
@@ -156,6 +157,9 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
     ['GET', `/studies/${studyId}`],
     ['POST', '/studies', { ...study, goalId }],
     ['PATCH', `/studies/${studyId}`, { title: '바꿈' }],
+    ['POST', `/studies/${studyId}/logs`, { date: DAY, startValue: 1, endValue: 2 }],
+    ['PATCH', `/studies/${studyId}/logs/${studyLogId}`, { memo: '바꿈' }],
+    ['DELETE', `/studies/${studyId}/logs/${studyLogId}`],
     ['DELETE', `/studies/${studyId}`],
     ['DELETE', `/goals/${goalId}/milestones/${milestoneId}`],
     ['DELETE', `/goals/${goalId}`],

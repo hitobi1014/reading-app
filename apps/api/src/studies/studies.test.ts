@@ -83,11 +83,17 @@ test('교재는 YES24의 정보와 함께, 어학은 전체 분량 없이 등록
     materialUrl: 'https://www.yes24.com/product/goods/1',
     noteUrl: 'https://github.com/example/study',
     goal: { id: goalId, title: '이직' },
+    doneCount: 0,
+    position: 0,
+    percent: 0,
+    dayCount: 0,
+    lastLogOn: null,
+    logs: [],
   });
 
   const opicId = await create('/studies', { title: 'OPIC 말하기', type: 'ETC', status: 'ACTIVE', unit: '회' });
   const opic = await getStudy(opicId);
-  assert.deepEqual([opic.total, opic.startOn, opic.dueOn, opic.goal], [null, processDay(0), null, null]);
+  assert.deepEqual([opic.total, opic.percent, opic.startOn, opic.dueOn, opic.goal], [null, null, processDay(0), null, null]);
 
   const studies = (await (await request('GET', '/studies')).json()) as { id: string }[];
   assert.deepEqual(studies.map((study) => study.id), [id, opicId]);
@@ -162,4 +168,99 @@ test('공부를 지우면 그 공부의 기록도 지워진다', async () => {
   assert.equal(await prisma.studyLog.count({ where: { userId } }), 0);
   assert.equal((await request('GET', `/studies/${id}`)).status, 404);
   assert.equal((await request('DELETE', `/studies/${id}`)).status, 404);
+});
+
+test('겹치는 구간은 한 번만 세고, 기록을 고치거나 지우면 진행률이 바뀐다', async () => {
+  const { request, create, getStudy } = await processUser();
+  const id = await create('/studies', { ...TEXTBOOK, startOn: processDay(-5) });
+  const processProgress = async () => {
+    const { doneCount, position, percent, dayCount, lastLogOn } = await getStudy(id);
+    return [doneCount, position, percent, dayCount, lastLogOn];
+  };
+  await create(`/studies/${id}/logs`, { date: processDay(-3), startValue: 5, endValue: 5, memo: 'any 다루기' });
+  const firstId = await create(`/studies/${id}/logs`, { date: processDay(-4), startValue: 1, endValue: 3 });
+  assert.deepEqual(await processProgress(), [4, 5, 50, 2, processDay(-3)]);
+
+  // 복습한 구간과 메모만 남긴 날은 진행률을 바꾸지 않는다
+  await create(`/studies/${id}/logs`, { date: processDay(-3), startValue: 2, endValue: 3 });
+  const memoId = await create(`/studies/${id}/logs`, { date: processDay(0), memo: ' 6장 절반까지 ' });
+  assert.deepEqual(await processProgress(), [4, 5, 50, 3, processDay(0)]);
+  const { logs } = await getStudy(id);
+  assert.deepEqual(logs[0], {
+    id: memoId,
+    date: processDay(0),
+    startValue: null,
+    endValue: null,
+    memo: '6장 절반까지',
+    noteUrl: null,
+  });
+  const [listed] = (await (await request('GET', '/studies')).json()) as Record<string, unknown>[];
+  assert.deepEqual([listed.percent, listed.logs], [50, undefined]);
+
+  assert.equal((await request('PATCH', `/studies/${id}/logs/${firstId}`, { endValue: 4 })).status, 204);
+  assert.deepEqual(await processProgress(), [5, 5, 63, 3, processDay(0)]);
+  assert.equal((await request('DELETE', `/studies/${id}/logs/${firstId}`)).status, 204);
+  assert.deepEqual(await processProgress(), [3, 5, 38, 2, processDay(0)]);
+  assert.equal((await request('DELETE', `/studies/${id}/logs/${firstId}`)).status, 404);
+
+  // 이미 한 진도보다 전체 분량을 작게 바꿀 수 없다
+  assert.equal((await request('PATCH', `/studies/${id}`, { total: 4 })).status, 400);
+  assert.equal((await request('PATCH', `/studies/${id}`, { total: 5 })).status, 204);
+  assert.equal((await request('PATCH', `/studies/${id}`, { total: null })).status, 204);
+  assert.equal((await getStudy(id)).percent, null);
+});
+
+test('첫 기록을 남기면 예정이던 공부가 시작되고, 앞선 기록은 시작일을 당긴다', async () => {
+  const { request, create, getStudy } = await processUser();
+  // 목표일이 이미 지났어도 시작할 수 있다
+  const id = await create('/studies', { ...TEXTBOOK, status: 'PLANNED', dueOn: processDay(-3) });
+  const logId = await create(`/studies/${id}/logs`, { date: processDay(-1), memo: '1장 시작' });
+  const processState = async () => {
+    const { status, startOn } = await getStudy(id);
+    return [status, startOn];
+  };
+  assert.deepEqual(await processState(), ['ACTIVE', processDay(-1)]);
+  assert.equal((await request('PATCH', `/studies/${id}`, { status: 'PAUSED' })).status, 204);
+  await create(`/studies/${id}/logs`, { date: processDay(-2), startValue: 1, endValue: 1 });
+  assert.deepEqual(await processState(), ['PAUSED', processDay(-2)]);
+  assert.equal((await request('PATCH', `/studies/${id}/logs/${logId}`, { date: processDay(-4) })).status, 204);
+  assert.deepEqual(await processState(), ['PAUSED', processDay(-4)]);
+});
+
+test('올바르지 않은 기록은 저장하지 않는다', async () => {
+  const { request, create, getStudy } = await processUser();
+  const id = await create('/studies', { ...TEXTBOOK, startOn: processDay(-3) });
+  const log = { date: processDay(0), startValue: 1, endValue: 2, memo: '메모' };
+  const logId = await create(`/studies/${id}/logs`, log);
+  const saved = await getStudy(id);
+  for (const wrong of [
+    { date: processDay(1) },
+    { date: null },
+    { startValue: 0 },
+    { startValue: 1.5 },
+    { endValue: 9 },
+    { endValue: '2' },
+    { startValue: 3 },
+    { endValue: null },
+    { memo: '가'.repeat(1001) },
+    { noteUrl: 'javascript:alert(1)' },
+    { startValue: null, endValue: null, memo: ' ' },
+  ]) {
+    assert.equal((await request('POST', `/studies/${id}/logs`, { ...log, ...wrong })).status, 400, JSON.stringify(wrong));
+    assert.equal((await request('PATCH', `/studies/${id}/logs/${logId}`, wrong)).status, 400, JSON.stringify(wrong));
+  }
+  assert.deepEqual(await getStudy(id), saved);
+});
+
+test('같은 기록을 다시 보내도 한 번만 저장한다', async () => {
+  const { request, create, getStudy } = await processUser();
+  const id = await create('/studies', TEXTBOOK);
+  const log = { id: randomUUID(), date: processDay(0), memo: '메모' };
+  const responses = await Promise.all([1, 2].map(() => request('POST', `/studies/${id}/logs`, log)));
+  assert.deepEqual(responses.map(({ status }) => status), [201, 201]);
+  assert.equal(await create(`/studies/${id}/logs`, log), log.id);
+  assert.equal((await getStudy(id)).logs.length, 1);
+  // 다른 공부의 기록을 덮어쓰지 않는다
+  const otherId = await create('/studies', TEXTBOOK);
+  assert.equal((await request('POST', `/studies/${otherId}/logs`, log)).status, 409);
 });
