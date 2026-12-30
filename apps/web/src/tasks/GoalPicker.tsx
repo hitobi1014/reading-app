@@ -1,26 +1,38 @@
 import { useState } from 'react';
-import { Check, Target } from 'lucide-react';
+import { Check, CornerDownRight, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { type Goal, processGoalRequest, processIsOpen } from '@/goals/goal';
+import { type Goal, processGoalName, processGoalRequest, processGoalTree, processIsOpen } from '@/goals/goal';
+import { GoalName } from '@/goals/GoalName';
 import type { Task } from './task';
 
 type Props = {
   goal: Task['goal'];
   /** 빼면 중간 목표는 고르지 않고 프로젝트만 고른다 */
   milestone?: Task['milestone'];
-  onChange: (goal: Task['goal'], milestone: Task['milestone']) => void;
+  /** 이 프로젝트의 상위로 고를 수 있는 것만 보여 준다 */
+  childId?: string;
+  onChange: (goal: Goal | null, milestone: Task['milestone']) => void;
 };
 
-export const GoalPicker = ({ goal, milestone, onChange }: Props) => {
+export const GoalPicker = ({ goal, milestone, childId, onChange }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
-  // 프로젝트 바로 아래에 그 프로젝트의 중간 목표를 늘어놓는다
-  const options = (goals ?? [])
-    .filter((item) => processIsOpen(item) || item.id === goal?.id)
-    .flatMap((item) => [{ goal: item, milestone: null }, ...(milestone === undefined ? [] : item.milestones).map((child) => ({ goal: item, milestone: child }))]);
-  const label = goal && (milestone ? `${goal.title} > ${milestone.title}` : goal.title);
+  const shown = (goals ?? []).filter(
+    (item) => (processIsOpen(item) || item.id === goal?.id) && !(childId && (item.parent || item.id === childId)),
+  );
+  // 프로젝트 바로 아래에 그 프로젝트의 중간 목표와 하위 프로젝트를 늘어놓는다
+  const options = processGoalTree(shown).flatMap(({ goal: item, children }) =>
+    [item, ...children].flatMap((option) => {
+      const depth = option === item ? 0 : 1;
+      return [
+        { goal: option, milestone: null, depth },
+        ...(milestone === undefined ? [] : option.milestones).map((child) => ({ goal: option, milestone: child, depth: depth + 1 })),
+      ];
+    }),
+  );
+  const label = goal && processGoalName(goal) + (milestone ? ` > ${milestone.title}` : '');
 
   const handleOpen = async (value: boolean) => {
     setIsOpen(value);
@@ -30,7 +42,7 @@ export const GoalPicker = ({ goal, milestone, onChange }: Props) => {
     if (response?.ok) setGoals(await response.json());
   };
 
-  const handlePick = (newGoal: Task['goal'], newMilestone: Task['milestone']) => {
+  const handlePick = (newGoal: Goal | null, newMilestone: Task['milestone']) => {
     setIsOpen(false);
     onChange(newGoal, newMilestone);
   };
@@ -45,7 +57,7 @@ export const GoalPicker = ({ goal, milestone, onChange }: Props) => {
           aria-label={label ? `프로젝트, ${label}` : '프로젝트'}
         >
           <Target aria-hidden="true" className={goal ? 'text-primary' : ''} />
-          <span className="truncate">{label ?? '프로젝트'}</span>
+          {goal && !milestone ? <GoalName goal={goal} /> : <span className="truncate">{label ?? '프로젝트'}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="grid w-72 grid-cols-[minmax(0,1fr)]">
@@ -62,10 +74,13 @@ export const GoalPicker = ({ goal, milestone, onChange }: Props) => {
               type="button"
               variant="ghost"
               aria-pressed={isPicked}
-              className={`justify-start pr-3 has-[>svg]:pr-3 ${option.milestone ? 'pl-8 font-normal has-[>svg]:pl-8' : 'pl-3 has-[>svg]:pl-3'}`}
+              className={`justify-start pr-3 has-[>svg]:pr-3 ${['pl-3 has-[>svg]:pl-3', 'pl-8 has-[>svg]:pl-8', 'pl-14 has-[>svg]:pl-14'][option.depth]} ${option.milestone ? 'font-normal' : ''}`}
               onClick={() => handlePick(option.goal, option.milestone)}
             >
-              <span className="truncate">{option.milestone?.title ?? option.goal.title}</span>
+              {option.depth === 1 && !option.milestone && <CornerDownRight aria-hidden="true" className="text-muted-foreground" />}
+              <span className="truncate">
+                {option.milestone?.title ?? (option.depth ? option.goal.title : processGoalName(option.goal))}
+              </span>
               {isPicked && <Check aria-hidden="true" className="ml-auto text-primary" />}
             </Button>
           );

@@ -15,18 +15,10 @@ import { AddTaskButton } from '@/tasks/AddTaskButton';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
-import {
-  type Goal,
-  processGoalLabel,
-  processGoalRequest,
-  processHasTarget,
-  processIsOpen,
-  processLongDate,
-  processNumberText,
-} from './goal';
-import { GoalBar } from './GoalBar';
+import { type Goal, processGoalRequest, processGoalTree, processIsOpen, processIsWaiting } from './goal';
 import { GoalDialog } from './GoalDialog';
 import { GoalHelp } from './GoalHelp';
+import { GoalRow } from './GoalRow';
 
 export const GoalsPage = () => {
   const navigate = useNavigate();
@@ -55,10 +47,56 @@ export const GoalsPage = () => {
   const openHabits = habits?.filter((habit) => !processIsEnded(habit)) ?? [];
   const endedHabits = habits?.filter(processIsEnded) ?? [];
 
+  const openGoals = goals?.filter(processIsOpen) ?? [];
   const sections = [
-    { title: '프로젝트', items: goals?.filter(processIsOpen) ?? [] },
-    { title: '끝낸 프로젝트', items: goals?.filter((goal) => !processIsOpen(goal)) ?? [] },
+    {
+      title: '프로젝트',
+      items: processGoalTree(openGoals).map(({ goal }) => ({
+        goal,
+        children: goals!.filter(({ parent }) => parent?.id === goal.id),
+      })),
+    },
+    {
+      title: '끝낸 프로젝트',
+      // 진행 중인 상위의 하위는 그 아래에 몇 개인지 나온다
+      items: (goals ?? [])
+        .filter((goal) => !processIsOpen(goal) && !openGoals.some(({ id }) => id === goal.parent?.id))
+        .map((goal) => ({ goal, children: goals!.filter(({ parent }) => parent?.id === goal.id) })),
+    },
   ];
+
+  /** 시작한 하위만 펼치고 나머지는 몇 개인지만 보여 준다 */
+  const processOpenChildren = (children: Goal[]) => {
+    const started = children.filter((child) => processIsOpen(child) && !processIsWaiting(child));
+    const rest = [
+      { label: '시작 전', count: children.filter(processIsWaiting).length },
+      { label: '완료', count: children.filter(({ status }) => status === 'DONE').length },
+      { label: '그만둠', count: children.filter(({ status }) => status === 'DROPPED').length },
+    ].filter(({ count }) => count > 0);
+    return (
+      children.length > 0 && (
+        <ul className="*:before:mr-4 *:before:ml-5 *:before:block *:before:border-t *:before:border-border">
+          {started.map((child) => (
+            <li key={child.id}>
+              <GoalRow goal={child} under="INDENTED" />
+            </li>
+          ))}
+          {rest.length > 0 && (
+            <li>
+              <Link
+                to={`/goals/${children[0].parent!.id}`}
+                onClick={() => scrollTo(0, 0)}
+                className="flex min-h-12 items-center justify-between gap-3 pr-4 pl-12.5 text-sm text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
+              >
+                {rest.map(({ label, count }) => `${label} ${count}개`).join(', ')}
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+              </Link>
+            </li>
+          )}
+        </ul>
+      )
+    );
+  };
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
@@ -103,37 +141,12 @@ export const GoalsPage = () => {
                       )}
                       {items.length > 0 && (
                         <ul className={LIST_CLASS}>
-                          {items.map((goal) => {
-                            const label = processGoalLabel(goal);
-                            return (
-                              <li key={goal.id}>
-                                <Link
-                                  to={`/goals/${goal.id}`}
-                                  onClick={() => scrollTo(0, 0)}
-                                  className="grid gap-3 p-4 hover:bg-accent/50"
-                                >
-                                  <span className="flex items-baseline justify-between gap-3">
-                                    <strong className="min-w-0 text-lg wrap-anywhere">{goal.title}</strong>
-                                    {label && (
-                                      <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>
-                                    )}
-                                  </span>
-                                  <GoalBar goal={goal} />
-                                  <span className="flex justify-between gap-3 text-sm text-muted-foreground">
-                                    <span>
-                                      {processHasTarget(goal) && processNumberText(goal)}
-                                      {!processHasTarget(goal) &&
-                                        goal.percent !== null &&
-                                        `할 일 ${goal.doneCount}/${goal.taskCount}개`}
-                                      {goal.percent === null && (processIsOpen(goal) ? '할 일을 추가해 주세요' : '할 일 없음')},{' '}
-                                      {processLongDate(goal.dueOn)}까지
-                                    </span>
-                                    {goal.percent !== null && <strong className="text-foreground">{goal.percent}%</strong>}
-                                  </span>
-                                </Link>
-                              </li>
-                            );
-                          })}
+                          {items.map(({ goal, children }) => (
+                            <li key={goal.id}>
+                              <GoalRow goal={goal} children={children} />
+                              {index === 0 && processOpenChildren(children)}
+                            </li>
+                          ))}
                         </ul>
                       )}
                     </CardContent>

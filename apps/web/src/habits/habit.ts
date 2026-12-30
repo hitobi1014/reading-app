@@ -1,4 +1,4 @@
-import { processNumber, processValueText } from '@/goals/goal';
+import { type GoalRef, processNumber, processValueText } from '@/goals/goal';
 import { processPending, processRequest } from '@/offline';
 import { processAddDays, processToday, processWeekday, WEEKDAYS } from '@/tasks/task';
 
@@ -24,7 +24,7 @@ export type Habit = {
   /** 한 번 누를 때 더할 양 */
   step: number;
   /** 이 습관이 돕는 프로젝트 */
-  goal: { id: string; title: string } | null;
+  goal: GoalRef | null;
   isPaused: boolean;
   /** 이번 주에 해야 하는 날의 수 */
   weekTarget: number;

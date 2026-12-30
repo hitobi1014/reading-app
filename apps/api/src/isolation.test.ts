@@ -120,6 +120,7 @@ test('다른 사람의 번호를 알아도 그 사람의 기록을 보거나 바
   const requests: [method: string, path: string, body?: object][] = [
     ['GET', `/goals/${goalId}`],
     ['PATCH', `/goals/${goalId}`, { title: '바꿈' }],
+    ['POST', '/goals', { ...goal, title: '새 프로젝트', parentId: goalId }],
     ['POST', `/goals/${goalId}/milestones`, milestone],
     ['PATCH', `/goals/${goalId}/milestones/${milestoneId}`, milestone],
     ['PUT', `/goals/${goalId}/logs/${DAY}`, { value: 2 }],

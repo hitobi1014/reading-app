@@ -149,6 +149,56 @@ test('고른 순서대로 그 주의 할 일과 습관을 센다', async () => {
   assert.deepEqual((await processWeek(cookie)).focuses, []);
 });
 
+test('상위 프로젝트를 고르면 하위의 할 일과 습관도 세고, 둘 다 골라도 한 일은 한 번만 센다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const parentId = await processGoal(cookie, '학사');
+  const childId = await processId(cookie, '/goals', {
+    title: '3-2학기',
+    startOn: processDay(-30),
+    dueOn: processDay(60),
+    parentId,
+  });
+  const otherId = await processGoal(cookie, '이직');
+  await processId(cookie, '/habits', {
+    title: '복습',
+    startOn: processDay(-7),
+    frequency: 'WEEKLY',
+    weeklyCount: 3,
+    goalId: childId,
+  });
+  for (const goalId of [parentId, childId, otherId]) {
+    const id = await processId(cookie, '/tasks', { title: '할 일', date: processDay(1), goalId });
+    assert.equal((await processRequest(cookie, 'PUT', `/tasks/${id}/done`)).status, 204);
+  }
+  await processId(cookie, '/tasks', { title: '남은 일', date: processDay(2), goalId: childId });
+  await prisma.activityEvent.updateMany({ where: { userId }, data: { date: new Date(processDay(1)) } });
+  const processFocus = async (focusIds: string[]) => {
+    assert.equal((await processRequest(cookie, 'PUT', path, { focusIds })).status, 204);
+    const { focuses, focusDoneCount, others } = await processWeek(cookie);
+    return {
+      focuses: focuses.map(({ doneCount, taskCount, habits }) => [doneCount, taskCount, habits.length]),
+      focusDoneCount,
+      others: others.map(({ title }) => title),
+    };
+  };
+
+  assert.deepEqual(await processFocus([parentId]), { focuses: [[2, 3, 1]], focusDoneCount: 2, others: ['이직'] });
+  // 하위만 고르면 상위의 것은 세지 않는다
+  assert.deepEqual(await processFocus([childId]), {
+    focuses: [[1, 2, 1]],
+    focusDoneCount: 1,
+    others: ['학사', '이직'],
+  });
+  assert.deepEqual(await processFocus([parentId, childId]), {
+    focuses: [
+      [2, 3, 1],
+      [1, 2, 1],
+    ],
+    focusDoneCount: 2,
+    others: ['이직'],
+  });
+});
+
 test('목표는 3개까지, 내 것만 고르고 월요일이 아니면 거절한다', async () => {
   const { cookie } = await processUser();
   const other = await processUser();

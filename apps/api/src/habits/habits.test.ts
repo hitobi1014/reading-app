@@ -319,7 +319,7 @@ test('프로젝트에 연결하면 한 번 체크한 것이 그 프로젝트의 
   const id = await processCreate(cookie, { goalId: bulk });
   assert.equal(await processPace(bulk), 'STOPPED');
   assert.equal((await processRequest(cookie, 'PUT', `/habits/${id}/logs/${processDays(0)}`)).status, 204);
-  assert.deepEqual((await processHabits(cookie))[0].goal, { id: bulk, title: '벌크업' });
+  assert.deepEqual((await processHabits(cookie))[0].goal, { id: bulk, title: '벌크업', parent: null });
   assert.deepEqual(await processEvents(), [bulk]);
   assert.notEqual(await processPace(bulk), 'STOPPED');
 

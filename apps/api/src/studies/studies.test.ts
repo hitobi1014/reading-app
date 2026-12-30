@@ -82,7 +82,7 @@ test('교재는 YES24의 정보와 함께, 어학은 전체 분량 없이 등록
     coverUrl: 'https://image.yes24.com/goods/1/L',
     materialUrl: 'https://www.yes24.com/product/goods/1',
     noteUrl: 'https://github.com/example/study',
-    goal: { id: goalId, title: '이직' },
+    goal: { id: goalId, title: '이직', parent: null },
     doneCount: 0,
     position: 0,
     percent: 0,

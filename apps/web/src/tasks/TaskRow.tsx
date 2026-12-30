@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, Clock, Flag, GripVertical, Target } from 'lucide-react';
+import { GoalName } from '@/goals/GoalName';
 import {
   MANY_POSTPONES,
   PRIORITIES,
@@ -102,7 +103,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
             {!isGoalHidden && task.goal && (
               <span className="flex min-w-0 items-center gap-1">
                 <Target aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="line-clamp-1 break-all">{task.goal.title}</span>
+                <GoalName goal={task.goal} />
               </span>
             )}
             {task.tags.slice(0, 3).map((name) => (

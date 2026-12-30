@@ -497,7 +497,7 @@ test('책을 프로젝트에 연결하면 읽은 기록도 그 프로젝트의 �
   // 보내지 않으면 그대로 남는다
   assert.equal(await processPatch({ title: '새 제목' }), 204);
   const processSaved = async () => (await (await processRequest(cookie, 'GET', `/books/${bookId}`)).json()) as { goal: unknown };
-  assert.deepEqual((await processSaved()).goal, { id: second.id, title: '글쓰기' });
+  assert.deepEqual((await processSaved()).goal, { id: second.id, title: '글쓰기', parent: null });
 
   const other = await processGoal((await processUser()).id);
   assert.equal(await processPatch({ goalId: other.id }), 400);

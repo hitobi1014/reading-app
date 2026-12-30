@@ -22,7 +22,7 @@ import {
 } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { type Book, type BookFormat, BookGenre, BookStatus, Prisma, type ProgressUnit } from '../generated/prisma/client.js';
-import { processGoalId } from '../goals/goal-id.js';
+import { GOAL_SELECT, processGoalId } from '../goals/goal-id.js';
 import { processReadingDay } from '../habits/reading-habit.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
@@ -143,7 +143,7 @@ const processBookInput = (body: unknown, current?: Book) => {
   };
 };
 
-const GOAL_INCLUDE = { goal: { select: { id: true, title: true } } } satisfies Prisma.BookInclude;
+const GOAL_INCLUDE = { goal: { select: GOAL_SELECT } } satisfies Prisma.BookInclude;
 
 const processBook = ({
   userId: _userId,

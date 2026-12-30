@@ -1,7 +1,8 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { BODY_METRICS, processFillFat, processIsBodyMeasure } from '../body/body-metrics.js';
-import { processPercent } from '../goals/goal-progress.js';
+import { processGoalTitle } from '../goals/goal-id.js';
+import { processPercent, processSubgoalRatio } from '../goals/goal-progress.js';
 import { HABIT_INCLUDE, processHabitWeek, processUndoneLogIds } from '../habits/habits.controller.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processDate, processToday, processWeekStart, SEOUL_OFFSET } from '../tasks/task-date.js';
@@ -29,6 +30,8 @@ const processYearStart = (value: string) => {
   if (date.getUTCMonth() !== 0) throw new BadRequestException('한 해는 1월 1일에 시작합니다');
   return date;
 };
+
+const PARENT_INCLUDE = { parent: { select: { title: true } } };
 
 const processDateText = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -96,7 +99,7 @@ export class PlansController {
         include: TASK_INCLUDE,
         orderBy: TASK_ORDER,
       }),
-      this.prisma.goal.findMany({ where: { userId } }),
+      this.prisma.goal.findMany({ where: { userId }, include: PARENT_INCLUDE }),
       this.processDone(userId, period),
       this.prisma.task.findMany({
         where: {
@@ -107,6 +110,9 @@ export class PlansController {
         orderBy: { doneAt: 'asc' },
       }),
     ]);
+
+    // 상위 프로젝트는 하위의 것까지 센다
+    const processGoalIds = (id: string) => [id, ...goals.filter(({ parentId }) => parentId === id).map((child) => child.id)];
 
     // 프로젝트는 그 주의 할 일과 연결한 습관으로, 습관은 그 주에 한 날로 얼마나 했는지 본다
     const focuses = (plan?.focusIds ?? []).flatMap((id) => {
@@ -123,32 +129,35 @@ export class PlansController {
         };
       const goal = goals.find((item) => item.id === id);
       if (!goal) return [];
-      const goalTasks = tasks.filter(({ goalId }) => goalId === id);
+      const goalIds = processGoalIds(id);
+      const goalTasks = tasks.filter(({ goalId }) => goalId && goalIds.includes(goalId));
       return {
         id,
         type: 'GOAL',
-        title: goal.title,
+        title: processGoalTitle(goal),
         taskCount: goalTasks.length,
         doneCount: goalTasks.filter(({ doneAt }) => doneAt).length,
         habits: habits
-          .filter(({ goalId }) => goalId === id)
+          .filter(({ goalId }) => goalId && goalIds.includes(goalId))
           .map((item) => processHabitWeek(item, startOn))
           .filter(({ target }) => target > 0),
         isOngoing: goal.status === 'ACTIVE',
       };
     });
 
+    const focusIds = focuses.flatMap(({ id }) => processGoalIds(id));
     const others = new Map<string, number>();
     let focusDoneCount = 0;
     for (const { type, refId, goalId } of doneEvents) {
       const habit = habits.find(({ logs }) => logs.some(({ id }) => id === refId));
-      if (focuses.some(({ id }) => id === goalId || id === habit?.id)) {
+      if (focusIds.some((id) => id === goalId || id === habit?.id)) {
         focusDoneCount += 1;
         continue;
       }
+      const goal = goals.find(({ id }) => id === goalId);
       const isDeleted = goalId || type === 'HABIT_LOG';
       const title =
-        goals.find(({ id }) => id === goalId)?.title ?? habit?.title ?? (isDeleted ? '삭제한 목표' : '프로젝트 없는 할 일');
+        (goal && processGoalTitle(goal)) ?? habit?.title ?? (isDeleted ? '삭제한 목표' : '프로젝트 없는 할 일');
       others.set(title, (others.get(title) ?? 0) + 1);
     }
 
@@ -218,7 +227,7 @@ export class PlansController {
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'MONTH', startOn } } }),
       this.prisma.goal.findMany({
         where: { userId },
-        include: { logs: { orderBy: { date: 'desc' } } },
+        include: { ...PARENT_INCLUDE, logs: { orderBy: { date: 'desc' } } },
         orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.task.findMany({
@@ -230,7 +239,22 @@ export class PlansController {
     ]);
 
     // 그 날이 시작할 때의 진행률. 할 일을 새로 추가해도 전보다 줄어 보이지 않게, 할 일의 수는 지금 것으로 센다
-    const processPercentBefore = ({ id, measure, startValue, targetValue, logs }: (typeof goals)[number], date: Date) => {
+    const processPercentBefore = (
+      { id, measure, startValue, targetValue, logs }: (typeof goals)[number],
+      date: Date,
+    ): number | null => {
+      if (measure === 'SUBGOALS') {
+        const ratio = processSubgoalRatio(
+          goals
+            .filter(({ parentId }) => parentId === id)
+            .map((child) => ({
+              // 그 뒤에 완료한 하위는 그때의 진행률로 센다
+              status: child.doneOn && child.doneOn >= date ? 'ACTIVE' : child.status,
+              percent: processPercentBefore(child, date),
+            })),
+        );
+        return ratio === null ? null : processPercent(ratio);
+      }
       if (measure === 'TASKS') {
         const goalTasks = tasks.filter(({ goalId }) => goalId === id);
         const startAt = date.getTime() - SEOUL_OFFSET;
@@ -247,7 +271,7 @@ export class PlansController {
       .filter((goal) => goal.startOn < nextStartOn && (goal.dueOn >= startOn || goal.status === 'ACTIVE'))
       .map((goal) => ({
         id: goal.id,
-        title: goal.title,
+        title: processGoalTitle(goal),
         isActive: goal.status === 'ACTIVE',
         from: processPercentBefore(goal, startOn),
         to: processPercentBefore(goal, nextStartOn),
@@ -255,7 +279,7 @@ export class PlansController {
 
     const focuses = (plan?.focusIds ?? []).flatMap((id) => {
       const goal = goals.find((item) => item.id === id);
-      if (goal) return { id, type: 'GOAL', title: goal.title, count: 0 };
+      if (goal) return { id, type: 'GOAL', title: processGoalTitle(goal), count: 0 };
       const habit = habits.find((item) => item.id === id);
       if (!habit) return [];
       const count = doneEvents.filter(({ refId }) => habit.logs.some((log) => log.id === refId)).length;
@@ -280,7 +304,7 @@ export class PlansController {
       weeks,
       dues: goals
         .filter(({ status, dueOn }) => status === 'ACTIVE' && dueOn >= today && dueOn >= startOn)
-        .map(({ id, title, dueOn }) => ({ id, title, dueOn: processDateText(dueOn) })),
+        .map((goal) => ({ id: goal.id, title: processGoalTitle(goal), dueOn: processDateText(goal.dueOn) })),
     };
   }
 
@@ -300,16 +324,17 @@ export class PlansController {
       this.prisma.task.findMany({ where: { userId, date: period }, include: TASK_INCLUDE, orderBy: TASK_ORDER }),
       this.prisma.goal.findMany({
         where: { userId, status: 'ACTIVE', startOn: { lt: period.lt }, dueOn: { gte: period.gte } },
-        include: { milestones: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] } },
+        include: { ...PARENT_INCLUDE, milestones: { orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] } },
         orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
       }),
     ]);
     return {
       startOn: startOnText,
       tasks: tasks.map(processTask),
-      goals: goals.map(({ id, title, startOn, dueOn, milestones }) => ({
+      goals: goals.map(({ id, title, parent, startOn, dueOn, milestones }) => ({
         id,
         title,
+        parent,
         startOn: processDateText(startOn),
         dueOn: processDateText(dueOn),
         milestones: milestones.map((item) => ({ id: item.id, title: item.title, dueOn: processDateText(item.dueOn) })),
@@ -324,7 +349,7 @@ export class PlansController {
     const period = { gte: startOn, lt: new Date(Date.UTC(startOn.getUTCFullYear() + 1, 0, 1)) };
     const [plan, goals, recordedDays, bookCount, { habits, doneEvents }] = await Promise.all([
       this.prisma.plan.findUnique({ where: { userId_period_startOn: { userId, period: 'YEAR', startOn } } }),
-      this.prisma.goal.findMany({ where: { userId }, orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.goal.findMany({ where: { userId }, include: PARENT_INCLUDE, orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
       this.prisma.activityEvent.groupBy({ by: ['date'], where: { userId, date: period }, orderBy: { date: 'asc' } }),
       this.prisma.book.count({ where: { userId, status: 'FINISHED', finishedOn: period } }),
       this.processDone(userId, period),
@@ -334,7 +359,7 @@ export class PlansController {
       const goal = goals.find((item) => item.id === id);
       if (goal) {
         const doneOn = goal.doneOn && processDateText(goal.doneOn);
-        return { id, type: 'GOAL', title: goal.title, dueOn: processDateText(goal.dueOn), doneOn, count: 0 };
+        return { id, type: 'GOAL', title: processGoalTitle(goal), dueOn: processDateText(goal.dueOn), doneOn, count: 0 };
       }
       const habit = habits.find((item) => item.id === id);
       if (!habit) return [];
@@ -349,8 +374,8 @@ export class PlansController {
       focuses,
       /** 할 일, 습관, 독서, 숫자, 체성분 중 무엇이든 기록한 날 */
       recordedDays: recordedDays.map(({ date }) => processDateText(date)),
-      doneGoals: goals.flatMap(({ id, title, doneOn }) =>
-        doneOn && doneOn >= period.gte && doneOn < period.lt ? { id, title, doneOn: processDateText(doneOn) } : [],
+      doneGoals: goals.flatMap(({ id, title, parent, doneOn }) =>
+        doneOn && doneOn >= period.gte && doneOn < period.lt ? { id, title: processGoalTitle({ title, parent }), doneOn: processDateText(doneOn) } : [],
       ),
       /** 올해 다 읽은 책 */
       bookCount,

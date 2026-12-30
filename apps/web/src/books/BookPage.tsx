@@ -3,7 +3,7 @@ import { ChevronLeft, ExternalLink, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { BookCollections } from '@/collections/BookCollections';
-import { processLongDate } from '@/goals/goal';
+import { processGoalName, processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import {
@@ -175,7 +175,7 @@ export const BookPage = () => {
                 >
                   <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
                   <span className="sr-only">연결한 프로젝트</span>
-                  <span className="min-w-0 wrap-anywhere underline underline-offset-4">{shownBook.goal.title}</span>
+                  <span className="min-w-0 wrap-anywhere underline underline-offset-4">{processGoalName(shownBook.goal)}</span>
                 </Link>
               )}
             </div>

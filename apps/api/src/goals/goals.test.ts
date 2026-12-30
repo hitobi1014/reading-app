@@ -14,7 +14,7 @@ import { processProgress } from './goal-progress.js';
 type Task = {
   id: string;
   title: string;
-  goal: { id: string; title: string } | null;
+  goal: { id: string; title: string; parent: { title: string } | null } | null;
   milestone: { id: string; title: string } | null;
 };
 type Goal = {
@@ -27,6 +27,9 @@ type Goal = {
   percent: number | null;
   elapsedPercent: number;
   pace: string | null;
+  measure: string;
+  parent: { id: string; title: string } | null;
+  children: Goal[];
   tasks: Task[];
   milestones: { id: string; title: string; dueOn: string }[];
   currentValue: number | null;
@@ -123,7 +126,7 @@ test('연결한 할 일로 진행률을 재고, 반복 할 일은 보여 주기�
   for (let index = 0; index < 5; index++) {
     tasks.push(await processCreate<Task>(cookie, '/tasks', { title: `할 일 ${index}`, goalId: id }));
   }
-  assert.deepEqual(tasks[0].goal, { id, title: '이직 준비' });
+  assert.deepEqual(tasks[0].goal, { id, title: '이직 준비', parent: null });
   const repeat = await processCreate<Task>(cookie, '/tasks', { title: '공고 보기', goalId: id, date: processDays(0), repeatRule: 'DAILY' });
   for (const task of [...tasks.slice(0, 3), repeat]) await processRequest(cookie, 'PUT', `/tasks/${task.id}/done`);
 
@@ -342,4 +345,101 @@ test('중간 목표의 잘못된 값과 다른 프로젝트나 다른 사람의 
   assert.equal((await processRequest(stranger.cookie, 'POST', path, body)).status, 404);
   assert.equal((await processRequest(stranger.cookie, 'PATCH', `${path}/${milestone.id}`, body)).status, 404);
   assert.equal((await processRequest(stranger.cookie, 'DELETE', `${path}/${milestone.id}`)).status, 404);
+});
+
+test('하위 프로젝트의 평균으로 진행률을 재고, 하위에서 한 일은 상위의 활동으로 센다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const period = { startOn: processDays(-40), dueOn: processDays(60) };
+  const parent = await processCreate<{ id: string }>(cookie, '/goals', { title: '졸업', ...period, measure: 'SUBGOALS' });
+  assert.equal((await processGoal(cookie, parent.id)).percent, null);
+  assert.equal((await processGoal(cookie, parent.id)).pace, 'STOPPED');
+
+  const processChild = async (title: string, body = {}) =>
+    (await processCreate<{ id: string }>(cookie, '/goals', { title, ...period, parentId: parent.id, ...body })).id;
+  await processChild('3-1학기', { status: 'DONE' });
+  const childId = await processChild('3-2학기');
+  await processChild('4-1학기', { startOn: processDays(10) });
+  await processChild('그만둔 학기', { status: 'DROPPED' });
+  for (const title of ['과제', '시험']) {
+    const task = await processCreate<{ id: string }>(cookie, '/tasks', { title, goalId: childId });
+    if (title === '과제') await processRequest(cookie, 'PUT', `/tasks/${task.id}/done`);
+  }
+
+  // (100 + 50 + 0) / 3
+  const goal = await processGoal(cookie, parent.id);
+  assert.equal(goal.percent, 50);
+  assert.equal(goal.pace, 'ON_TRACK');
+  assert.equal(goal.taskCount, 0);
+  assert.deepEqual(goal.children.map(({ title, percent }) => [title, percent]).sort(), [
+    ['3-1학기', null],
+    ['3-2학기', 50],
+    ['4-1학기', null],
+    ['그만둔 학기', null],
+  ]);
+  const list = (await (await processRequest(cookie, 'GET', '/goals')).json()) as Goal[];
+  assert.equal(list.find(({ id }) => id === parent.id)?.percent, 50);
+  assert.deepEqual(list.find(({ id }) => id === childId)?.parent, { id: parent.id, title: '졸업', ...period });
+
+  // 월간 플랜의 지금 진행률이 프로젝트 화면과 같고, 이름에 상위가 함께 나온다
+  const month = `${processDays(0).slice(0, 7)}-01`;
+  const plan = (await (await processRequest(cookie, 'GET', `/plans/month/${month}`)).json()) as {
+    progresses: { id: string; title: string; from: number | null; to: number | null }[];
+  };
+  const progress = plan.progresses.find(({ id }) => id === parent.id);
+  assert.equal(progress?.from, 0);
+  assert.equal(progress?.to, 50);
+  assert.equal(plan.progresses.find(({ id }) => id === childId)?.title, '졸업 › 3-2학기');
+
+  // 할 일로 재는 상위는 하위의 할 일을 진행률에 넣지 않지만 멈춤도 아니다
+  await processRequest(cookie, 'PATCH', `/goals/${parent.id}`, { measure: 'TASKS' });
+  const byTasks = await processGoal(cookie, parent.id);
+  assert.equal(byTasks.percent, null);
+  assert.equal(byTasks.pace, null);
+
+  assert.equal((await processRequest(cookie, 'DELETE', `/goals/${parent.id}`)).status, 204);
+  assert.equal(await prisma.goal.count({ where: { userId, parentId: null } }), 4);
+  assert.equal((await processGoal(cookie, childId)).parent, null);
+});
+
+test('한 단계만 나누고, 연결은 바꾸거나 풀 수 있다', async () => {
+  const { cookie } = await processUser();
+  const other = await processUser();
+  const period = { startOn: processDays(0), dueOn: processDays(60) };
+  const processNew = async (title: string, body = {}, owner = cookie) =>
+    (await processCreate<{ id: string }>(owner, '/goals', { title, ...period, ...body })).id;
+  const parentId = await processNew('졸업');
+  const childId = await processNew('3-1학기', { parentId });
+  const looseId = await processNew('이직');
+  const otherId = await processNew('남의 프로젝트', {}, other.cookie);
+
+  const rejected: [string, string | number][] = [
+    [looseId, childId],
+    [parentId, looseId],
+    [looseId, looseId],
+    [looseId, otherId],
+    [looseId, randomUUID()],
+    [looseId, 'abc'],
+    [looseId, 1],
+  ];
+  for (const [id, value] of rejected)
+    assert.equal((await processRequest(cookie, 'PATCH', `/goals/${id}`, { parentId: value })).status, 400, `${id} ${value}`);
+  for (const value of [childId, otherId])
+    assert.equal((await processRequest(cookie, 'POST', '/goals', { title: '새것', ...period, parentId: value })).status, 400);
+
+  // 상위를 보내지 않으면 연결이 남는다
+  await processRequest(cookie, 'PATCH', `/goals/${childId}`, { title: '3-2학기' });
+  assert.equal((await processGoal(cookie, childId)).parent?.id, parentId);
+  // 하위가 되면 하위 프로젝트로 잴 수 없어 할 일로 잰다
+  await processRequest(cookie, 'PATCH', `/goals/${looseId}`, { measure: 'SUBGOALS' });
+  assert.equal((await processRequest(cookie, 'PATCH', `/goals/${looseId}`, { parentId })).status, 204);
+  assert.equal((await processGoal(cookie, looseId)).measure, 'TASKS');
+
+  assert.equal((await processRequest(cookie, 'PATCH', `/goals/${childId}`, { parentId: null })).status, 204);
+  assert.equal((await processGoal(cookie, childId)).parent, null);
+  assert.deepEqual((await processGoal(cookie, parentId)).children.map(({ id }) => id), [looseId]);
+
+  const { goal } = await processCreate<Task>(cookie, '/tasks', { title: '이력서', goalId: looseId });
+  assert.deepEqual(goal, { id: looseId, title: '이직', parent: { title: '졸업' } });
+  const search = (await (await processRequest(cookie, 'GET', `/search?q=${encodeURIComponent('이직')}`)).json()) as { goals: object[] };
+  assert.deepEqual(search.goals, [{ id: looseId, title: '졸업 › 이직' }]);
 });

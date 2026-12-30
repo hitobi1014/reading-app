@@ -16,7 +16,7 @@ import {
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { processTitle, processValue } from '../goals/goals.controller.js';
-import { processGoalId } from '../goals/goal-id.js';
+import { GOAL_SELECT, processGoalId } from '../goals/goal-id.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY, processDate, processToday, processWeekStart } from '../tasks/task-date.js';
 
@@ -85,7 +85,7 @@ const processNote = (value: unknown) => {
 };
 
 export const HABIT_INCLUDE = {
-  goal: { select: { id: true, title: true } },
+  goal: { select: GOAL_SELECT },
   targets: { orderBy: { weekStartOn: 'desc' } },
   logs: { orderBy: { date: 'asc' } },
 } satisfies Prisma.HabitInclude;

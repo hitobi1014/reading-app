@@ -19,7 +19,7 @@ import { MAX_TOTAL } from '../books/books.controller.js';
 import { processIsbn13, processYes24Url } from '../books/yes24.js';
 import { processClientId } from '../client-id.js';
 import { Prisma, type Study, type StudyLog, StudyStatus, StudyType } from '../generated/prisma/client.js';
-import { processGoalId } from '../goals/goal-id.js';
+import { GOAL_SELECT, processGoalId } from '../goals/goal-id.js';
 import { processPercent } from '../goals/goal-progress.js';
 import { PrismaService } from '../prisma.service.js';
 import { processDate, processToday } from '../tasks/task-date.js';
@@ -154,7 +154,7 @@ const processProgress = (total: number | null, logs: Pick<StudyLog, 'date' | 'st
 };
 
 const STUDY_INCLUDE = {
-  goal: { select: { id: true, title: true } },
+  goal: { select: GOAL_SELECT },
   logs: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
 } satisfies Prisma.StudyInclude;
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { LIST_CLASS } from '@/components/list';
 import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { processLongDate, processValueText } from '@/goals/goal';
+import { processGoalName, processLongDate, processValueText } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processCalendarDate, processDateValue, processToday } from '@/tasks/task';
@@ -96,7 +96,7 @@ export const HabitPage = () => {
               >
                 <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
                 <span className="wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4">
-                  {habit.goal.title}
+                  {processGoalName(habit.goal)}
                 </span>
               </Link>
             )}

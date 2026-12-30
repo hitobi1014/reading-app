@@ -1,3 +1,4 @@
+import type { GoalRef } from '@/goals/goal';
 import { processPending, processRequest } from '@/offline';
 
 export type Book = {
@@ -28,7 +29,7 @@ export type Book = {
   /** 읽을 예정에서 정한 순서. 정하지 않았으면 null */
   sortOrder: number | null;
   /** 이 책이 돕는 프로젝트 */
-  goal: { id: string; title: string } | null;
+  goal: GoalRef | null;
   /** 가장 멀리 읽은 위치. 기록이 없으면 0 */
   position: number;
 };

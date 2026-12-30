@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { processGoalName } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { processDateText, processTaskRequest, processWeekday, type Task, WEEKDAYS } from '@/tasks/task';
 
@@ -66,7 +67,7 @@ export const PlaceTasksDialog = ({ days, onClose, onSaved }: Props) => {
                     />
                     <span className="min-w-0 wrap-anywhere">
                       {title}
-                      {goal && <span className="block text-sm text-muted-foreground">{goal.title}</span>}
+                      {goal && <span className="block text-sm text-muted-foreground">{processGoalName(goal)}</span>}
                     </span>
                   </label>
                 </li>

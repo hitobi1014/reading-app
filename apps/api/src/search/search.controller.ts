@@ -1,5 +1,6 @@
 import { BadRequestException, Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
+import { GOAL_SELECT, processGoalTitle } from '../goals/goal-id.js';
 import { PrismaService } from '../prisma.service.js';
 import { processTask, TASK_INCLUDE } from '../tasks/tasks.controller.js';
 
@@ -47,7 +48,7 @@ export class SearchController {
       }),
       this.prisma.goal.findMany({
         where: { userId, AND: filters.map((filter) => ({ OR: [{ title: filter }, { memo: filter }] })) },
-        select: { id: true, title: true },
+        select: GOAL_SELECT,
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
       }),
@@ -70,6 +71,12 @@ export class SearchController {
         take: MAX_COUNT,
       }),
     ]);
-    return { tasks: tasks.map(processTask), goals, habits, books, notes };
+    return {
+      tasks: tasks.map(processTask),
+      goals: goals.map((goal) => ({ id: goal.id, title: processGoalTitle(goal) })),
+      habits,
+      books,
+      notes,
+    };
   }
 }
