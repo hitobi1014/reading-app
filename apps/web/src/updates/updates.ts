@@ -8,6 +8,7 @@ import library from './posts/library.md?raw';
 import requiredFields from './posts/required-fields.md?raw';
 import shortcuts from './posts/shortcuts.md?raw';
 import study from './posts/study.md?raw';
+import studyDaily from './posts/study-daily.md?raw';
 import subgoals from './posts/subgoals.md?raw';
 
 export const UPDATE_KINDS = {
@@ -30,6 +31,13 @@ type Update = {
 
 /** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
 export const UPDATES: Update[] = [
+  {
+    id: 'study-daily',
+    version: '2026.12.30.3',
+    kind: 'NEW',
+    title: '홈에서 바로 공부를 기록하고 하루 분량을 봐요',
+    content: studyDaily,
+  },
   {
     id: 'subgoals',
     version: '2026.12.30.2',
