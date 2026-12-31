@@ -86,7 +86,7 @@ export const PickSheet = ({ bookId, collections, onClose, onCreated, onSaved }: 
                     type="checkbox"
                     checked={ids.includes(id)}
                     onChange={() => setIds(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id])}
-                    className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                    className="size-6 shrink-0"
                   />
                   <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
                   <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{bookIds.length}권</span>

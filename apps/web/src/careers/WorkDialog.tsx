@@ -1,17 +1,18 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
+import { MarkdownField } from '@/components/MarkdownField';
 import { OPTION_CLASS } from '@/components/option';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { type Goal, processAddMonths, processGoalName, processGoalRequest } from '@/goals/goal';
 import { DatePicker } from '@/tasks/DatePicker';
 import { DeleteButton } from '@/tasks/DeleteButton';
 import { LoadState } from '@/tasks/LoadState';
 import { processAddDays, processToday } from '@/tasks/task';
 import { BadgeInput, processAddNames } from './BadgeInput';
-import { type Career, type CareerWork, processCareerRequest } from './career';
+import { type Career, type CareerWork, processCareerRequest, processListMarkdown } from './career';
 
 type Props = {
   career: Career;
@@ -43,7 +44,11 @@ export const WorkDialog = ({ career, work, skillNames, onClose, onSaved }: Props
   /** 있는 프로젝트를 고칠 때는 이미 끝난 것인지에 따라 날짜의 뜻이 다르다 */
   const [isDone, setIsDone] = useState(!!work?.endOn);
   const [role, setRole] = useState(work?.role ?? '');
-  const [texts, setTexts] = useState({ summary: work?.summary ?? '', duties: work?.duties ?? '', results: work?.results ?? '' });
+  const [texts, setTexts] = useState({
+    summary: work?.summary ?? '',
+    duties: processListMarkdown(work?.duties ?? null),
+    results: processListMarkdown(work?.results ?? null),
+  });
   const [skills, setSkills] = useState(work?.skills ?? []);
   const [skillText, setSkillText] = useState('');
   const [isTypingStart, setIsTypingStart] = useState(false);
@@ -94,6 +99,7 @@ export const WorkDialog = ({ career, work, skillNames, onClose, onSaved }: Props
       setIsTried(true);
       return processFocusMissing();
     }
+    if (TEXTS.some(({ key, maxLength }) => texts[key].length > maxLength)) return processFocusMissing();
     setIsSending(true);
     setMessage('');
     // 쓰고 나서 바로 저장해도 마지막 기술이 빠지지 않게 한다
@@ -167,20 +173,12 @@ export const WorkDialog = ({ career, work, skillNames, onClose, onSaved }: Props
               {options.length > 0 && (
                 <label className="grid gap-1">
                   <span className="text-sm text-muted-foreground">연결할 프로젝트</span>
-                  <select
+                  <SelectBox
                     value={goalId}
-                    onChange={(event) => handlePick(event.target.value)}
-                    className="h-12 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
-                  >
-                    <option value="" disabled>
-                      골라 주세요
-                    </option>
-                    {options.map((goal) => (
-                      <option key={goal.id} value={goal.id}>
-                        {processGoalName(goal)}
-                      </option>
-                    ))}
-                  </select>
+                    options={options.map((goal) => ({ value: goal.id, label: processGoalName(goal) }))}
+                    placeholder="골라 주세요"
+                    onChange={handlePick}
+                  />
                 </label>
               )}
             </>
@@ -255,17 +253,18 @@ export const WorkDialog = ({ career, work, skillNames, onClose, onSaved }: Props
               />
             </label>
             {TEXTS.map(({ key, label, placeholder, maxLength }) => (
-              <label key={key} className="grid gap-1">
+              <div key={key} className="grid min-w-0 gap-1">
                 <span className="text-sm text-muted-foreground">{label} (선택)</span>
-                <Textarea
+                <MarkdownField
+                  name={label}
                   placeholder={placeholder}
                   maxLength={maxLength}
                   value={texts[key]}
-                  onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
-                  className="max-h-[40dvh] min-h-19"
+                  onChange={(value) => setTexts((current) => ({ ...current, [key]: value }))}
                 />
-              </label>
+              </div>
             ))}
+            <p className="text-sm text-muted-foreground">‘- ’를 쓰면 목록이 되고, 목록에서 Tab으로 들여쓰고 Shift+Tab으로 내어 써요.</p>
             <p className="text-sm text-muted-foreground">고객 정보나 회사 기밀은 적지 마세요.</p>
           </div>
           <p role="alert" className="text-destructive empty:hidden">

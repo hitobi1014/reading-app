@@ -45,6 +45,7 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
   const [date, setDate] = useState(log?.date ?? today);
   const [time, setTime] = useState(log?.time ?? null);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  const [isTypingTime, setIsTypingTime] = useState(false);
   /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
   const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -106,7 +107,7 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
   };
 
   const isEndMissing = isTried && end === null;
-  const canSave = !endError && !isFuture && !isTypingDate && !isSending;
+  const canSave = !endError && !isFuture && !isTypingDate && !isTypingTime && !isSending;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -188,7 +189,7 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
               </div>
               <div className="grid content-start gap-1">
                 <span className="text-sm text-muted-foreground">시각 (선택)</span>
-                <TimeInput name="읽은 시각" time={time} onChange={setTime} />
+                <TimeInput name="읽은 시각" time={time} onChange={setTime} onTyping={setIsTypingTime} />
               </div>
             </div>
           )}

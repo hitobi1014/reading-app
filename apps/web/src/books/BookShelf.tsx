@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { BestBookSheet } from './BestBookSheet';
 import type { BookListItem } from './book';
 import { BookCover } from './BookCover';
@@ -66,15 +67,19 @@ export const BookShelf = ({ books, onChanged }: Props) => {
             <ul className="flex flex-wrap gap-x-0.5 bg-[repeating-linear-gradient(to_bottom,transparent_0_15rem,var(--shelf)_15rem_15.5rem,transparent_15.5rem_17rem)] px-2">
               {yearBooks.map((book) => (
                 <li key={book.id} className="mb-8 h-60">
-                  <Link
-                    to={`/library/${book.id}`}
-                    onClick={() => scrollTo(0, 0)}
-                    aria-label={book.round > 1 ? `${book.title} ${book.round}회차` : book.title}
-                    title={book.title}
-                    className="block h-full rounded-[2px] outline-ring focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2"
-                  >
-                    <BookSpine {...book} />
-                  </Link>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        to={`/library/${book.id}`}
+                        onClick={() => scrollTo(0, 0)}
+                        aria-label={book.round > 1 ? `${book.title} ${book.round}회차` : book.title}
+                        className="block h-full rounded-[2px] outline-ring focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2"
+                      >
+                        <BookSpine {...book} />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent>{book.title}</TooltipContent>
+                  </Tooltip>
                 </li>
               ))}
             </ul>

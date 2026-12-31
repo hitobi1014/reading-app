@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { processAddDays, processToday } from '@/tasks/task';
@@ -50,18 +51,12 @@ export const CareerReview = ({ startOn }: { startOn: string }) => {
         </ul>
       )}
       {careers.length > 1 && (
-        <select
-          aria-label="회사"
+        <SelectBox
+          name="회사"
           value={career.id}
-          onChange={(event) => setPickedId(event.target.value)}
-          className="h-12 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
-        >
-          {careers.map(({ id, company }) => (
-            <option key={id} value={id}>
-              {company}
-            </option>
-          ))}
-        </select>
+          options={careers.map(({ id, company }) => ({ value: id, label: company }))}
+          onChange={setPickedId}
+        />
       )}
       <div className="flex gap-2">
         <Input

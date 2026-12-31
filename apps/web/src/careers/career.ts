@@ -80,12 +80,15 @@ export const processDefaultWorkId = (career: Career | null) => {
   return current.length === 1 ? current[0].id : null;
 };
 
-/** 한 줄에 하나씩 쓴 글을 나눈다. 다른 곳에서 붙여 넣은 줄 앞의 기호는 뺀다 */
-export const processLines = (text: string | null) =>
-  (text ?? '')
-    .split('\n')
-    .map((line) => line.replace(/^\s*[-•*]\s+/, '').trim())
-    .filter(Boolean);
+/** 업무와 성과는 한 줄에 하나씩 쓰므로, 목록 표시 없이 쓴 글은 줄마다 목록으로 바꾼다 */
+export const processListMarkdown = (text: string | null) => {
+  const lines = (text ?? '').split('\n').map((line) => line.replace(/^(\s*)•\s*/, '$1- '));
+  if (lines.some((line) => /^\s*([-*+]|\d+[.)]|#{1,6}|>)\s|^```/.test(line))) return lines.join('\n');
+  return lines
+    .filter((line) => line.trim())
+    .map((line) => `- ${line.trim()}`)
+    .join('\n');
+};
 
 export const processCareerRequest = (method: string, path = '', body?: object) =>
   processRequest(method, `/api/careers${path}`, body);

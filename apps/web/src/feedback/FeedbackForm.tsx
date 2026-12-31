@@ -1,9 +1,9 @@
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
-import { FieldError, processFocusMissing } from '@/components/FieldError';
+import { processFocusMissing } from '@/components/FieldError';
+import { MarkdownField } from '@/components/MarkdownField';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { UPDATES } from '@/updates/updates';
 import { FEEDBACK_TYPES, type FeedbackDraft, processType } from './feedback';
 
@@ -15,16 +15,19 @@ type Props = {
   /** 의견을 쓸 때 보던 화면의 이름 */
   page?: string;
   draft: FeedbackDraft;
+  autoFocus?: boolean;
   onChange: (draft: FeedbackDraft) => void;
   onSent: () => void;
 };
 
-export const FeedbackForm = ({ page, draft, onChange, onSent }: Props) => {
+export const FeedbackForm = ({ page, draft, autoFocus, onChange, onSent }: Props) => {
   const { type, content } = draft;
   /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
   const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
+  /** 보낸 뒤에 편집기를 비우려고 새로 만든다 */
+  const [sentCount, setSentCount] = useState(0);
 
   const isContentMissing = isTried && !content.trim();
 
@@ -36,6 +39,7 @@ export const FeedbackForm = ({ page, draft, onChange, onSent }: Props) => {
       setIsTried(true);
       return processFocusMissing();
     }
+    if (content.length > MAX_CONTENT_LENGTH) return processFocusMissing();
     setIsSending(true);
     const response = await fetch('/api/feedback', {
       method: 'POST',
@@ -45,6 +49,7 @@ export const FeedbackForm = ({ page, draft, onChange, onSent }: Props) => {
     setIsSending(false);
     if (response?.ok) {
       setIsTried(false);
+      setSentCount(sentCount + 1);
       return onSent();
     }
     setError(
@@ -77,20 +82,17 @@ export const FeedbackForm = ({ page, draft, onChange, onSent }: Props) => {
           </label>
         ))}
       </fieldset>
-      <div className="grid gap-1">
-        <Textarea
-          id="feedback-content"
-          aria-label="내용"
-          aria-invalid={isContentMissing || undefined}
-          aria-describedby="feedback-content-error"
-          placeholder={processType(type).placeholder}
-          maxLength={MAX_CONTENT_LENGTH}
-          value={content}
-          onChange={(event) => onChange({ ...draft, content: event.target.value })}
-          className="max-h-[30dvh] min-h-24"
-        />
-        <FieldError id="feedback-content-error" text={isContentMissing && '내용을 입력해 주세요.'} />
-      </div>
+      <MarkdownField
+        key={sentCount}
+        id="feedback-content"
+        autoFocus={autoFocus}
+        name="내용"
+        placeholder={processType(type).placeholder}
+        maxLength={MAX_CONTENT_LENGTH}
+        missingText={isContentMissing && '내용을 입력해 주세요.'}
+        value={content}
+        onChange={(value) => onChange({ ...draft, content: value })}
+      />
       <p className="text-sm text-muted-foreground">
         {page ? `‘${page}’ 화면이라는 것과 기기 종류, 앱 버전도 함께 보내요.` : '기기 종류와 앱 버전도 함께 보내요.'}
       </p>

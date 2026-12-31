@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Pencil } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processDateText, processToday } from '@/tasks/task';
+import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import {
   type CareerLog,
   type CareerWork,
   processCareerPeriod,
   processEmploymentText,
-  processLines,
+  processListMarkdown,
   processMonthsText,
   processWorkPeriod,
 } from './career';
@@ -127,22 +129,17 @@ export const CareerDetailPage = () => {
                           ))}
                         </ul>
                       )}
-                      {work.summary && <p className="wrap-anywhere whitespace-pre-line">{work.summary}</p>}
+                      {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
+                      {work.summary && <LazyDescriptionField key={work.summary} name="개요" description={work.summary} />}
                       {[
-                        { label: '주요 업무', lines: processLines(work.duties) },
-                        { label: '주요 성과', lines: processLines(work.results) },
+                        { label: '주요 업무', markdown: processListMarkdown(work.duties) },
+                        { label: '주요 성과', markdown: processListMarkdown(work.results) },
                       ].map(
-                        ({ label, lines }) =>
-                          lines.length > 0 && (
+                        ({ label, markdown }) =>
+                          markdown && (
                             <div key={label}>
                               <h3 className="font-semibold">{label}</h3>
-                              <ul className="list-disc pl-5">
-                                {lines.map((line, index) => (
-                                  <li key={index} className="wrap-anywhere">
-                                    {line}
-                                  </li>
-                                ))}
-                              </ul>
+                              <LazyDescriptionField key={markdown} name={label} description={markdown} />
                             </div>
                           ),
                       )}
@@ -181,7 +178,7 @@ export const CareerDetailPage = () => {
                             <strong className="block text-base font-semibold">{log.title}</strong>
                             <span className="block text-muted-foreground">{work ? `${day}, ${work.title}` : day}</span>
                             {log.result ? (
-                              <span className="line-clamp-2">결과: {log.result}</span>
+                              <span className="line-clamp-2">결과: {processPlainText(log.result)}</span>
                             ) : (
                               <span className="block text-p2">결과를 아직 쓰지 않았어요.</span>
                             )}

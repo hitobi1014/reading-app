@@ -49,7 +49,7 @@ export const ChecklistField = ({ items, onChange }: Props) => {
                     aria-label={`${name} 끝내기`}
                     checked={item.isDone}
                     onChange={() => onChange(items.with(index, { ...item, isDone: !item.isDone }))}
-                    className="size-5 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                    className="size-5 cursor-pointer"
                   />
                 </label>
                 <input

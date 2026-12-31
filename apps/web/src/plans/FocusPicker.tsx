@@ -60,7 +60,7 @@ export const FocusPicker = ({ ids, onChange }: Props) => {
                       checked={isPicked}
                       disabled={isFull}
                       onChange={() => onChange(isPicked ? ids.filter((item) => item !== id) : [...ids, id])}
-                      className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                      className="size-6 shrink-0"
                     />
                     <span className="min-w-0 wrap-anywhere">
                       {title}

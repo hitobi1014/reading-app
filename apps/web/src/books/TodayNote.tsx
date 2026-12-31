@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { type Book, type Note, POSITION_UNITS, processBookRequest } from './book';
@@ -42,7 +43,7 @@ export const TodayNote = () => {
               <span
                 className={`line-clamp-6 wrap-anywhere whitespace-pre-wrap ${note.type === 'QUOTE' ? 'border-l-2 border-primary pl-3' : ''}`}
               >
-                {note.content}
+                {processPlainText(note.content)}
               </span>
               <span className="flex gap-3 text-sm text-muted-foreground tabular-nums">
                 <span className="truncate">{note.book.title}</span>

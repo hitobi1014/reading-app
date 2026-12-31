@@ -82,7 +82,7 @@ export const InbodyDialog = ({ result, logs, onClose, onSaved }: Props) => {
           <label className="flex min-h-12 cursor-pointer items-center gap-3 justify-self-start pr-3">
             <input
               type="checkbox"
-              className="size-5 accent-primary"
+              className="size-5"
               ref={(input) => {
                 // 일부만 골랐을 때의 표시는 속성으로 줄 수 없다
                 if (input) input.indeterminate = picked.length > 0 && picked.length < rows.length;
@@ -107,7 +107,7 @@ export const InbodyDialog = ({ result, logs, onClose, onSaved }: Props) => {
               <label className="flex min-h-12 cursor-pointer items-center gap-3">
                 <input
                   type="checkbox"
-                  className="size-5 accent-primary"
+                  className="size-5"
                   checked={row.isPicked}
                   onChange={(event) => handleChange(row.date, { isPicked: event.target.checked })}
                 />

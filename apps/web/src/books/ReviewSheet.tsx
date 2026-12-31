@@ -1,9 +1,10 @@
 import { type FormEvent, useState } from 'react';
+import { processFocusMissing } from '@/components/FieldError';
+import { MarkdownField } from '@/components/MarkdownField';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Textarea } from '@/components/ui/textarea';
 import type { NoticeContent } from '@/tasks/Notice';
 import { type Book, processBookRequest } from './book';
 import { Moons } from './Moons';
@@ -36,6 +37,7 @@ export const ReviewSheet = ({ book, isJustFinished, onClose, onSaved }: Props) =
   const handleSubmit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSave) return;
+    if (longReview.length > MAX_LONG_REVIEW_LENGTH) return processFocusMissing();
     setIsSending(true);
     setMessage('');
     const response = await processBookRequest('PATCH', `/${book.id}`, { rating, shortReview, longReview });
@@ -96,14 +98,13 @@ export const ReviewSheet = ({ book, isJustFinished, onClose, onSaved }: Props) =
             onChange={(event) => setShortReview(event.target.value)}
           />
           {isLongShown ? (
-            <Textarea
+            <MarkdownField
               autoFocus={!book.longReview}
-              aria-label="긴 후기"
+              name="긴 후기"
               placeholder="자세한 감상"
               maxLength={MAX_LONG_REVIEW_LENGTH}
               value={longReview}
-              onChange={(event) => setLongReview(event.target.value)}
-              className="max-h-[35dvh] min-h-32"
+              onChange={setLongReview}
             />
           ) : (
             <Button type="button" variant="ghost" className="justify-self-start" onClick={() => setIsLongShown(true)}>

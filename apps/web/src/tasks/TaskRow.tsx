@@ -69,7 +69,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
             aria-label={`${task.title} 끝내기`}
             checked={!!task.doneAt}
             onChange={(event) => onCheck(task, event.target.checked)}
-            className="size-6 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+            className="size-6 cursor-pointer"
           />
         </label>
         <button
@@ -149,7 +149,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
                   type="checkbox"
                   checked={item.isDone}
                   onChange={() => !saving && handleItem(index)}
-                  className="size-5 shrink-0 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                  className="size-5 shrink-0 cursor-pointer"
                 />
                 <span className={`min-w-0 wrap-anywhere ${item.isDone ? 'text-muted-foreground line-through' : ''}`}>
                   {item.title}

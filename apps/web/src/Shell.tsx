@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Me } from './App';
 import { QuickFeedback } from './feedback/QuickFeedback';
 import { useShortcuts } from './shortcuts/useShortcuts';
@@ -65,7 +66,7 @@ export const Shell = ({ me, children }: Props) => {
 
   const handleFeedback = () => {
     // 의견 보내기 화면에는 쓰는 칸이 이미 있다
-    if (pathname === '/feedback') document.getElementById('feedback-content')!.focus();
+    if (pathname === '/feedback') document.getElementById('feedback-content')?.focus();
     else setIsFeedbackOpen(!isFeedbackOpen);
   };
 
@@ -79,17 +80,21 @@ export const Shell = ({ me, children }: Props) => {
       >
         <div className={`mb-3 hidden items-center md:flex ${isFolded ? 'justify-center' : 'justify-between pl-3'}`}>
           {!isFolded && <p className="text-2xl font-bold">또바기</p>}
-          <button
-            type="button"
-            aria-label="메뉴 접기"
-            aria-pressed={isFolded}
-            aria-keyshortcuts="]"
-            title={`${isFolded ? '메뉴 펼치기' : '메뉴 접기'} ( ] )`}
-            onClick={handleFold}
-            className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
-          >
-            <FoldIcon aria-hidden="true" className="size-5" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="메뉴 접기"
+                aria-pressed={isFolded}
+                aria-keyshortcuts="]"
+                onClick={handleFold}
+                className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
+              >
+                <FoldIcon aria-hidden="true" className="size-5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{isFolded ? '메뉴 펼치기' : '메뉴 접기'} ( ] )</TooltipContent>
+          </Tooltip>
         </div>
         {tabs.map(({ to, label, Icon, className }) => (
           <NavLink
@@ -115,19 +120,23 @@ export const Shell = ({ me, children }: Props) => {
           </NavLink>
         ))}
         {/* 폰에서는 화면 위에 떠 있는 버튼으로 연다 */}
-        <button
-          ref={feedbackMenu}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={isFeedbackOpen}
-          aria-keyshortcuts="F"
-          title="의견 보내기 ( F )"
-          onClick={handleFeedback}
-          className={`hidden outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3 aria-expanded:bg-accent aria-expanded:text-primary md:mt-auto ${processItemClass(isFolded)}`}
-        >
-          <MessageSquareText aria-hidden="true" className="size-6" />
-          {isFolded ? '의견' : '의견 보내기'}
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              ref={feedbackMenu}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={isFeedbackOpen}
+              aria-keyshortcuts="F"
+              onClick={handleFeedback}
+              className={`hidden outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3 aria-expanded:bg-accent aria-expanded:text-primary md:mt-auto ${processItemClass(isFolded)}`}
+            >
+              <MessageSquareText aria-hidden="true" className="size-6" />
+              {isFolded ? '의견' : '의견 보내기'}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">의견 보내기 ( F )</TooltipContent>
+        </Tooltip>
       </nav>
       {/* 맨 아래 줄까지 내리면 잠깐 뜨는 알림에 가리지 않을 만큼 비워 둔다 */}
       <main className="min-w-0 flex-1 pb-32 md:pb-16">{children}</main>

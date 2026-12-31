@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -214,18 +215,11 @@ export const BookDialog = ({ book, item, defaultTitle = '', defaultFormat = 'PAP
           )}
           <label className="grid gap-1">
             <span className="text-sm text-muted-foreground">장르 (선택)</span>
-            <select
+            <SelectBox
               value={genre ?? ''}
-              onChange={(event) => setGenre(BOOK_GENRES.find(({ value }) => value === event.target.value)?.value ?? null)}
-              className="h-12 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
-            >
-              <option value="">기타</option>
-              {BOOK_GENRES.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[{ value: '', label: '기타' }, ...BOOK_GENRES]}
+              onChange={(picked) => setGenre(BOOK_GENRES.find(({ value }) => value === picked)?.value ?? null)}
+            />
           </label>
           <label className="grid gap-1">
             <span className="text-sm text-muted-foreground">전체 분량 (선택)</span>

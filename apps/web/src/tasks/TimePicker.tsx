@@ -3,9 +3,9 @@ import { Clock, X } from 'lucide-react';
 import { TimeInput } from '@/components/TimeInput';
 import { Button } from '@/components/ui/button';
 
-type Props = { time: string | null; onChange: (time: string | null) => void };
+type Props = { time: string | null; onChange: (time: string | null) => void; onTyping: (isTyping: boolean) => void };
 
-export const TimePicker = ({ time, onChange }: Props) => {
+export const TimePicker = ({ time, onChange, onTyping }: Props) => {
   const [isOpen, setIsOpen] = useState(!!time);
 
   if (!isOpen) {
@@ -18,7 +18,7 @@ export const TimePicker = ({ time, onChange }: Props) => {
   }
   return (
     <div role="group" aria-label="시각" className="flex">
-      <TimeInput name="알릴 시각" time={time} onChange={onChange} />
+      <TimeInput name="알릴 시각" time={time} onChange={onChange} onTyping={onTyping} />
       <Button
         type="button"
         variant="ghost"

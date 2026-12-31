@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
 import { UPDATES } from '@/updates/updates';
@@ -86,7 +87,7 @@ export const FeedbackPage = ({ onSeen }: Props) => {
                         {STATUS_TEXT[feedback.status]}
                       </span>
                     </div>
-                    <p className="wrap-anywhere whitespace-pre-line">{feedback.content}</p>
+                    <p className="wrap-anywhere whitespace-pre-wrap">{processPlainText(feedback.content)}</p>
                     {UPDATES.filter(({ id }) => id === feedback.updateId).map(({ id, title }) => (
                       <Link
                         key={id}

@@ -64,12 +64,13 @@ export const TaskDialog = ({
   const [allTags, setAllTags] = useState<string[]>([]);
   const [isTagFailed, setIsTagFailed] = useState(false);
   const [isTypingDate, setIsTypingDate] = useState(false);
+  const [isTypingTime, setIsTypingTime] = useState(false);
   /** 필수 칸을 비운 채 저장을 눌렀는지. 그 뒤부터 빈칸을 알려 준다 */
   const [isTried, setIsTried] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState('');
 
-  const canSave = !isSending && !isTypingDate;
+  const canSave = !isSending && !isTypingDate && !isTypingTime;
 
   const processLoadTags = async () => {
     const response = await fetch('/api/tags').catch(() => null);
@@ -223,7 +224,7 @@ export const TaskDialog = ({
           <ChecklistField items={checklist} onChange={setChecklist} />
           <div className="flex min-w-0 flex-wrap gap-2">
             <DatePicker date={date} canClear onChange={handleDate} onTyping={setIsTypingDate} />
-            {date && <TimePicker time={time} onChange={setTime} />}
+            {date && <TimePicker time={time} onChange={setTime} onTyping={setIsTypingTime} />}
             <PriorityPicker priority={priority} onChange={setPriority} />
             <TagPicker allTags={allTags} tags={tags} isFailed={isTagFailed} onAdd={handleAddTag} onRemove={handleRemoveTag} />
             <RepeatPicker repeatRule={repeatRule} date={date} onChange={handleRepeat} />

@@ -54,12 +54,6 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
 
   const handleClose = () => onOpenChange(false);
 
-  // 창을 열면 바로 쓸 수 있게 한다
-  const handleOpenFocus = (event: Event) => {
-    event.preventDefault();
-    document.getElementById('feedback-content')!.focus();
-  };
-
   const closeButton = (
     <Button type="button" variant="ghost" size="icon" aria-label="닫기" className="-my-2 -mr-3 size-12" onClick={handleClose}>
       <X aria-hidden="true" />
@@ -69,6 +63,7 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
     <FeedbackForm
       page={processPageName(pathname)}
       draft={draft}
+      autoFocus
       onChange={setDraft}
       onSent={() => {
         setDraft(EMPTY_DRAFT);
@@ -101,7 +96,8 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
             align="end"
             sideOffset={20}
             className="grid w-100 gap-4 p-5"
-            onOpenAutoFocus={handleOpenFocus}
+            // 창을 열면 닫기 버튼이 아니라 쓰는 칸에 초점이 가게 한다
+            onOpenAutoFocus={(event) => event.preventDefault()}
             onCloseAutoFocus={() => menu.current?.focus()}
             // 뒤 화면을 눌러 확인하면서 쓸 수 있게, 닫기나 Esc로만 닫는다
             onInteractOutside={(event) => event.preventDefault()}
@@ -115,7 +111,7 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
         </Popover>
       ) : (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-          <SheetContent aria-describedby={undefined} onOpenAutoFocus={handleOpenFocus}>
+          <SheetContent aria-describedby={undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
             <div className="flex items-center justify-between">
               <SheetTitle>의견 보내기</SheetTitle>
               {closeButton}

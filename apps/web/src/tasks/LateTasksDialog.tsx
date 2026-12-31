@@ -33,7 +33,7 @@ export const LateTasksDialog = ({ tasks, onClose, onSaved }: Props) => {
                   type="checkbox"
                   checked={ids.includes(id)}
                   onChange={() => setIds(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id])}
-                  className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                  className="size-6 shrink-0"
                 />
                 <span className="min-w-0 wrap-anywhere">
                   {title}

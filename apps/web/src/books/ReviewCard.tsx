@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import type { Book } from './book';
 import { Moons } from './Moons';
 
@@ -36,7 +37,8 @@ export const ReviewCard = ({ book: { rating, shortReview, longReview }, onEdit }
               긴 후기
               <ChevronDown aria-hidden="true" className="group-open:rotate-180" />
             </summary>
-            <p className="wrap-anywhere whitespace-pre-wrap">{longReview}</p>
+            {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
+            <LazyDescriptionField key={longReview} name="긴 후기" description={longReview} />
           </details>
         )}
       </CardContent>

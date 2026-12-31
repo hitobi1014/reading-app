@@ -70,7 +70,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                     aria-label={`${title} 체크`}
                     checked={isDone}
                     onChange={(event) => onLog?.(habit, logDate, event.target.checked ? { amount: null } : undefined)}
-                    className="size-6 cursor-pointer accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                    className="size-6 cursor-pointer"
                   />
                 </label>
               )}

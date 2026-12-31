@@ -1,19 +1,26 @@
-import { type Career, type CareerLog, processCareerPeriod, processEmploymentText, processLines, processWorkPeriod } from './career';
+import { processCopyMarkdown } from '@/components/markdown';
+import { type Career, type CareerLog, processCareerPeriod, processEmploymentText, processListMarkdown, processWorkPeriod } from './career';
 
 const processList = (title: string, lines: string[]) =>
   lines.length ? [`**${title}**\n${lines.map((line) => `- ${line}`).join('\n')}`] : [];
 
-/** 여러 줄로 쓴 글도 목록의 한 줄에 들어가게 잇는다 */
-const processInline = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean).join(' ');
+const processText = (title: string, markdown: string) => (markdown ? [`**${title}**\n${processCopyMarkdown(markdown)}`] : []);
+
+/** 여러 줄로 쓴 글은 이름 아래에 들여 써서, 그 안의 목록도 살린다 */
+const processDetail = (label: string, text: string | null) => {
+  if (!text) return null;
+  const lines = processCopyMarkdown(text).split('\n').filter((line) => line.trim());
+  return lines.length > 1 ? `${label}:\n${lines.map((line) => `  ${line}`).join('\n')}` : `${label}: ${lines[0]}`;
+};
 
 /** 상황, 해결, 결과를 쓴 것은 문제 해결로, 제목만 있는 것은 한 줄로 모은다 */
 const processLogs = (logs: CareerLog[]) => {
   const details = logs.map((log) => ({
     title: log.title,
     lines: [
-      log.situation && `상황: ${processInline(log.situation)}`,
-      log.solution && `해결: ${processInline(log.solution)}`,
-      log.result && `결과: ${processInline(log.result)}`,
+      processDetail('상황', log.situation),
+      processDetail('해결', log.solution),
+      processDetail('결과', log.result),
     ].filter((line) => typeof line === 'string'),
   }));
   return [
@@ -31,9 +38,9 @@ export const processResume = (careers: Career[]) =>
         ...career.works.flatMap((work) => [
           `#### ${work.title} (${processWorkPeriod(work)})`,
           ...(work.role ? [`역할과 규모: ${work.role}`] : []),
-          ...(work.summary ? [work.summary] : []),
-          ...processList('주요 업무', processLines(work.duties)),
-          ...processList('주요 성과', processLines(work.results)),
+          ...(work.summary ? [processCopyMarkdown(work.summary)] : []),
+          ...processText('주요 업무', processListMarkdown(work.duties)),
+          ...processText('주요 성과', processListMarkdown(work.results)),
           ...processLogs(career.logs.filter(({ workId }) => workId === work.id)),
           ...(work.skills.length ? [`**기술**: ${work.skills.join(', ')}`] : []),
         ]),

@@ -42,7 +42,7 @@ export const DefaultFormatSheet = ({ format, onClose, onSaved }: Props) => {
                 <input
                   type="radio"
                   name="default-format"
-                  className="size-6 shrink-0 accent-primary outline-none"
+                  className="size-6 shrink-0 outline-none"
                   checked={picked === value}
                   onChange={() => setPicked(value)}
                 />

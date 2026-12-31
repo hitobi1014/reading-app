@@ -19,7 +19,7 @@ export const processFocusMissing = () =>
   requestAnimationFrame(() =>
     document
       .querySelector<HTMLElement>(
-        'input[aria-invalid="true"]:not([aria-hidden="true"] *), textarea[aria-invalid="true"]:not([aria-hidden="true"] *)',
+        ':is(input, textarea, [role=textbox])[aria-invalid="true"]:not([aria-hidden="true"] *)',
       )
       ?.focus(),
   );

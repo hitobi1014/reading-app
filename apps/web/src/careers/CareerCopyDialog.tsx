@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Copy } from 'lucide-react';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,18 +37,11 @@ export const CareerCopyDialog = ({ data, careerId = '', onClose, onCopied }: Pro
         <DialogTitle>이력서용으로 복사</DialogTitle>
         <label className="grid gap-1">
           <span className="text-sm text-muted-foreground">넣을 경력</span>
-          <select
+          <SelectBox
             value={pickedId}
-            onChange={(event) => setPickedId(event.target.value)}
-            className="h-12 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
-          >
-            <option value="">전체</option>
-            {data.careers.map(({ id, company }) => (
-              <option key={id} value={id}>
-                {company}
-              </option>
-            ))}
-          </select>
+            options={[{ value: '', label: '전체' }, ...data.careers.map(({ id, company }) => ({ value: id, label: company }))]}
+            onChange={setPickedId}
+          />
         </label>
         <label className="grid gap-1">
           <span className="text-sm text-muted-foreground">미리 보기</span>
