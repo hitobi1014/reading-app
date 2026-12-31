@@ -12,65 +12,60 @@ type Metric = {
   unit: string;
   /** 늘면 좋은 수치인지. 체중은 목적에 따라 달라서 비워 둔다 */
   isMoreBetter?: boolean;
+  /** 몸이 그대로여도 잴 때마다 생길 수 있는 차이. 이보다 작으면 변했다고 말하지 않는다 */
+  noise: number;
 };
 
 export const BODY_METRICS: Metric[] = [
-  { measure: 'WEIGHT', field: 'weight', label: '체중', unit: 'kg' },
-  { measure: 'MUSCLE', field: 'muscle', label: '골격근량', unit: 'kg', isMoreBetter: true },
-  { measure: 'FAT_MASS', field: 'fatMass', label: '체지방량', unit: 'kg', isMoreBetter: false },
-  { measure: 'FAT_PERCENT', field: 'fatPercent', label: '체지방률', unit: '%', isMoreBetter: false },
-  { measure: 'WAIST', field: 'waist', label: '허리둘레', unit: 'cm', isMoreBetter: false },
+  { measure: 'WEIGHT', field: 'weight', label: '체중', unit: 'kg', noise: 0.5 },
+  { measure: 'MUSCLE', field: 'muscle', label: '골격근량', unit: 'kg', isMoreBetter: true, noise: 0.5 },
+  { measure: 'FAT_MASS', field: 'fatMass', label: '체지방량', unit: 'kg', isMoreBetter: false, noise: 0.5 },
+  { measure: 'FAT_PERCENT', field: 'fatPercent', label: '체지방률', unit: '%', isMoreBetter: false, noise: 0.7 },
+  { measure: 'WAIST', field: 'waist', label: '허리둘레', unit: 'cm', isMoreBetter: false, noise: 1 },
 ];
 
-type Purpose = {
+export type BodyPurpose = {
   value: NonNullable<Goal['bodyPurpose']>;
   label: string;
   /** 목적을 고르면 진행률을 잴 수치로 먼저 권한다 */
   measure: Goal['measure'];
-  core: BodyField[];
-  related: BodyField[];
+  core: 'weight' | 'muscle' | 'fatMass';
+  /** 핵심 수치를 바꾸는 동안 나빠지지 않는지 함께 볼 수치 */
+  guard: 'muscle' | 'fatMass';
   /** 이 기간에 체중이 몇 % 변하면 알맞은지. 줄이는 목적이면 음수 */
   pace: { days: number; name: string; min: number; max: number; text: string };
-  fastText: string;
-  slowText: string;
 };
 
-export const BODY_PURPOSES: Purpose[] = [
+export const BODY_PURPOSES: BodyPurpose[] = [
   {
     value: 'CUT',
     label: '다이어트',
     measure: 'FAT_MASS',
-    core: ['fatMass'],
-    related: ['muscle', 'waist'],
+    core: 'fatMass',
+    guard: 'muscle',
     pace: { days: 7, name: '일주일', min: -1, max: -0.5, text: '일주일에 0.5~1% 감소' },
-    fastText: '기준보다 빨리 빠지고 있어요. 근육이 함께 빠지지 않게 조금 더 먹어 보세요.',
-    slowText: '기준만큼 빠지지 않고 있어요. 2주 넘게 이어지면 먹는 양을 조금 줄여 보세요.',
   },
   {
     value: 'LEAN',
     label: '린매스업',
     measure: 'MUSCLE',
-    core: ['muscle'],
-    related: ['fatMass', 'waist'],
+    core: 'muscle',
+    guard: 'fatMass',
     pace: { days: 30, name: '한 달', min: 0.5, max: 1, text: '한 달에 0.5~1% 증가' },
-    fastText: '기준보다 빨리 늘고 있어요. 체지방량도 함께 느는지 살펴보세요.',
-    slowText: '기준만큼 늘지 않고 있어요. 2주 넘게 이어지면 조금 더 먹어 보세요.',
   },
   {
     value: 'BULK',
     label: '벌크업',
     measure: 'WEIGHT',
-    core: ['weight', 'muscle'],
-    related: ['fatMass'],
+    core: 'weight',
+    guard: 'fatMass',
     pace: { days: 7, name: '일주일', min: 0.25, max: 0.5, text: '일주일에 0.25~0.5% 증가' },
-    fastText: '기준보다 빨리 늘고 있어요. 체지방량이 많이 늘었으면 먹는 양을 조금 줄여 보세요.',
-    slowText: '기준만큼 늘지 않고 있어요. 2주 넘게 이어지면 조금 더 먹어 보세요.',
   },
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const processRound = (value: number) => Math.round(value * 100) / 100;
+export const processRound = (value: number) => Math.round(value * 100) / 100;
 
 export const processFatMass = (weight: number | null, fatPercent: number | null) =>
   weight === null || fatPercent === null ? null : Math.round((weight * fatPercent) / 10) / 10;
@@ -101,6 +96,27 @@ export const processWeightTrend = (logs: BodyLog[], days: number) => {
     average,
     change: gapDays < 7 ? null : processRound((recent.weight / base.weight - 1) * 100 * (days / gapDays)),
   };
+};
+
+/** 어떤 수치를 잰 값. 오래된 날부터 */
+export type BodyPoint = { date: string; value: number };
+
+export const processBodyPoints = (logs: BodyLog[], field: BodyField): BodyPoint[] =>
+  logs.flatMap(({ date, [field]: value }) => (value === null ? [] : [{ date, value }])).reverse();
+
+/**
+ * 마지막 값과 견줄 약 4주 전의 기록. 직전 기록은 잴 때마다 생기는 차이에 흔들리고, 처음 기록은 요즘의 변화를 가린다.
+ * 딱 4주 전에 재지 않았으면 가장 가까운 기록을 쓰고, 2주 넘게 떨어진 기록이 없으면 null
+ */
+export const processRecentChange = (points: BodyPoint[]) => {
+  const last = points[points.length - 1];
+  if (!last) return null;
+  const candidates = points
+    .map((point) => ({ ...point, days: (new Date(last.date).getTime() - new Date(point.date).getTime()) / DAY }))
+    .filter(({ days }) => days >= 14);
+  if (!candidates.length) return null;
+  const base = candidates.reduce((nearest, point) => (Math.abs(point.days - 28) <= Math.abs(nearest.days - 28) ? point : nearest));
+  return { date: base.date, weeks: Math.round(base.days / 7), change: processRound(last.value - base.value) };
 };
 
 export const processBodyRequest = (method: string, path = '', body?: object) =>
