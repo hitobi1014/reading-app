@@ -106,6 +106,12 @@ export const DatePicker = ({ name = '날짜', date, text, shortcuts, canClear, i
                 // 바로 새로 쓸 수 있게, 숫자로 바뀐 날짜를 모두 선택한다
                 requestAnimationFrame(() => input.select());
               }}
+              // 이미 쓰고 있는 칸을 다시 눌러도 모두 선택한다. 끌어서 고른 글자는 그대로 둔다
+              onClick={({ currentTarget: input }) =>
+                requestAnimationFrame(() => {
+                  if (input.selectionStart === input.selectionEnd) input.select();
+                })
+              }
               onBlur={() => {
                 setIsFocused(false);
                 handleTypeEnd();
