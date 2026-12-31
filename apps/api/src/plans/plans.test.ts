@@ -514,6 +514,65 @@ test('캘린더에는 앞뒤 달을 포함한 6주의 할 일과 진행 중인 �
   assert.deepEqual([other.tasks, other.goals], [[], []]);
 });
 
+test('캘린더에는 그날 남긴 독서, 공부, 습관, 회사에서 한 일이 나온다', async () => {
+  const { id: userId, cookie } = await processUser();
+  const { cookie: otherCookie } = await processUser();
+  const date = new Date('2026-12-15');
+  const createdAt = (minute: number) => new Date(Date.UTC(2026, 11, 15, 0, minute));
+  await prisma.book.create({
+    data: {
+      ...{ userId, title: '사피엔스', format: 'PAPER', progressUnit: 'PAGE', status: 'READING' },
+      logs: {
+        create: [
+          { userId, date, startValue: 0, endValue: 20 },
+          { userId, date, startValue: 20, endValue: 32 },
+          { userId, date: new Date('2026-11-29'), startValue: 40, endValue: 50 },
+        ],
+      },
+    },
+  });
+  await prisma.study.create({
+    data: {
+      ...{ userId, title: 'Kotlin', type: 'TEXTBOOK', status: 'ACTIVE', unit: '챕터' },
+      logs: {
+        create: [
+          { userId, date, startValue: 3, endValue: 5, createdAt: createdAt(0) },
+          { userId, date, startValue: 6, endValue: 6, createdAt: createdAt(1) },
+          { userId, date, memo: '1챕터 40쪽', createdAt: createdAt(2) },
+        ],
+      },
+    },
+  });
+  await prisma.habit.create({
+    data: { userId, title: '물 마시기', unit: '잔', startOn: date, logs: { create: { date, amount: 3 } } },
+  });
+  await prisma.career.create({
+    data: {
+      ...{ userId, company: '새봄테크', employment: 'FULL_TIME', role: '개발', startOn: date },
+      logs: { create: { title: '조회 속도 개선', date } },
+    },
+  });
+
+  const processRecords = async (value: string) => {
+    const response = await processRequest(value, 'GET', '/plans/calendar/2026-12-01');
+    return ((await response.json()) as { records: { type: string; date: string; title: string; detail: string | null }[] }).records;
+  };
+  const records = await processRecords(cookie);
+  assert.deepEqual(
+    records.map(({ type, title, detail }) => [type, title, detail]),
+    [
+      ['READING', '사피엔스', '32쪽까지'],
+      ['STUDY', 'Kotlin', '3~5챕터'],
+      ['STUDY', 'Kotlin', '6챕터'],
+      ['STUDY', 'Kotlin', null],
+      ['HABIT', '물 마시기', '3잔'],
+      ['CAREER', '조회 속도 개선', '새봄테크'],
+    ],
+  );
+  assert.ok(records.every((record) => record.date === '2026-12-15'));
+  assert.deepEqual(await processRecords(otherCookie), []);
+});
+
 test('날짜와 상관없이 그 주에 끝낸 할 일을 끝낸 순서로 준다', async () => {
   const { id: userId, cookie } = await processUser();
   const { id: otherId } = await processUser();

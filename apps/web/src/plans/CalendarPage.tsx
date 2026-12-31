@@ -1,13 +1,19 @@
 import { lazy, Suspense, useState } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { processAddMonths, processGoalName } from '@/goals/goal';
-import { AddTaskButton } from '@/tasks/AddTaskButton';
+import { useFold } from '@/components/useFold';
+import { processAddMonths } from '@/goals/goal';
+import { PENDING_TEXT } from '@/offline';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
-import { processDateText, processSendDone, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
+import { QuickAddTask } from '@/tasks/QuickAddTask';
+import { processDateText, processSavedText, processSendDone, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
+import { MonthPicker } from './MonthPicker';
+import { processDayDues } from './plan';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
 
@@ -25,6 +31,13 @@ const CalendarGrid = lazy(() =>
   ),
 );
 
+const RECORDS = {
+  READING: { label: '독서', path: '/library' },
+  STUDY: { label: '공부', path: '/studies' },
+  HABIT: { label: '습관', path: '/habits' },
+  CAREER: { label: '한 일', path: '/career' },
+};
+
 export const CalendarPage = () => {
   const [params, setParams] = useSearchParams();
   const today = processToday();
@@ -32,23 +45,21 @@ export const CalendarPage = () => {
   const startOn = processTypedDate(`${params.get('month') ?? ''}-01`) ?? thisMonth;
   const { plan, setPlan, isFailed, lastRequest, processLoad } = usePlan('calendar', startOn);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
-  const selected = picked ?? (startOn === thisMonth ? today : startOn);
+  const [isTasksShown, setIsTasksShown] = useFold('isCalendarTasksShown', true);
+  const [isRecordsShown, setIsRecordsShown] = useFold('isCalendarRecordsShown', true);
+  // 긴 막대가 달력을 덮고, 기간은 타임라인에서 볼 수 있어서 처음에는 끈다
+  const [isGoalsShown, setIsGoalsShown] = useFold('isCalendarGoalsShown', false);
+  const selected = processTypedDate(params.get('date') ?? '') ?? (startOn === thisMonth ? today : startOn);
   const tasks = plan?.tasks.filter(({ date }) => date === selected) ?? [];
-  const dues = (plan?.goals ?? []).flatMap(({ id, title, parent, dueOn, milestones }) => [
-    ...(dueOn === selected
-      ? [{ key: id, id, title: processGoalName({ id, title, parent }), text: '프로젝트 목표일' }]
-      : []),
-    ...milestones
-      .filter((item) => item.dueOn === selected)
-      .map((item) => ({ key: item.id, id, title: item.title, text: `${processGoalName({ id, title, parent })}의 중간 목표` })),
-  ]);
+  const dues = plan ? processDayDues(plan, selected) : [];
+  const records = plan?.records?.filter(({ date }) => date === selected) ?? [];
+  const back = { to: `/plan/calendar?month=${startOn.slice(0, 7)}&date=${selected}`, label: '플랜' };
 
-  const handleMoveMonth = (step: number) => {
-    const month = step ? processAddMonths(startOn, step) : thisMonth;
-    setPicked(null);
-    setParams(month === thisMonth ? {} : { month: month.slice(0, 7) }, { replace: true });
-  };
+  const handleMonth = (month: string) =>
+    setParams(month === thisMonth.slice(0, 7) ? {} : { month }, { replace: true });
+
+  // 고른 날을 주소에 두어, 다른 화면에 다녀와도 그날이 보이게 한다
+  const handleSelect = (date: string) => setParams({ month: startOn.slice(0, 7), date }, { replace: true });
 
   // 화면을 먼저 바꾸고, 저장하지 못하면 되돌린다
   const processSaveTask = async (task: Task, change: Partial<Task>, processSend: () => Promise<Response | null>) => {
@@ -86,24 +97,56 @@ export const CalendarPage = () => {
     void processLoad();
   };
 
+  const handleAdded = (task: Task, isPending: boolean) => {
+    // 바로 아래 목록에 보이므로, 기기에만 저장했거나 반복하는 요일에 맞춰 다른 날로 간 것만 알린다. 알림이 이어서 쓸 칸을 가리지 않게 한다
+    if (isPending) handleSaved(`${processSavedText(task)} ${PENDING_TEXT}`);
+    else if (task.date === selected) void processLoad();
+    else handleSaved(processSavedText(task));
+  };
+
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <PlanHeader
         unit="달"
-        text={`${startOn.slice(0, 4)}년 ${Number(startOn.slice(5, 7))}월`}
+        text={<MonthPicker month={startOn.slice(0, 7)} onPick={handleMonth} />}
         isCurrent={startOn === thisMonth}
-        onMove={handleMoveMonth}
-      />
+        onMove={(step) => handleMonth((step ? processAddMonths(startOn, step) : thisMonth).slice(0, 7))}
+      >
+        <div role="group" aria-label="캘린더에 보이기" className="flex gap-1.5">
+          {[
+            { label: '할 일', isShown: isTasksShown, onChange: setIsTasksShown },
+            { label: '기록', isShown: isRecordsShown, onChange: setIsRecordsShown },
+            { label: '프로젝트', isShown: isGoalsShown, onChange: setIsGoalsShown },
+          ].map(({ label, isShown, onChange }) => (
+            <Button
+              key={label}
+              type="button"
+              variant="outline"
+              aria-pressed={isShown}
+              className="gap-1.5 px-3 font-normal has-[>svg]:px-3 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:font-semibold"
+              onClick={() => onChange(!isShown)}
+            >
+              {isShown && <Check aria-hidden="true" className="text-primary" />}
+              {label}
+            </Button>
+          ))}
+        </div>
+      </PlanHeader>
       <LoadState name="일정을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
       {plan && (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,1fr)_21.25rem]">
           <div className="min-w-0 rounded-lg border bg-card max-lg:-mx-3">
             <Suspense fallback={<p className="p-4 text-muted-foreground">달력을 불러오는 중이에요</p>}>
               <CalendarGrid
                 key={startOn}
-                plan={plan}
+                plan={{
+                  ...plan,
+                  tasks: isTasksShown ? plan.tasks : [],
+                  records: isRecordsShown ? plan.records : [],
+                  goals: isGoalsShown ? plan.goals : [],
+                }}
                 selected={selected}
-                onSelect={setPicked}
+                onSelect={handleSelect}
                 onMove={(id, date) => handleMoveTask(plan.tasks.find((task) => task.id === id)!, date)}
               />
             </Suspense>
@@ -111,18 +154,16 @@ export const CalendarPage = () => {
           <Card>
             <CardHeader>
               <CardTitle>{processDateText(selected)}</CardTitle>
-              <div className="-mr-4">
-                <AddTaskButton isSmall defaultDate={selected} onSaved={handleSaved} />
-              </div>
             </CardHeader>
             <CardContent>
+              <QuickAddTask date={selected} onSaved={handleAdded} />
               {dues.length > 0 && (
                 <ul className={LIST_CLASS}>
                   {dues.map(({ key, id, title, text }) => (
                     <li key={key}>
                       <Link
                         to={`/goals/${id}`}
-                        state={{ back: { to: `/plan/calendar?month=${startOn.slice(0, 7)}`, label: '플랜' } }}
+                        state={{ back }}
                         onClick={() => scrollTo(0, 0)}
                         className="grid min-h-14 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
                       >
@@ -134,7 +175,33 @@ export const CalendarPage = () => {
                 </ul>
               )}
               {tasks.length > 0 && <TaskList tasks={tasks} onCheck={handleCheck} onSaved={handleSaved} />}
-              {!dues.length && !tasks.length && <p className="text-muted-foreground">이 날에 정해 둔 일이 없어요.</p>}
+              {records.length > 0 && (
+                <div className="-mb-4 grid gap-2">
+                  <h3 className="text-base font-bold">이날의 기록</h3>
+                  <ul className={LIST_CLASS}>
+                    {records.map(({ id, type, targetId, title, detail }) => (
+                      <li key={id}>
+                        <Link
+                          to={`${RECORDS[type].path}/${targetId}`}
+                          state={{ back }}
+                          onClick={() => scrollTo(0, 0)}
+                          className="flex min-h-13 items-center gap-2 px-4 py-2 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
+                        >
+                          <span className="w-11 shrink-0 text-sm font-semibold text-p2">{RECORDS[type].label}</span>
+                          <span className="min-w-0">
+                            <span className="block wrap-anywhere">{title}</span>
+                            <span className="block text-sm wrap-anywhere text-muted-foreground empty:hidden">{detail}</span>
+                          </span>
+                          <ChevronRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {!dues.length && !tasks.length && !records.length && (
+                <p className="text-muted-foreground">이 날에 정해 둔 일이나 남긴 기록이 없어요.</p>
+              )}
             </CardContent>
           </Card>
         </div>

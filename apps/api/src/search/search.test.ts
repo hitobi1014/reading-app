@@ -8,6 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createApp } from '../app.js';
 import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
+import { DAY, processToday } from '../tasks/task-date.js';
 
 const createdUserIds: string[] = [];
 let app: NestExpressApplication;
@@ -34,7 +35,8 @@ const processUser = async () => {
   let cookie = '';
   const res = { cookie: (name: string, value: string) => (cookie = `${name}=${value}`) };
   processSetCookie(res as unknown as ExpressResponse, 'session', { userId: user.id });
-  const request = (query: string) => fetch(`${baseUrl}/api/search?q=${encodeURIComponent(query)}`, { headers: { cookie } });
+  const request = (query: string, path = '') =>
+    fetch(`${baseUrl}/api/search${path}?q=${encodeURIComponent(query)}`, { headers: { cookie } });
   return { id: user.id, request };
 };
 
@@ -174,4 +176,68 @@ test('회사, 맡은 프로젝트, 기술, 한 일을 경력에서 찾고 남의
     assert.deepEqual((await processTitles(await request(query))).careers, titles, query);
     assert.deepEqual((await processTitles(await other.request(query))).careers, [], query);
   }
+});
+
+test('날짜가 있는 것을 오늘부터 가까운 순서로 다가오는 것과 지난 것으로 나눠 찾는다', async () => {
+  const { id: userId, request } = await processUser();
+  const other = await processUser();
+  const processDay = (days: number) => new Date(processToday().getTime() + days * DAY);
+  await prisma.task.createMany({
+    data: [
+      { userId, title: '병원 결과 듣기', date: processDay(40) },
+      { userId, title: '병원 진료', date: processDay(0) },
+      { userId, title: '병원 예약', date: processDay(-3), doneAt: new Date() },
+      { userId, title: '날짜 없는 병원' },
+      { userId: other.id, title: '남의 병원', date: processDay(1) },
+    ],
+  });
+  await prisma.task.create({
+    data: { userId, title: '검진', date: processDay(5), tags: { create: { userId, name: '병원' } } },
+  });
+  await prisma.goal.create({
+    data: {
+      ...{ userId, title: '건강', startOn: processDay(-9), dueOn: processDay(90) },
+      milestones: { create: { title: '병원 고르기', dueOn: processDay(-1) } },
+    },
+  });
+  const book = await prisma.book.create({
+    data: {
+      ...{ userId, title: '병원의 역사', format: 'PAPER', progressUnit: 'PAGE', status: 'READING' },
+      logs: {
+        create: [
+          { userId, date: processDay(-8), startValue: 0, endValue: 10 },
+          { userId, date: processDay(-6), startValue: 10, endValue: 20 },
+        ],
+      },
+    },
+  });
+  await prisma.note.create({ data: { userId, bookId: book.id, type: 'QUOTE', content: '병원이라는 곳', date: processDay(-7) } });
+  await prisma.career.create({
+    data: {
+      ...{ userId, company: '새봄테크', employment: 'FULL_TIME', role: '개발', startOn: processDay(-99) },
+      logs: { create: { title: '병원 대기 줄이기', date: processDay(-50) } },
+    },
+  });
+
+  type Item = { type: string; title: string; date: string };
+  const processDates = async (send: typeof request, query: string) => {
+    const response = await send(query, '/dates');
+    assert.equal(response.status, 200);
+    const { upcoming, past } = (await response.json()) as Record<'upcoming' | 'past', Item[]>;
+    return [upcoming, past].map((items) => items.map(({ type, title }) => `${type} ${title}`));
+  };
+  const all = [
+    ['TASK 병원 진료', 'TASK 검진', 'TASK 병원 결과 듣기'],
+    [
+      ...['MILESTONE 병원 고르기', 'DONE_TASK 병원 예약', 'READING 병원의 역사'],
+      ...['NOTE 병원이라는 곳', 'CAREER 병원 대기 줄이기'],
+    ],
+  ];
+  assert.deepEqual(await processDates(request, '병원'), all);
+  assert.deepEqual(await processDates(request, 'ㅂㅇ'), all);
+  assert.deepEqual(await processDates(request, '#병원'), [['TASK 검진'], []]);
+  assert.deepEqual(await processDates(request, '결과 병원'), [['TASK 병원 결과 듣기'], []]);
+  assert.deepEqual(await processDates(request, ' '), [[], []]);
+  assert.deepEqual(await processDates(other.request, '병원'), [['TASK 남의 병원'], []]);
+  assert.equal((await request('가'.repeat(101), '/dates')).status, 400);
 });

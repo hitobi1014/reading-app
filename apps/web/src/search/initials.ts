@@ -5,11 +5,11 @@ const PAIRS: Record<string, string> = {
 };
 
 /**
- * 찾는 말이 들어 있는지 본다. 초성은 그 초성으로 시작하는 모든 글자와 맞고, 띄어쓰기와 대소문자는 무시한다.
+ * 찾는 말에 맞는 정규식의 내용. 초성은 그 초성으로 시작하는 모든 글자와 맞고, 띄어쓰기와 대소문자는 무시한다.
  * 서버의 apps/api/src/search/initials.ts와 규칙이 같아야 한다
  */
-export const processMatch = (text: string, query: string) => {
-  const pattern = [...query.replace(/\s/g, '').replace(/[ㄱ-ㅎ]/g, (letter) => PAIRS[letter] ?? letter)]
+export const processPattern = (query: string) =>
+  [...query.replace(/\s/g, '').replace(/[ㄱ-ㅎ]/g, (letter) => PAIRS[letter] ?? letter)]
     .map((letter) => {
       const index = INITIALS.indexOf(letter);
       if (index < 0) return letter.replace(/[\\^$.|?*+()[\]{}]/, String.raw`\$&`);
@@ -18,5 +18,6 @@ export const processMatch = (text: string, query: string) => {
       return `[${letter}${String.fromCharCode(first)}-${String.fromCharCode(first + 587)}]`;
     })
     .join(String.raw`\s*`);
-  return new RegExp(pattern, 'i').test(text);
-};
+
+/** 찾는 말이 들어 있는지 본다 */
+export const processMatch = (text: string, query: string) => new RegExp(processPattern(query), 'i').test(text);
