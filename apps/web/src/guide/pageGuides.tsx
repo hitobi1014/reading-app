@@ -132,7 +132,24 @@ export const PAGE_GUIDES = {
         </span>
       ),
       title: '주, 월, 연, 캘린더로 봐요',
-      text: '제목 옆에서 골라요. 날짜 옆 화살표로 지난 주도 봐요.',
+      text: '위에서 골라요. 날짜 옆 화살표로 지난 주도 봐요.',
+    },
+    {
+      picture: (
+        <>
+          <span className="mr-6">
+            <Bar percent={60} color="bg-primary" />
+          </span>
+          <span className="ml-4">
+            <Bar percent={30} color="bg-primary" />
+          </span>
+          <span className="ml-10">
+            <Bar percent={0} color="bg-primary" />
+          </span>
+        </>
+      ),
+      title: '긴 프로젝트는 타임라인으로 봐요',
+      text: '겹치는 때와 비는 때가 보여요. 진한 부분이 진행률이에요.',
     },
     {
       picture: (
