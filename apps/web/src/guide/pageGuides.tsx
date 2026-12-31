@@ -310,7 +310,7 @@ export const PAGE_GUIDES = {
     {
       picture: <Row>이런 기능 원해요</Row>,
       title: '의견을 보내 주세요',
-      text: '불편한 점도 의견 보내기로 알려 주세요.',
+      text: '불편한 점도 어느 화면에서든 의견 버튼으로 알려 주세요.',
     },
   ],
 };

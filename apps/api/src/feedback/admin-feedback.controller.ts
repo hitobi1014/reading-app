@@ -36,6 +36,8 @@ export class AdminFeedbackController {
         type: true,
         content: true,
         device: true,
+        page: true,
+        appVersion: true,
         status: true,
         updateId: true,
         createdAt: true,

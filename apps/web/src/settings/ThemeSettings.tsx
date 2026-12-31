@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { processSetFeedbackButton, useIsFeedbackButtonShown } from '@/feedback/feedbackButton';
 
 export type Theme = {
   themeColor: 'GREEN' | 'BLUE' | 'VIOLET';
@@ -26,6 +27,7 @@ type Props = { theme: Theme; onChange: (change: Partial<Theme>) => void };
 
 export const ThemeSettings = ({ theme, onChange }: Props) => {
   const [message, setMessage] = useState('');
+  const isFeedbackButtonShown = useIsFeedbackButtonShown();
 
   const handleChange = async (change: Partial<Theme>) => {
     // 고른 값을 바로 보여 주고, 저장하지 못하면 되돌린다
@@ -81,6 +83,21 @@ export const ThemeSettings = ({ theme, onChange }: Props) => {
             </label>
           ))}
         </fieldset>
+        {/* PC에서는 왼쪽 메뉴에 있어 화면을 가리지 않는다 */}
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 md:hidden">
+          <input
+            type="checkbox"
+            checked={isFeedbackButtonShown}
+            onChange={(event) => processSetFeedbackButton(event.target.checked)}
+            className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+          />
+          <span>
+            의견 버튼 보이기
+            <span className="block text-sm text-muted-foreground">
+              화면 오른쪽 아래에 떠 있어요. 꺼도 프로필에서 의견을 보낼 수 있어요.
+            </span>
+          </span>
+        </label>
         <p role="alert" className="text-destructive empty:hidden">
           {message}
         </p>

@@ -1,9 +1,10 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import {
   BookOpen,
   Flag,
   House,
   LayoutGrid,
+  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -11,8 +12,9 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import type { Me } from './App';
+import { QuickFeedback } from './feedback/QuickFeedback';
 import { useShortcuts } from './shortcuts/useShortcuts';
 import { NewDot } from './updates/NewDot';
 import { useUnreadUpdates } from './updates/updates';
@@ -27,6 +29,10 @@ const TABS = [
 
 const FOLDED_KEY = 'isMenuFolded';
 
+/** PC의 메뉴 한 줄. 폰의 하단 탭에는 md:가 없는 것만 적용된다 */
+const processItemClass = (isFolded: boolean) =>
+  `min-h-13 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary md:flex md:shrink-0 md:hover:bg-accent md:aria-[current=page]:bg-accent ${isFolded ? 'md:min-h-15' : 'md:min-h-12 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base'}`;
+
 type Props = { me: Me; children: ReactNode };
 
 export const Shell = ({ me, children }: Props) => {
@@ -34,9 +40,9 @@ export const Shell = ({ me, children }: Props) => {
     // 폰의 하단 탭에는 자리가 없어 검색은 홈, 관리와 설정은 프로필 화면에서 들어간다
     { to: '/search', label: '검색', Icon: Search, className: 'hidden' },
     ...TABS.map((tab) => ({ ...tab, className: 'flex' })),
-    // PC에서는 첫 번째 것부터 메뉴의 맨 아래에 붙인다
-    ...(me.role === 'ADMIN' ? [{ to: '/admin', label: '관리', Icon: ShieldCheck, className: 'hidden md:mt-auto' }] : []),
-    { to: '/settings', label: '설정', Icon: Settings, className: me.role === 'ADMIN' ? 'hidden' : 'hidden md:mt-auto' },
+    // PC에서는 의견 보내기와 함께 메뉴의 맨 아래에 붙인다
+    ...(me.role === 'ADMIN' ? [{ to: '/admin', label: '관리', Icon: ShieldCheck, className: 'hidden md:order-1' }] : []),
+    { to: '/settings', label: '설정', Icon: Settings, className: 'hidden md:order-1' },
   ];
   const hasUnread = useUnreadUpdates().length > 0;
   // 소식은 폰에서는 프로필 안의 설정에, PC에서는 메뉴의 설정에 있다
@@ -53,7 +59,17 @@ export const Shell = ({ me, children }: Props) => {
     setIsFolded(!isFolded);
   };
 
-  useShortcuts({ BracketRight: handleFold });
+  const { pathname } = useLocation();
+  const feedbackMenu = useRef<HTMLButtonElement>(null);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+
+  const handleFeedback = () => {
+    // 의견 보내기 화면에는 쓰는 칸이 이미 있다
+    if (pathname === '/feedback') document.getElementById('feedback-content')!.focus();
+    else setIsFeedbackOpen(!isFeedbackOpen);
+  };
+
+  useShortcuts({ BracketRight: handleFold, KeyF: handleFeedback });
 
   return (
     <div className="md:flex">
@@ -81,7 +97,7 @@ export const Shell = ({ me, children }: Props) => {
             to={to}
             // 긴 화면을 내려 보다가 탭을 옮기면 새 화면도 내려간 채로 열리는 것을 막는다
             onClick={() => scrollTo(0, 0)}
-            className={`${className} min-h-13 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary md:flex md:shrink-0 md:hover:bg-accent md:aria-[current=page]:bg-accent ${isFolded ? 'md:min-h-15' : 'md:min-h-12 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base'}`}
+            className={`${className} ${processItemClass(isFolded)}`}
           >
             <span className="relative">
               <Icon aria-hidden="true" className="size-6" />
@@ -98,9 +114,24 @@ export const Shell = ({ me, children }: Props) => {
             </span>
           </NavLink>
         ))}
+        {/* 폰에서는 화면 위에 떠 있는 버튼으로 연다 */}
+        <button
+          ref={feedbackMenu}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isFeedbackOpen}
+          aria-keyshortcuts="F"
+          title="의견 보내기 ( F )"
+          onClick={handleFeedback}
+          className={`hidden outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3 aria-expanded:bg-accent aria-expanded:text-primary md:mt-auto ${processItemClass(isFolded)}`}
+        >
+          <MessageSquareText aria-hidden="true" className="size-6" />
+          {isFolded ? '의견' : '의견 보내기'}
+        </button>
       </nav>
       {/* 맨 아래 줄까지 내리면 잠깐 뜨는 알림에 가리지 않을 만큼 비워 둔다 */}
       <main className="min-w-0 flex-1 pb-32 md:pb-16">{children}</main>
+      <QuickFeedback menu={feedbackMenu} isOpen={isFeedbackOpen} onOpenChange={setIsFeedbackOpen} />
     </div>
   );
 };

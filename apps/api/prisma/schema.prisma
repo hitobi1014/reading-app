@@ -634,6 +634,10 @@ model Feedback {
   content     String
   /// 보낸 기기와 브라우저의 종류. 알 수 없으면 비어 있다
   device      String?
+  /// 의견을 쓸 때 보던 화면의 이름. 프로필의 의견 보내기에서 쓰면 비어 있다
+  page        String?
+  /// 화면의 버전(2026.12.31). 이전 화면에서 보내면 비어 있다
+  appVersion  String?
   status      FeedbackStatus @default(NEW)
   /// 반영한 내용을 적은 업데이트 소식의 id. 소식은 화면(apps/web/src/updates)에 있다
   updateId    String?
