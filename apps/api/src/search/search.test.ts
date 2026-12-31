@@ -71,6 +71,7 @@ test('할 일, 목표, 습관, 공부, 책, 메모에서 띄어 쓴 말이 모�
     goals: ['봄'],
     habits: ['여행 영어'],
     studies: ['OPIC', '여행 일본어'],
+    careers: [],
     books: ['여행의 이유'],
     notes: [undefined],
   });
@@ -128,6 +129,7 @@ test('초성만 쓰거나 글자와 섞어 써도 모든 종류에서 찾는다'
     goals: ['봄'],
     habits: ['여행 영어'],
     studies: ['OPIC'],
+    careers: [],
     books: ['여행의 이유'],
     notes: [undefined],
   });
@@ -144,4 +146,32 @@ test('초성만 쓰거나 글자와 섞어 써도 모든 종류에서 찾는다'
   assert.deepEqual((await processTitles(await request('ㄲㅊ(ㅂ)'))).tasks, ['까치 (밥) 값']);
   assert.deepEqual((await processTitles(await request('ㄱㅊ'))).tasks, []);
   assert.deepEqual((await processTitles(await other.request('ㅇㅎ'))).tasks, ['남의 여행']);
+});
+
+test('회사, 맡은 프로젝트, 기술, 한 일을 경력에서 찾고 남의 것은 나오지 않는다', async () => {
+  const { id: userId, request } = await processUser();
+  const other = await processUser();
+  const day = new Date('2026-03-01');
+  const career = await prisma.career.create({
+    data: { userId, company: '새봄테크', employment: 'FULL_TIME', role: '백엔드 개발', startOn: day },
+  });
+  await prisma.goal.create({
+    data: {
+      userId, title: '상담 포털', startOn: day, dueOn: new Date('2026-12-31'),
+      careerWork: { create: { careerId: career.id, duties: '조회 API', skills: ['Spring Boot', 'Java'] } },
+    },
+  });
+  await prisma.careerLog.create({ data: { careerId: career.id, title: '속도 개선', result: '4.2초에서 0.8초', date: day } });
+
+  for (const [query, titles] of [
+    ['새봄', ['새봄테크']],
+    ['ㅂㅇㄷ', ['새봄테크']],
+    ['spring', ['상담 포털']],
+    ['java 조회', ['상담 포털']],
+    ['0.8초', ['속도 개선']],
+    ['ㅅㄷ ㄱㅅ', ['속도 개선']],
+  ] as const) {
+    assert.deepEqual((await processTitles(await request(query))).careers, titles, query);
+    assert.deepEqual((await processTitles(await other.request(query))).careers, [], query);
+  }
 });

@@ -65,6 +65,7 @@ model User {
   ddays          Dday[]
   collections    Collection[]
   studies        Study[]
+  careers        Career[]
   studyLogs      StudyLog[]
 
   @@unique([provider, providerUserId])
@@ -141,6 +142,8 @@ model Goal {
   habits      Habit[]
   books       Book[]
   studies     Study[]
+  /// 경력에서 맡은 프로젝트면 이력서에 쓸 내용이 있다
+  careerWork  CareerWork?
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
@@ -693,4 +696,66 @@ model Dday {
   createdAt DateTime    @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+enum Employment {
+  FULL_TIME
+  CONTRACT
+  FREELANCE
+  INTERN
+}
+
+/// 다닌 회사
+model Career {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    String
+  employment Employment
+  role       String
+  startOn    DateTime     @db.Date
+  /// 재직 중이면 비어 있다
+  endOn      DateTime?    @db.Date
+  works      CareerWork[]
+  logs       CareerLog[]
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+/// 프로젝트를 경력에 이은 것. 이름과 기간은 프로젝트의 것을 쓰고, 여기에는 이력서에 쓸 내용만 둔다
+model CareerWork {
+  goalId   String      @id @db.Uuid
+  goal     Goal        @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  careerId String      @db.Uuid
+  career   Career      @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  /// 역할과 규모
+  role     String?
+  summary  String?
+  duties   String?
+  results  String?
+  skills   String[]
+  logs     CareerLog[]
+
+  @@index([careerId])
+}
+
+/// 회사에서 한 일
+model CareerLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  careerId   String      @db.Uuid
+  career     Career      @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  /// 맡은 프로젝트. 프로젝트를 삭제하거나 경력에서 빼면 비운다
+  workId     String?     @db.Uuid
+  work       CareerWork? @relation(fields: [workId], references: [goalId], onDelete: SetNull)
+  title      String
+  date       DateTime    @db.Date
+  situation  String?
+  solution   String?
+  result     String?
+  isInResume Boolean     @default(false)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([careerId])
+  @@index([workId])
 }

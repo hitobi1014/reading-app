@@ -69,6 +69,14 @@ const processUser = async (title: string) => {
       logs: { create: { ...owner, startValue: 1, endValue: 2, memo: title } },
     },
   });
+  const career = await prisma.career.create({
+    data: {
+      userId: user.id, company: title, employment: 'FULL_TIME', role: title, startOn: day,
+      logs: { create: { title, date: day } },
+    },
+  });
+  const goal = await prisma.goal.findFirstOrThrow({ where: { userId: user.id } });
+  await prisma.careerWork.create({ data: { careerId: career.id, goalId: goal.id, duties: title, skills: [title] } });
   await prisma.task.create({
     data: { ...owner, title, doneAt: new Date('2026-03-01T12:00:00Z'), tags: { create: { userId: user.id, name: title } } },
   });
@@ -90,7 +98,7 @@ test('내 기록을 모두 담고, 다른 사람의 기록과 로그인, 알림 
     assert.ok(!text.includes(hidden), hidden);
 
   const file = JSON.parse(text);
-  for (const key of ['goals', 'tasks', 'tags', 'habits', 'ddays', 'plans', 'bodyLogs', 'books', 'collections', 'studies', 'badges', 'feedbacks'])
+  for (const key of ['goals', 'tasks', 'tags', 'habits', 'ddays', 'plans', 'bodyLogs', 'books', 'collections', 'studies', 'careers', 'badges', 'feedbacks'])
     assert.equal(file[key].length, 1, key);
   assert.equal(file.goals[0].milestones[0].dueOn, '2026-03-01');
   assert.equal(file.goals[0].logs[0].value, 1);
@@ -101,6 +109,9 @@ test('내 기록을 모두 담고, 다른 사람의 기록과 로그인, 알림 
   assert.deepEqual(file.collections[0].books, [{ id: file.books[0].id, title: '지은의 기록' }]);
   assert.equal(file.studies[0].startOn, '2026-03-01');
   assert.equal(file.studies[0].logs[0].memo, '지은의 기록');
+  assert.equal(file.careers[0].startOn, '2026-03-01');
+  assert.deepEqual(file.careers[0].works[0].skills, ['지은의 기록']);
+  assert.equal(file.careers[0].logs[0].title, '지은의 기록');
   assert.deepEqual(file.tasks[0].tags, [{ name: '지은의 기록' }]);
   assert.equal(file.tasks[0].date, '2026-03-01');
   assert.equal(file.tasks[0].doneAt, '2026-03-01T12:00:00.000Z');

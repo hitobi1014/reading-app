@@ -7,6 +7,7 @@ import { ExportController } from './export.controller.js';
 import { LevelController } from './level/level.controller.js';
 import { NotesController } from './books/notes.controller.js';
 import { ReadingLogsController } from './books/reading-logs.controller.js';
+import { CareersController } from './careers/careers.controller.js';
 import { DdaysController } from './ddays/ddays.controller.js';
 import { AdminFeedbackController } from './feedback/admin-feedback.controller.js';
 import { FeedbackController } from './feedback/feedback.controller.js';
@@ -46,6 +47,7 @@ import { TasksController } from './tasks/tasks.controller.js';
     NotesController,
     CollectionsController,
     StudiesController,
+    CareersController,
     StatsController,
     LevelController,
     PushController,
