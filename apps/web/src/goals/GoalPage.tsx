@@ -165,6 +165,17 @@ export const GoalPage = () => {
               </Link>
             )}
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
+            {goal.career && (
+              <Link
+                to={`/career/${goal.career.id}`}
+                state={{ back: { to: `/goals/${goal.id}`, label: '프로젝트' } }}
+                onClick={() => scrollTo(0, 0)}
+                className="flex min-h-12 max-w-full items-center gap-2 justify-self-start"
+              >
+                <span className="shrink-0 rounded-sm bg-accent px-2 py-0.5 text-sm font-semibold text-primary">경력</span>
+                <span className="min-w-0 underline underline-offset-4 wrap-anywhere">{goal.career.company}</span>
+              </Link>
+            )}
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
             </p>

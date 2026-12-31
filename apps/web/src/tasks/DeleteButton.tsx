@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 
-type Props = { question: string; isDisabled: boolean; onDelete: () => void };
+type Props = { label?: string; question: string; isDisabled: boolean; onDelete: () => void };
 
-export const DeleteButton = ({ question, isDisabled, onDelete }: Props) => {
+export const DeleteButton = ({ label = '삭제', question, isDisabled, onDelete }: Props) => {
   const [isAsking, setIsAsking] = useState(false);
 
   if (!isAsking) {
     return (
       <Button type="button" variant="ghost" className="text-destructive" disabled={isDisabled} onClick={() => setIsAsking(true)}>
-        삭제
+        {label}
       </Button>
     );
   }
@@ -22,7 +22,7 @@ export const DeleteButton = ({ question, isDisabled, onDelete }: Props) => {
           그대로 두기
         </Button>
         <Button type="button" variant="outline" className="text-destructive" disabled={isDisabled} onClick={onDelete}>
-          삭제
+          {label}
         </Button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { FoldButton } from '@/components/FoldButton';
+import { CareerReview } from '@/careers/CareerReview';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -88,6 +89,7 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
               ))}
           </div>
         )}
+        <CareerReview startOn={plan.startOn} />
         <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">
           <label className="grid gap-1">
             <span className="font-semibold">잘된 것 (선택)</span>

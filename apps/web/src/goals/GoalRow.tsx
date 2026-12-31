@@ -52,6 +52,11 @@ export const GoalRow = ({ goal, children = [], under }: Props) => {
         <span className="flex items-baseline justify-between gap-3">
           <strong className={`min-w-0 wrap-anywhere ${under ? 'font-semibold' : 'text-lg'}`}>
             {under ? goal.title : processGoalName(goal)}
+            {goal.career && (
+              <span className="ml-2 rounded-sm bg-accent px-1.5 py-0.5 align-middle text-xs font-semibold whitespace-nowrap text-primary">
+                경력
+              </span>
+            )}
           </strong>
           {label && <span className={`shrink-0 text-sm font-semibold ${label.color}`}>{label.label}</span>}
         </span>

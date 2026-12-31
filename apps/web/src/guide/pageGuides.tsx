@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen, Check, Clock, CornerDownRight, Flag, GraduationCap, GripVertical, Repeat, Search } from 'lucide-react';
+import { BookOpen, BriefcaseBusiness, Check, Clock, CornerDownRight, Flag, GraduationCap, GripVertical, Repeat, Search } from 'lucide-react';
 
 /** 사용 방법에 넣는 작은 화면 그림의 한 줄 */
 const Row = ({ children }: { children: ReactNode }) => (
@@ -228,6 +228,26 @@ export const PAGE_GUIDES = {
       ),
       title: '진도를 남길 것은 공부에 적어요',
       text: '정한 양 없이 매일 반복하면 습관, 재미로 읽는 책은 서재가 좋아요.',
+    },
+    {
+      picture: (
+        <>
+          <Row>
+            <BriefcaseBusiness className="text-primary" />
+            다닌 회사
+          </Row>
+          <Row>
+            <CornerDownRight className="text-muted-foreground" />
+            카드사 API
+          </Row>
+          <Row>
+            <CornerDownRight className="text-muted-foreground" />
+            속도 개선
+          </Row>
+        </>
+      ),
+      title: '회사 일은 경력에 이어요',
+      text: '몇 달 맡은 일은 맡은 프로젝트, 하루 이틀에 끝낸 일은 한 일로 남겨요.',
     },
   ],
   서재: [

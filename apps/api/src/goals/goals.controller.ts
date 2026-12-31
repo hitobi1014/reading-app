@@ -168,10 +168,11 @@ export class GoalsController {
   private async processGoals(goals: GoalWithRefs[], userId: string) {
     const where = { userId, goalId: { in: goals.map(({ id }) => id) } };
     const today = processToday();
-    const [tasks, activities, logs, logsBefore, milestones, studies, bodyLogs] = await Promise.all([
+    const [tasks, activities, careerLogs, logs, logsBefore, milestones, studies, bodyLogs] = await Promise.all([
       // 반복 할 일은 끝낼 때마다 다음 것이 생겨 100%가 될 수 없으므로 진행률에서 뺀다
       this.prisma.task.groupBy({ by: ['goalId'], where: { ...where, repeatRule: null }, _count: { _all: true, doneAt: true } }),
       this.prisma.activityEvent.groupBy({ by: ['goalId'], where, _max: { date: true } }),
+      this.prisma.careerLog.groupBy({ by: ['workId'], where: { workId: where.goalId }, _max: { date: true } }),
       // 프로젝트마다 가장 최근 기록 하나
       this.prisma.goalLog.findMany({
         where: { goalId: where.goalId },
@@ -203,9 +204,17 @@ export class GoalsController {
       const goalStudies = studies
         .filter(({ goalId }) => goalId === goal.id)
         .map(({ status, total, logs }) => ({ status, percent: processStudyProgress(total, logs).percent }));
-      const activityOn = activities.find(({ goalId }) => goalId === goal.id)?._max.date ?? null;
-      // 몸 기록은 여러 프로젝트가 함께 쓰므로 활동 기록에 프로젝트가 적혀 있지 않다
-      const lastActivityOn = bodyLog && (!activityOn || bodyLog.date > activityOn) ? bodyLog.date : activityOn;
+      const lastActivityOn =
+        [
+          activities.find(({ goalId }) => goalId === goal.id)?._max.date,
+          // 회사에서 한 일은 활동 기록에 넣지 않으므로 따로 본다
+          careerLogs.find(({ workId }) => workId === goal.id)?._max.date,
+          // 몸 기록은 여러 프로젝트가 함께 쓰므로 활동 기록에 프로젝트가 적혀 있지 않다
+          bodyLog?.date,
+        ]
+          .filter((date) => !!date)
+          .sort((a, b) => a.getTime() - b.getTime())
+          .at(-1) ?? null;
       const processRatio = () => {
         if (measure === 'TASKS') return count ? count.doneAt / count._all : null;
         if (measure === 'SUBGOALS') return null;
@@ -226,6 +235,7 @@ export class GoalsController {
         status: goal.status,
         startOn: goal.startOn.toISOString().slice(0, 10),
         dueOn: goal.dueOn.toISOString().slice(0, 10),
+        doneOn: goal.doneOn?.toISOString().slice(0, 10) ?? null,
         taskCount: count?._all ?? 0,
         doneCount: count?.doneAt ?? 0,
         /** 그만둔 공부는 세지 않는다 */

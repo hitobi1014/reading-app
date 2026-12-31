@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
+import { CareerLink } from '@/careers/CareerLink';
 import { LIST_CLASS } from '@/components/list';
+import { OPTION_CLASS } from '@/components/option';
 import { PageGuide } from '@/guide/PageGuide';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +26,8 @@ export const GoalsPage = () => {
   const navigate = useNavigate();
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
+  /** 회사에서 맡은 프로젝트만 보거나 뺀다 */
+  const [filter, setFilter] = useState<'ALL' | 'CAREER' | 'PERSONAL'>('ALL');
   const [isAdding, setIsAdding] = useState(false);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
@@ -47,6 +51,11 @@ export const GoalsPage = () => {
   const openHabits = habits?.filter((habit) => !processIsEnded(habit)) ?? [];
   const endedHabits = habits?.filter(processIsEnded) ?? [];
 
+  const hasCareer = !!goals?.some(({ career }) => career);
+  // 상위와 하위 가운데 하나만 경력이어도 그 줄기를 함께 보여 준다
+  const processIsShown = ({ goal, children }: { goal: Goal; children: Goal[] }) =>
+    !hasCareer || filter === 'ALL' || [goal, ...children].some(({ career }) => !!career === (filter === 'CAREER'));
+
   const openGoals = goals?.filter(processIsOpen) ?? [];
   const sections = [
     {
@@ -54,14 +63,15 @@ export const GoalsPage = () => {
       items: processGoalTree(openGoals).map(({ goal }) => ({
         goal,
         children: goals!.filter(({ parent }) => parent?.id === goal.id),
-      })),
+      })).filter(processIsShown),
     },
     {
       title: '끝낸 프로젝트',
       // 진행 중인 상위의 하위는 그 아래에 몇 개인지 나온다
       items: (goals ?? [])
         .filter((goal) => !processIsOpen(goal) && !openGoals.some(({ id }) => id === goal.parent?.id))
-        .map((goal) => ({ goal, children: goals!.filter(({ parent }) => parent?.id === goal.id) })),
+        .map((goal) => ({ goal, children: goals!.filter(({ parent }) => parent?.id === goal.id) }))
+        .filter(processIsShown),
     },
   ];
 
@@ -133,7 +143,36 @@ export const GoalsPage = () => {
                     </CardHeader>
                     <CardContent>
                       {index === 0 && <LoadState name="프로젝트를" isLoaded={!!goals} isFailed={isFailed} onRetry={processLoad} />}
-                      {goals && index === 0 && !items.length && (
+                      {hasCareer && index === 0 && (
+                        <fieldset className="grid grid-cols-3 gap-1">
+                          <legend className="sr-only">프로젝트 모아 보기</legend>
+                          {(
+                            [
+                              { value: 'ALL', label: '전체' },
+                              { value: 'CAREER', label: '경력' },
+                              { value: 'PERSONAL', label: '개인' },
+                            ] as const
+                          ).map(({ value, label }) => (
+                            <label key={value} className={OPTION_CLASS}>
+                              <input
+                                type="radio"
+                                name="goal-filter"
+                                className="sr-only"
+                                checked={filter === value}
+                                onChange={() => setFilter(value)}
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                      {hasCareer && index === 0 && !items.length && (
+                        <p className="text-muted-foreground">
+                          진행 중인 {filter === 'CAREER' && '경력 '}
+                          {filter === 'PERSONAL' && '개인 '}프로젝트가 없어요.
+                        </p>
+                      )}
+                      {goals && !hasCareer && index === 0 && !items.length && (
                         <p className="text-muted-foreground">
                           이직 준비나 다이어트처럼 끝나는 날이 있는 목표를 추가해 보세요. 할 일을 연결하면 잘 가고 있는지 알려
                           드려요.
@@ -183,6 +222,7 @@ export const GoalsPage = () => {
             </Card>
           )}
           <DdayCard onNotice={(text) => setNotice({ text })} />
+          {goals && <CareerLink />}
           {goals && (
             <Link
               to="/body"

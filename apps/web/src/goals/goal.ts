@@ -15,6 +15,10 @@ export type Goal = {
   status: 'ACTIVE' | 'PAUSED' | 'DONE' | 'DROPPED';
   startOn: string;
   dueOn: string;
+  /** 완료한 날. 전에 기기에 저장해 둔 것에는 없을 수 있다 */
+  doneOn?: string | null;
+  /** 회사에서 맡은 프로젝트면 이은 경력. 전에 기기에 저장해 둔 것에는 없을 수 있다 */
+  career?: { id: string; company: string } | null;
   /** TASKS는 끝낸 할 일, SUBGOALS는 하위 프로젝트의 평균, STUDIES는 연결한 공부의 평균, NUMBER는 프로젝트에 적는 숫자, 나머지는 체성분으로 진행률을 잰다 */
   measure: 'TASKS' | 'SUBGOALS' | 'STUDIES' | 'NUMBER' | 'WEIGHT' | 'MUSCLE' | 'FAT_MASS' | 'FAT_PERCENT' | 'WAIST';
   unit: string | null;

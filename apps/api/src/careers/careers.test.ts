@@ -152,6 +152,15 @@ test('있는 프로젝트를 이어도 상태와 할 일은 그대로이고, 빼
   const work = (await processLoad(request)).careers[0].works[0];
   assert.deepEqual([work.endOn, work.dueOn], [processDay(-1), goal.dueOn]);
 
+  // 맡은 프로젝트에 한 일을 남기면 멈춘 것으로 보지 않는다
+  const quietId = await create(`/careers/${careerId}/works`, { ...WORK, title: '운영', startOn: processDay(-60), endOn: processDay(60) });
+  const processPace = async () => ((await (await request('GET', `/goals/${quietId}`)).json()) as { pace: string | null }).pace;
+  assert.equal(await processPace(), 'STOPPED');
+  const quietLogId = await create('/careers/logs', { careerId, workId: quietId, title: '점검', date: processDay(0) });
+  assert.notEqual(await processPace(), 'STOPPED');
+  await request('DELETE', `/careers/logs/${quietLogId}`);
+  await request('DELETE', `/careers/${careerId}/works/${quietId}`);
+
   const logId = await create('/careers/logs', { careerId, workId: goalId, title: '속도 개선', date: processDay(0) });
   assert.equal((await request('DELETE', path)).status, 204);
   assert.equal((await request('DELETE', path)).status, 404);

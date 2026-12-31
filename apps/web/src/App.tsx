@@ -6,6 +6,9 @@ import { BodyPage } from './body/BodyPage';
 import { BookPage } from './books/BookPage';
 import { BookSearchPage } from './books/BookSearchPage';
 import { LibraryPage } from './books/LibraryPage';
+import { CareerDetailPage } from './careers/CareerDetailPage';
+import { CareerPage } from './careers/CareerPage';
+import { CareerPromptPage } from './careers/CareerPromptPage';
 import { CollectionPage } from './collections/CollectionPage';
 import { CollectionsPage } from './collections/CollectionsPage';
 import { SearchPage } from './search/SearchPage';
@@ -186,6 +189,9 @@ export const App = () => {
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />
           <Route path="/goals/:id" element={<GoalPage />} />
+          <Route path="/career" element={<CareerPage />} />
+          <Route path="/career/prompt" element={<CareerPromptPage />} />
+          <Route path="/career/:id" element={<CareerDetailPage />} />
           <Route path="/habits/:id" element={<HabitPage />} />
           <Route path="/studies" element={<StudiesPage />} />
           <Route path="/studies/logs" element={<StudyHistoryPage />} />
