@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { CircleCheck, CirclePause, CircleX } from 'lucide-react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
+import { MarkdownField } from '@/components/MarkdownField';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Textarea } from '@/components/ui/textarea';
 import { PENDING_TEXT, processCancel, processSend } from '@/offline';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
@@ -21,6 +21,7 @@ type Props = {
   onChanged: (notice: NoticeContent) => void;
 };
 
+const MAX_MEMO_LENGTH = 1000;
 const ACTIONS = [
   { status: 'DROPPED', label: '그만두기', notice: '그만둔 공부로 옮겼어요.', Icon: CircleX },
   { status: 'PAUSED', label: '잠시 중단', notice: '잠시 중단했어요. 언제든 이어서 할 수 있어요.', Icon: CirclePause },
@@ -73,6 +74,7 @@ export const StudyLogSheet = ({ study, log, onClose, onChanged }: Props) => {
   };
 
   const processSave = async (notice: string, status?: Study['status']) => {
+    if (memo.length > MAX_MEMO_LENGTH) return processFocusMissing();
     setIsSending(true);
     setMessage('');
     const body = { date, startValue: start, endValue: end, memo, noteUrl };
@@ -187,16 +189,16 @@ export const StudyLogSheet = ({ study, log, onClose, onChanged }: Props) => {
               다 끝내지 못했으면 ‘끝’을 비우고 메모만 남겨도 돼요.
             </p>
           </div>
-          <label className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             <span className="text-sm text-muted-foreground">메모 (선택)</span>
-            <Textarea
+            <MarkdownField
+              name="메모"
               placeholder={study.type === 'TEXTBOOK' ? '예: 1장 1~40쪽, 배운 것' : '배운 것이나 다음에 볼 것'}
-              maxLength={1000}
+              maxLength={MAX_MEMO_LENGTH}
               value={memo}
-              onChange={(event) => setMemo(event.target.value)}
-              className="max-h-[30dvh] min-h-19"
+              onChange={setMemo}
             />
-          </label>
+          </div>
           <div className="grid gap-1">
             <label htmlFor="study-log-note" className="text-sm text-muted-foreground">
               정리 링크 (선택)

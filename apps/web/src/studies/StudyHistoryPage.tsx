@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
@@ -64,7 +65,7 @@ export const StudyHistoryPage = () => {
                           {processRangeText(log, log.study.unit)}
                         </span>
                       </span>
-                      {log.memo && <span className="whitespace-pre-line wrap-anywhere text-muted-foreground">{log.memo}</span>}
+                      {log.memo && <span className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{processPlainText(log.memo)}</span>}
                     </span>
                     <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
                   </Link>

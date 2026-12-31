@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processCancel } from '@/offline';
@@ -61,7 +62,7 @@ export const Notes = ({ book, onChanged }: Props) => {
                   <span
                     className={`line-clamp-6 wrap-anywhere whitespace-pre-wrap ${note.type === 'QUOTE' ? 'border-l-2 border-primary pl-3' : ''}`}
                   >
-                    {note.content}
+                    {processPlainText(note.content)}
                   </span>
                   <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground tabular-nums">
                     <span>{NOTE_TYPES.find(({ value }) => value === note.type)!.label}</span>
@@ -79,7 +80,7 @@ export const Notes = ({ book, onChanged }: Props) => {
                   variant="ghost"
                   size="icon"
                   className="size-12"
-                  aria-label={`‘${note.content.slice(0, 20)}’ 메모 지우기`}
+                  aria-label={`‘${processPlainText(note.content).slice(0, 20)}’ 메모 지우기`}
                   onClick={() => handleDelete(note)}
                 >
                   <Trash2 aria-hidden="true" className="text-muted-foreground" />

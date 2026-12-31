@@ -1,11 +1,12 @@
 import { type FormEvent, useState } from 'react';
-import { FieldError, processFocusMissing } from '@/components/FieldError';
+import { processFocusMissing } from '@/components/FieldError';
+import { MarkdownField } from '@/components/MarkdownField';
+import { processPlainText } from '@/components/markdown';
 import { OPTION_CLASS } from '@/components/option';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Textarea } from '@/components/ui/textarea';
 import { PENDING_TEXT, processSend } from '@/offline';
 import type { NoticeContent } from '@/tasks/Notice';
 import {
@@ -52,6 +53,7 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
       setIsTried(true);
       return processFocusMissing();
     }
+    if (content.length > MAX_CONTENT_LENGTH) return processFocusMissing();
     setIsSending(true);
     setMessage('');
     const body = { type, content, position };
@@ -60,7 +62,7 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
       : await processSend('POST', `/api/books/${book.id}/notes`, {
           // 나중에 올려도 쓴 시각이 남게 한다
           body: { ...body, createdAt: new Date().toISOString() },
-          label: `‘${book.title}’ 메모 “${content.trim().slice(0, 30)}”`,
+          label: `‘${book.title}’ 메모 “${processPlainText(content).slice(0, 30)}”`,
         });
     if (response?.ok) {
       onClose();
@@ -108,20 +110,15 @@ export const NoteSheet = ({ book, note, onClose, onChanged }: Props) => {
               </label>
             ))}
           </fieldset>
-          <div className="grid gap-1">
-            <Textarea
-              autoFocus
-              aria-label="내용"
-              aria-invalid={isContentMissing || undefined}
-              aria-describedby="note-content-error"
-              placeholder={type === 'QUOTE' ? '기억하고 싶은 문장' : '읽으면서 든 생각'}
-              maxLength={MAX_CONTENT_LENGTH}
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              className="max-h-[40dvh] min-h-32"
-            />
-            <FieldError id="note-content-error" text={isContentMissing && '내용을 입력해 주세요.'} />
-          </div>
+          <MarkdownField
+            autoFocus
+            name="내용"
+            placeholder={type === 'QUOTE' ? '기억하고 싶은 문장' : '읽으면서 든 생각'}
+            maxLength={MAX_CONTENT_LENGTH}
+            missingText={isContentMissing && '내용을 입력해 주세요.'}
+            value={content}
+            onChange={setContent}
+          />
           <div className="grid gap-1">
             <label className="flex items-center gap-2">
               <span className="text-muted-foreground">위치 (선택)</span>

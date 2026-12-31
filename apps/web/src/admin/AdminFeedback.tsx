@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -138,7 +139,7 @@ export const AdminFeedback = ({ onNewCountChange }: Props) => {
                           {feedback.user.nickname}, {processTimeText(feedback.createdAt)}
                         </span>
                       </div>
-                      <p className="wrap-anywhere whitespace-pre-line">{feedback.content}</p>
+                      <p className="wrap-anywhere whitespace-pre-wrap">{processPlainText(feedback.content)}</p>
                       <p className="text-sm wrap-anywhere text-muted-foreground empty:hidden">
                         {feedback.page && <strong className="font-semibold text-foreground">{feedback.page} 화면</strong>}
                         {feedback.page && (feedback.device || feedback.appVersion) && ', '}
@@ -174,7 +175,7 @@ export const AdminFeedback = ({ onNewCountChange }: Props) => {
         <Dialog open onOpenChange={() => setDoneTarget(null)}>
           <DialogContent aria-describedby={undefined}>
             <DialogTitle>{doneTarget.user.nickname} 님에게 반영했다고 알리기</DialogTitle>
-            <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{doneTarget.content}</p>
+            <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{processPlainText(doneTarget.content)}</p>
             <fieldset className="grid gap-1">
               <legend className="mb-1 text-sm text-muted-foreground">함께 보낼 업데이트 소식</legend>
               {[...UPDATES.slice(0, MAX_UPDATE_COUNT), { id: null, title: '소식 없이 알리기', version: '' }].map(

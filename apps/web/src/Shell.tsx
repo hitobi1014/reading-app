@@ -66,7 +66,7 @@ export const Shell = ({ me, children }: Props) => {
 
   const handleFeedback = () => {
     // 의견 보내기 화면에는 쓰는 칸이 이미 있다
-    if (pathname === '/feedback') document.getElementById('feedback-content')!.focus();
+    if (pathname === '/feedback') document.getElementById('feedback-content')?.focus();
     else setIsFeedbackOpen(!isFeedbackOpen);
   };
 

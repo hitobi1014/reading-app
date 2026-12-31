@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { processPattern } from '@/search/initials';
 import { LoadState } from '@/tasks/LoadState';
@@ -179,7 +180,8 @@ export const FindResults = ({ query, onPick }: Props) => {
               <FindRow
                 key={id}
                 date={date}
-                title={name}
+                // 독서 메모와 공부는 쓴 글이 제목으로 온다
+                title={type === 'NOTE' || type === 'STUDY' ? processPlainText(name) : name}
                 text={[TYPES[type], detail].filter(Boolean).join(', ')}
                 words={words}
                 onPick={onPick}

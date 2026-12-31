@@ -1,12 +1,12 @@
 import { type KeyboardEvent, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { FoldButton } from '@/components/FoldButton';
+import { MarkdownField } from '@/components/MarkdownField';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/tasks/DatePicker';
 import { DeleteButton } from '@/tasks/DeleteButton';
 import { processAddDays, processDateText, processToday } from '@/tasks/task';
@@ -21,6 +21,7 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
+const MAX_TEXT_LENGTH = 2000;
 const TEXTS = [
   { key: 'situation', label: '상황', placeholder: '무엇이 문제였나요?' },
   { key: 'solution', label: '해결', placeholder: '왜 그 방법을 골랐고, 어떻게 했나요?' },
@@ -50,6 +51,7 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
       setIsTried(true);
       return processFocusMissing();
     }
+    if (Object.values(texts).some((text) => text.length > MAX_TEXT_LENGTH)) return processFocusMissing();
     setIsSending(true);
     const body = { careerId, workId, title, date, ...texts, isInResume };
     const response = await processCareerRequest(log ? 'PUT' : 'POST', log ? `/logs/${log.id}` : '/logs', body);
@@ -155,21 +157,21 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
           </FoldButton>
           {isOpen &&
             TEXTS.map(({ key, label, placeholder }) => (
-              <label key={key} className="grid gap-1">
+              <div key={key} className="grid min-w-0 gap-1">
                 <span className="text-sm text-muted-foreground">{label}</span>
-                <Textarea
+                <MarkdownField
+                  name={label}
                   placeholder={placeholder}
-                  maxLength={2000}
+                  maxLength={MAX_TEXT_LENGTH}
                   value={texts[key]}
-                  onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
-                  className="max-h-[40dvh] min-h-19"
+                  onChange={(value) => setTexts((current) => ({ ...current, [key]: value }))}
                 />
                 {key === 'result' && (
                   <span className="text-sm text-muted-foreground">
                     전과 후의 숫자를 함께 적어 두면 이력서에 쓰기 좋아요.
                   </span>
                 )}
-              </label>
+              </div>
             ))}
           <label className="flex min-h-12 cursor-pointer items-center gap-3">
             <input

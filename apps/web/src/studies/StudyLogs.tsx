@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processCancel } from '@/offline';
@@ -59,7 +60,7 @@ export const StudyLogs = ({ study: { id, unit, dayCount, logs }, onEdit, onChang
                       {processRangeText(log, unit)}
                     </span>
                   </span>
-                  {log.memo && <span className="whitespace-pre-line wrap-anywhere text-muted-foreground">{log.memo}</span>}
+                  {log.memo && <span className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{processPlainText(log.memo)}</span>}
                 </button>
                 <Button
                   type="button"

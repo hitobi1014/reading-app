@@ -1,4 +1,5 @@
 import { type ComponentProps, lazy, Suspense } from 'react';
+import { processPlainText } from '@/components/markdown';
 import type { DescriptionField } from './DescriptionField';
 
 // 편집기가 앱의 나머지만큼 커서, 필요할 때만 불러온다
@@ -14,7 +15,15 @@ const LoadedField = lazy(() =>
 );
 
 export const LazyDescriptionField = (props: ComponentProps<typeof DescriptionField>) => (
-  <Suspense fallback={<p className="min-h-18 px-3 text-muted-foreground">{props.name}</p>}>
+  <Suspense
+    fallback={
+      props.onChange ? (
+        <p className="min-h-18 px-3 text-muted-foreground">{props.placeholder ?? props.name}</p>
+      ) : (
+        <p className="wrap-anywhere whitespace-pre-wrap">{processPlainText(props.description)}</p>
+      )
+    }
+  >
     <LoadedField {...props} />
   </Suspense>
 );

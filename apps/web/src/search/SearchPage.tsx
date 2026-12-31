@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { BookCover } from '@/books/BookCover';
 import { LIST_CLASS } from '@/components/list';
+import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { Study } from '@/studies/study';
@@ -137,7 +138,7 @@ export const SearchPage = () => {
                     {study.title}
                     <span className="block text-sm text-muted-foreground empty:hidden">{study.author}</span>
                     {study.memo && (
-                      <span className="line-clamp-3 text-sm whitespace-pre-line text-muted-foreground">{study.memo}</span>
+                      <span className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">{processPlainText(study.memo)}</span>
                     )}
                   </span>
                 </>
@@ -189,7 +190,7 @@ export const SearchPage = () => {
               to: `/library/${book.id}`,
               content: (
                 <span className="min-w-0 wrap-anywhere">
-                  <span className="line-clamp-3 whitespace-pre-line">{content}</span>
+                  <span className="line-clamp-3 whitespace-pre-wrap">{processPlainText(content)}</span>
                   <span className="block text-sm text-muted-foreground">{book.title}</span>
                 </span>
               ),
