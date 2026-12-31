@@ -1,4 +1,4 @@
-import type { Milestone } from '@/goals/goal';
+import { type Milestone, processGoalName } from '@/goals/goal';
 import { processRequest } from '@/offline';
 import { processAddDays, processToday, processWeekday, type Task } from '@/tasks/task';
 
@@ -65,9 +65,21 @@ export type YearPlan = {
   habitCount: number;
 };
 
+/** 그날 남긴 기록 하나. targetId는 눌렀을 때 열 책, 공부, 습관, 경력 */
+export type CalendarRecord = {
+  id: string;
+  type: 'READING' | 'STUDY' | 'HABIT' | 'CAREER';
+  date: string;
+  targetId: string;
+  title: string;
+  detail: string | null;
+};
+
 /** 앞뒤 달의 날까지 담은 한 달 표. goals는 진행 중인 프로젝트 */
 export type CalendarPlan = {
   startOn: string;
+  /** 전에 배포한 API나 기기에 저장해 둔 플랜에는 없다 */
+  records?: CalendarRecord[];
   tasks: Task[];
   goals: { id: string; title: string; parent?: { title: string } | null; startOn: string; dueOn: string; milestones: Milestone[] }[];
 };
@@ -88,6 +100,21 @@ export const processSummary = ({ startOn, focuses, doneCount, focusDoneCount }: 
   if (!focusDoneCount) return `${week} 한 일 ${doneCount}개 중 집중 목표로 이어진 것은 없어요`;
   return `${week} 한 일 ${doneCount}개 중 ${focusDoneCount}개가 집중 목표로 이어졌어요`;
 };
+
+/** 그날이 목표일인 프로젝트와 중간 목표 */
+export const processDayDues = ({ goals }: CalendarPlan, date: string) =>
+  goals.flatMap(({ id, title, parent, dueOn, milestones }) => {
+    const name = processGoalName({ id, title, parent });
+    return [
+      ...(dueOn === date ? [{ key: id, id, title: name, text: '프로젝트 목표일' }] : []),
+      ...milestones
+        .filter((item) => item.dueOn === date)
+        .map((item) => ({ key: item.id, id, title: item.title, text: `${name}의 중간 목표` })),
+    ];
+  });
+
+/** 캘린더에서 그날을 고른 채로 여는 주소 */
+export const processCalendarPath = (date: string) => `/plan/calendar?month=${date.slice(0, 7)}&date=${date}`;
 
 export const processPlanRequest = (method: string, path: string, body?: object) =>
   processRequest(method, `/api/plans/${path}`, body);

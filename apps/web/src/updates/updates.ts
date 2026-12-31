@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import bodyChanges from './posts/body-changes.md?raw';
+import calendarFind from './posts/calendar-find.md?raw';
 import career from './posts/career.md?raw';
 import dailyQuote from './posts/daily-quote.md?raw';
 import dday from './posts/dday.md?raw';
@@ -39,6 +40,13 @@ type Update = {
 
 /** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
 export const UPDATES: Update[] = [
+  {
+    id: 'calendar-find',
+    version: '2026.12.31.4',
+    kind: 'NEW',
+    title: '캘린더에서 바로 쓰고, 언제인지 바로 찾아요',
+    content: calendarFind,
+  },
   {
     id: 'timeline',
     version: '2026.12.31.3',

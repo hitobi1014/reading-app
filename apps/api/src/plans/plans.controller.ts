@@ -34,6 +34,8 @@ const processYearStart = (value: string) => {
 
 const PARENT_INCLUDE = { parent: { select: { title: true } } };
 
+const READING_UNITS = { PAGE: '쪽', PERCENT: '%', MINUTE: '분', EPISODE: '화' };
+
 const processDateText = (date: Date) => date.toISOString().slice(0, 10);
 
 const processLine = (value: unknown) => {
@@ -72,6 +74,75 @@ export class PlansController {
     ]);
     const undoneIds = habits.flatMap(processUndoneLogIds);
     return { habits, doneEvents: events.filter(({ refId }) => !undoneIds.includes(refId)) };
+  }
+
+  /** 그 기간에 남긴 독서, 공부, 습관, 회사에서 한 일. 하루에 여러 번 읽은 책은 한 줄로 묶는다 */
+  private async processRecords(userId: string, date: { gte: Date; lt: Date }) {
+    const [readings, studies, habits, careers] = await Promise.all([
+      this.prisma.readingLog.groupBy({
+        by: ['date', 'bookId'],
+        where: { userId, date },
+        _max: { endValue: true },
+        orderBy: { date: 'asc' },
+      }),
+      this.prisma.studyLog.findMany({
+        where: { userId, date },
+        select: { id: true, date: true, startValue: true, endValue: true, study: { select: { id: true, title: true, unit: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.habitLog.findMany({
+        where: { date, habit: { userId } },
+        select: { id: true, date: true, amount: true, habit: { select: { id: true, title: true, unit: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.careerLog.findMany({
+        where: { date, career: { userId } },
+        select: { id: true, date: true, title: true, career: { select: { id: true, company: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+    const books = await this.prisma.book.findMany({
+      where: { userId, id: { in: readings.map(({ bookId }) => bookId) } },
+      select: { id: true, title: true, progressUnit: true },
+    });
+    return [
+      ...readings.map(({ date: day, bookId, _max }) => {
+        const book = books.find(({ id }) => id === bookId)!;
+        return {
+          id: `${processDateText(day)}-${bookId}`,
+          type: 'READING',
+          date: processDateText(day),
+          /** 눌렀을 때 열 책, 공부, 습관, 경력 */
+          targetId: bookId,
+          title: book.title,
+          detail: `${_max.endValue}${READING_UNITS[book.progressUnit]}까지`,
+        };
+      }),
+      ...studies.map(({ id, date: day, startValue, endValue, study }) => ({
+        id,
+        type: 'STUDY',
+        date: processDateText(day),
+        targetId: study.id,
+        title: study.title,
+        detail: endValue === null ? null : `${startValue === endValue ? '' : `${startValue}~`}${endValue}${study.unit}`,
+      })),
+      ...habits.map(({ id, date: day, amount, habit }) => ({
+        id,
+        type: 'HABIT',
+        date: processDateText(day),
+        targetId: habit.id,
+        title: habit.title,
+        detail: amount === null ? null : `${amount}${habit.unit ?? ''}`,
+      })),
+      ...careers.map(({ id, date: day, title, career }) => ({
+        id,
+        type: 'CAREER',
+        date: processDateText(day),
+        targetId: career.id,
+        title,
+        detail: career.company,
+      })),
+    ];
   }
 
   private async processSavePlan(userId: string, period: 'MONTH' | 'YEAR', startOn: Date, body: unknown) {
@@ -336,7 +407,8 @@ export class PlansController {
     // 한 달 표는 앞뒤 달의 날까지 길어야 6주다
     const firstOn = processWeekStart(processMonthStart(startOnText));
     const period = { gte: firstOn, lt: new Date(firstOn.getTime() + 42 * DAY) };
-    const [tasks, goals] = await Promise.all([
+    const [records, tasks, goals] = await Promise.all([
+      this.processRecords(userId, period),
       this.prisma.task.findMany({ where: { userId, date: period }, include: TASK_INCLUDE, orderBy: TASK_ORDER }),
       this.prisma.goal.findMany({
         where: { userId, status: 'ACTIVE', startOn: { lt: period.lt }, dueOn: { gte: period.gte } },
@@ -346,6 +418,7 @@ export class PlansController {
     ]);
     return {
       startOn: startOnText,
+      records,
       tasks: tasks.map(processTask),
       goals: goals.map(({ id, title, parent, startOn, dueOn, milestones }) => ({
         id,

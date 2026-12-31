@@ -21,6 +21,7 @@ import { BadgesPage } from './level/BadgesPage';
 import { MePage } from './MePage';
 import { CalendarPage } from './plans/CalendarPage';
 import { MonthPage } from './plans/MonthPage';
+import { PlanFindPage } from './plans/PlanFindPage';
 import { TimelinePage } from './plans/TimelinePage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
@@ -187,6 +188,7 @@ export const App = () => {
           <Route path="/plan/month" element={<MonthPage />} />
           <Route path="/plan/year" element={<YearPage />} />
           <Route path="/plan/calendar" element={<CalendarPage />} />
+          <Route path="/plan/find" element={<PlanFindPage />} />
           <Route path="/plan/timeline" element={<TimelinePage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/body" element={<BodyPage />} />

@@ -30,6 +30,7 @@ import { TitleField } from './TitleField';
 type Props = {
   /** 없으면 새 할 일을 추가한다 */
   task?: Task;
+  defaultTitle?: string;
   defaultDate: string | null;
   defaultGoal?: Task['goal'];
   defaultMilestone?: Task['milestone'];
@@ -40,9 +41,17 @@ type Props = {
 const MAX_TAG_COUNT = 10;
 const MAX_DESCRIPTION_LENGTH = 2000;
 
-export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMilestone = null, onClose, onSaved }: Props) => {
+export const TaskDialog = ({
+  task,
+  defaultTitle = '',
+  defaultDate,
+  defaultGoal = null,
+  defaultMilestone = null,
+  onClose,
+  onSaved,
+}: Props) => {
   const descriptionEditor = useRef<Editor>(null);
-  const [title, setTitle] = useState(task?.title ?? '');
+  const [title, setTitle] = useState(task?.title ?? defaultTitle);
   const [description, setDescription] = useState(task?.description ?? '');
   const [checklist, setChecklist] = useState(task?.checklist ?? []);
   const [date, setDate] = useState(task ? task.date : defaultDate);
@@ -189,6 +198,7 @@ export const TaskDialog = ({ task, defaultDate, defaultGoal = null, defaultMiles
         <div className="grid min-w-0 gap-4">
           <div className="rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
             <TitleField
+              className="w-full px-3 text-lg font-semibold"
               title={title}
               allTags={allTags}
               tags={tags}

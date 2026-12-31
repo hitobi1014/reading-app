@@ -29,6 +29,7 @@ export const PAGE_MENUS: Menu[] = [
   { to: '/plan/month', label: '월간 플랜' },
   { to: '/plan/year', label: '연간 플랜' },
   { to: '/plan/calendar', label: '캘린더', keywords: ['달력', '일정'] },
+  { to: '/plan/find', label: '플랜에서 찾기', keywords: ['언제', '날짜', '검색'] },
   { to: '/plan/timeline', label: '타임라인', keywords: ['간트', '일정', '프로젝트 기간'] },
   { to: '/studies', label: '공부 목록', keywords: ['교재', '강의', '어학', '진도'] },
   { to: '/studies/logs', label: '공부한 기록', keywords: ['공부 이력', '날짜별', '정리'] },

@@ -1,13 +1,25 @@
 import { BadRequestException, Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { LoginGuard, type LoginRequest } from '../auth/login.guard.js';
 import { GOAL_SELECT, processGoalTitle } from '../goals/goal-id.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
+import { processToday } from '../tasks/task-date.js';
 import { processTask, TASK_INCLUDE } from '../tasks/tasks.controller.js';
 import { processHasInitial, processInitialPattern } from './initials.js';
 
 const MAX_QUERY_LENGTH = 100;
 /** 종류마다 보여 주는 수. 더 있으면 찾을 말을 더 쓰게 한다 */
 const MAX_COUNT = 20;
+
+/** 띄어 쓴 말로 나눈다 */
+const processWords = (query: unknown) => {
+  if (typeof query !== 'string' || query.length > MAX_QUERY_LENGTH) {
+    throw new BadRequestException(`찾을 말은 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return query.split(/\s+/).filter(Boolean);
+};
+
+type DatedItem = { id: string; type: string; title: string; detail: string | null; date: Date };
 
 @Controller('search')
 @UseGuards(LoginGuard)
@@ -57,10 +69,7 @@ export class SearchController {
   /** 띄어 쓴 말이 모두 들어 있는 것을 찾는다. 말마다 제목과 내용 중 어디에 있어도 된다 */
   @Get()
   async search(@Req() req: LoginRequest, @Query('q') query: unknown) {
-    if (typeof query !== 'string' || query.length > MAX_QUERY_LENGTH) {
-      throw new BadRequestException(`찾을 말은 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
-    }
-    const words = query.split(/\s+/).filter(Boolean);
+    const words = processWords(query);
     if (!words.length) return { tasks: [], goals: [], habits: [], studies: [], careers: [], books: [], notes: [] };
 
     const userId = req.user.id;
@@ -155,5 +164,57 @@ export class SearchController {
       books,
       notes,
     };
+  }
+
+  /**
+   * 날짜가 있는 것만 오늘부터 가까운 순서로 찾는다. 플랜에서 언제인지 찾을 때 쓴다.
+   * 책, 공부, 습관은 기록마다 같은 이름이 되풀이되므로 마지막으로 한 날만 보여 준다
+   */
+  @Get('dates')
+  async searchDates(@Req() req: LoginRequest, @Query('q') query: unknown) {
+    const words = processWords(query);
+    if (!words.length) return { upcoming: [], past: [] };
+    const userId = req.user.id;
+    const today = processToday();
+
+    const processFind = (range: Prisma.Sql) => this.prisma.$queryRaw<DatedItem[]>`
+      SELECT "id", "type", "title", "detail", "date" FROM (
+        SELECT "Task"."id", CASE WHEN "doneAt" IS NULL THEN 'TASK' ELSE 'DONE_TASK' END AS "type", "title", NULL AS "detail", "date",
+          concat_ws(' ', "title", "description", (
+            SELECT string_agg('#' || "name", ' ') FROM "_TagToTask" JOIN "Tag" ON "Tag"."id" = "A" WHERE "B" = "Task"."id"
+          )) AS "text"
+        FROM "Task" WHERE "userId" = ${userId}::uuid
+        UNION ALL
+        SELECT "id", 'GOAL', "title", NULL, "dueOn", concat_ws(' ', "title", "memo") FROM "Goal" WHERE "userId" = ${userId}::uuid
+        UNION ALL
+        SELECT "Milestone"."id", 'MILESTONE', "Milestone"."title", "Goal"."title", "Milestone"."dueOn", "Milestone"."title"
+        FROM "Milestone" JOIN "Goal" ON "Goal"."id" = "goalId" WHERE "userId" = ${userId}::uuid
+        UNION ALL
+        SELECT "Book"."id", 'READING', "title", "author", max("date"), concat_ws(' ', "title", "author")
+        FROM "ReadingLog" JOIN "Book" ON "Book"."id" = "bookId" WHERE "Book"."userId" = ${userId}::uuid GROUP BY "Book"."id"
+        UNION ALL
+        SELECT "Note"."id", 'NOTE', "content", "title", "date", "content"
+        FROM "Note" JOIN "Book" ON "Book"."id" = "bookId" WHERE "Note"."userId" = ${userId}::uuid
+        UNION ALL
+        SELECT "Study"."id", 'STUDY', "title", "author", max("date"), concat_ws(' ', "title", "author")
+        FROM "StudyLog" JOIN "Study" ON "Study"."id" = "studyId" WHERE "Study"."userId" = ${userId}::uuid GROUP BY "Study"."id"
+        UNION ALL
+        SELECT "StudyLog"."id", 'STUDY', "memo", "title", "date", "memo"
+        FROM "StudyLog" JOIN "Study" ON "Study"."id" = "studyId" WHERE "StudyLog"."userId" = ${userId}::uuid
+        UNION ALL
+        SELECT "Habit"."id", 'HABIT', "title", NULL, max("date"), "title"
+        FROM "HabitLog" JOIN "Habit" ON "Habit"."id" = "habitId" WHERE "userId" = ${userId}::uuid GROUP BY "Habit"."id"
+        UNION ALL
+        SELECT "CareerLog"."id", 'CAREER', "title", "company", "date", concat_ws(' ', "title", "situation", "solution", "result")
+        FROM "CareerLog" JOIN "Career" ON "Career"."id" = "careerId" WHERE "userId" = ${userId}::uuid
+      ) AS found
+      WHERE "text" ~* ALL(${words.map(processInitialPattern)}) AND ${range}
+      LIMIT ${MAX_COUNT}`;
+    const [upcoming, past] = await Promise.all([
+      processFind(Prisma.sql`"date" >= ${today}::date ORDER BY "date", "title"`),
+      processFind(Prisma.sql`"date" < ${today}::date ORDER BY "date" DESC, "title"`),
+    ]);
+    const processItem = (item: DatedItem) => ({ ...item, date: item.date.toISOString().slice(0, 10) });
+    return { upcoming: upcoming.map(processItem), past: past.map(processItem) };
   }
 }

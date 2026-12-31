@@ -154,6 +154,19 @@ export const PAGE_GUIDES = {
     {
       picture: (
         <>
+          <Row>
+            <Search className="text-primary" />
+            병원
+          </Row>
+          <Row>1월 8일 병원 진료</Row>
+        </>
+      ),
+      title: '언제인지 찾아요',
+      text: '병원처럼 쓰거나, 3월 2일처럼 날짜를 쓰면 캘린더가 그날로 열려요.',
+    },
+    {
+      picture: (
+        <>
           <Row>잘된 것</Row>
           <Row>바꿀 것</Row>
         </>
