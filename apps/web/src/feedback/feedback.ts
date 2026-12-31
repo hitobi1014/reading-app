@@ -1,6 +1,11 @@
 export type FeedbackType = 'BUG' | 'IMPROVEMENT' | 'IDEA';
 export type FeedbackStatus = 'NEW' | 'CHECKED' | 'DONE';
 
+/** 쓰고 있는 의견. 창을 닫아도 남겨 둔다 */
+export type FeedbackDraft = { type: FeedbackType; content: string };
+
+export const EMPTY_DRAFT: FeedbackDraft = { type: 'BUG', content: '' };
+
 export type Feedback = { id: string; type: FeedbackType; content: string; status: FeedbackStatus; updateId: string | null; createdAt: string };
 
 export const FEEDBACK_TYPES: { value: FeedbackType; label: string; placeholder: string; color: string }[] = [

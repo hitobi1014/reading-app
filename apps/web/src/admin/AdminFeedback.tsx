@@ -9,7 +9,8 @@ import { LoadState } from '@/tasks/LoadState';
 import { UPDATES } from '@/updates/updates';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 
-type AdminFeedbackItem = Feedback & { device: string | null; user: { nickname: string } };
+// 화면이 API보다 먼저 배포되는 동안에는 page와 appVersion이 없을 수 있다
+type AdminFeedbackItem = Feedback & { device: string | null; page?: string | null; appVersion?: string | null; user: { nickname: string } };
 
 type Props = { onNewCountChange: (count: number) => void };
 
@@ -138,7 +139,11 @@ export const AdminFeedback = ({ onNewCountChange }: Props) => {
                         </span>
                       </div>
                       <p className="wrap-anywhere whitespace-pre-line">{feedback.content}</p>
-                      {feedback.device && <p className="text-sm text-muted-foreground">{feedback.device}</p>}
+                      <p className="text-sm wrap-anywhere text-muted-foreground empty:hidden">
+                        {feedback.page && <strong className="font-semibold text-foreground">{feedback.page} 화면</strong>}
+                        {feedback.page && (feedback.device || feedback.appVersion) && ', '}
+                        {[feedback.device, feedback.appVersion].filter(Boolean).join(', ')}
+                      </p>
                       <div className="mt-1 grid auto-cols-fr grid-flow-col gap-2">
                         {ACTIONS.filter((action) => action.status !== feedback.status).map((action) => (
                           <Button

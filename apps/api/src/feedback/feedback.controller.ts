@@ -8,6 +8,8 @@ import { DAY } from '../tasks/task-date.js';
 const MAX_CONTENT_LENGTH = 1000;
 /** 관리자의 폰이 바로 울리므로 한 사람이 24시간 동안 보낼 수 있는 수를 막아 둔다 */
 const MAX_DAILY_COUNT = 20;
+const MAX_PAGE_LENGTH = 40;
+const APP_VERSION = /^\d{4}\.\d{1,2}\.\d{1,2}(\.\d{1,3})?$/;
 /** 알림에 적는 내용의 길이. 알림 서버는 4KB가 넘는 알림을 받지 않는다 */
 const MAX_PUSH_LENGTH = 200;
 
@@ -42,14 +44,25 @@ export const processPushText = (content: string) => {
 };
 
 const processFeedback = (body: unknown) => {
-  const { type: typeInput, content: contentInput } = (body ?? {}) as { type?: unknown; content?: unknown };
+  const {
+    type: typeInput,
+    content: contentInput,
+    page = null,
+    appVersion = null,
+  } = (body ?? {}) as { type?: unknown; content?: unknown; page?: unknown; appVersion?: unknown };
   const type = Object.values(FeedbackType).find((item) => item === typeInput);
   if (!type) throw new BadRequestException('고를 수 없는 종류입니다');
   const content = typeof contentInput === 'string' ? contentInput.trim() : '';
   if (!content || content.length > MAX_CONTENT_LENGTH) {
     throw new BadRequestException(`내용은 1자부터 ${MAX_CONTENT_LENGTH}자까지 쓸 수 있습니다`);
   }
-  return { type, content };
+  if (page !== null && (typeof page !== 'string' || !page || page.length > MAX_PAGE_LENGTH)) {
+    throw new BadRequestException('화면 이름이 올바르지 않습니다');
+  }
+  if (appVersion !== null && (typeof appVersion !== 'string' || !APP_VERSION.test(appVersion))) {
+    throw new BadRequestException('앱 버전이 올바르지 않습니다');
+  }
+  return { type, content, page, appVersion };
 };
 
 @Controller('feedback')

@@ -10,7 +10,7 @@ import { processSetCookie } from '../auth/signed-cookie.js';
 import { PrismaService } from '../prisma.service.js';
 import { DAY } from '../tasks/task-date.js';
 
-type Feedback = { id: string; type: string; content: string; status: string; updateId: string | null; device?: string; user?: { nickname: string } };
+type Feedback = { id: string; type: string; content: string; status: string; updateId: string | null; device?: string; page?: string | null; appVersion?: string | null; user?: { nickname: string } };
 
 const GALAXY =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36';
@@ -54,13 +54,15 @@ const processUser = async (nickname: string, role: 'ADMIN' | 'MEMBER' = 'MEMBER'
 test('보낸 의견은 관리자에게 보이고, 관리자가 바꾼 상태는 보낸 사람에게 보인다', async () => {
   const member = await processUser('민수');
   const admin = await processUser('지은', 'ADMIN');
-  assert.equal((await member.request('POST', '/feedback', { type: 'BUG', content: '  흰 화면이 나와요  ' })).status, 201);
+  assert.equal((await member.request('POST', '/feedback', { type: 'BUG', content: '  흰 화면이 나와요  ', page: '책 상세', appVersion: '2026.12.31.2' })).status, 201);
   assert.equal((await member.request('POST', '/feedback', { type: 'IDEA', content: '요일별 습관' }, IPHONE)).status, 201);
 
   const received = (await (await admin.request('GET', '/admin/feedback')).json()) as Feedback[];
   const [idea, bug] = received.filter(({ user }) => user?.nickname === '민수');
   assert.deepEqual([bug.type, bug.content, bug.device, bug.status], ['BUG', '흰 화면이 나와요', 'Android, 삼성 인터넷', 'NEW']);
-  assert.equal(idea.device, 'iPhone, Safari');
+  assert.deepEqual([bug.page, bug.appVersion], ['책 상세', '2026.12.31.2']);
+  // 화면과 버전을 보내지 않는 이전 화면에서도 보낼 수 있다
+  assert.deepEqual([idea.device, idea.page, idea.appVersion], ['iPhone, Safari', null, null]);
 
   assert.equal((await admin.request('PUT', `/admin/feedback/${bug.id}`, { status: 'DONE' })).status, 204);
   const mine = (await (await member.request('GET', '/feedback')).json()) as Feedback[];
@@ -127,6 +129,9 @@ test('올바르지 않은 의견과 상태는 받지 않는다', async () => {
     { type: 'BUG', content: 1 },
     { type: 'OTHER', content: '내용' },
     { content: '내용' },
+    { type: 'BUG', content: '내용', page: '' },
+    { type: 'BUG', content: '내용', page: '가'.repeat(41) },
+    { type: 'BUG', content: '내용', appVersion: '최신' },
   ]) {
     assert.equal((await request('POST', '/feedback', body)).status, 400, JSON.stringify(body).slice(0, 50));
   }
