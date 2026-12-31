@@ -31,6 +31,29 @@ export class SearchController {
     return rows.map(({ id }) => id);
   }
 
+  /** 회사, 맡은 프로젝트, 한 일을 한 목록으로 찾는다. 기술은 배열이라 Prisma의 조건으로는 일부만 써서 찾을 수 없다 */
+  private processCareers(userId: string, words: string[]) {
+    return this.prisma.$queryRaw<{ id: string; careerId: string; title: string; detail: string }[]>`
+      SELECT "id", "careerId", "title", "detail" FROM (
+        SELECT 1 AS "kind", "id", "id" AS "careerId", "company" AS "title", "role" AS "detail", "startOn" AS "date",
+          concat_ws(' ', "company", "role") AS "text"
+        FROM "Career" WHERE "userId" = ${userId}::uuid
+        UNION ALL
+        SELECT 2, "Goal"."id", "careerId", "Goal"."title", "company", "Goal"."startOn",
+          concat_ws(' ', "Goal"."title", work."role", "summary", "duties", "results", array_to_string("skills", ' '))
+        FROM "CareerWork" AS work JOIN "Career" ON "Career"."id" = "careerId" JOIN "Goal" ON "Goal"."id" = "goalId"
+        WHERE "Career"."userId" = ${userId}::uuid
+        UNION ALL
+        SELECT 3, "CareerLog"."id", "careerId", "title", "company", "date",
+          concat_ws(' ', "title", "situation", "solution", "result")
+        FROM "CareerLog" JOIN "Career" ON "Career"."id" = "careerId"
+        WHERE "userId" = ${userId}::uuid
+      ) AS found
+      WHERE "text" ~* ALL(${words.map(processInitialPattern)})
+      ORDER BY "kind", "date" DESC
+      LIMIT ${MAX_COUNT}`;
+  }
+
   /** 띄어 쓴 말이 모두 들어 있는 것을 찾는다. 말마다 제목과 내용 중 어디에 있어도 된다 */
   @Get()
   async search(@Req() req: LoginRequest, @Query('q') query: unknown) {
@@ -38,7 +61,7 @@ export class SearchController {
       throw new BadRequestException(`찾을 말은 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
     }
     const words = query.split(/\s+/).filter(Boolean);
-    if (!words.length) return { tasks: [], goals: [], habits: [], studies: [], books: [], notes: [] };
+    if (!words.length) return { tasks: [], goals: [], habits: [], studies: [], careers: [], books: [], notes: [] };
 
     const userId = req.user.id;
     // LIKE에서 아무 글자나 뜻하는 %와 _도 쓴 그대로 찾는다
@@ -48,7 +71,7 @@ export class SearchController {
     }));
     // id는 테이블끼리 겹치지 않으므로 한 목록을 모든 종류에 함께 쓴다
     const byInitials = await Promise.all(words.map(async (word) => ({ id: { in: await this.processInitialIds(userId, word) } })));
-    const [tasks, goals, habits, studies, books, notes] = await Promise.all([
+    const [tasks, goals, habits, studies, careers, books, notes] = await Promise.all([
       this.prisma.task.findMany({
         where: {
           userId,
@@ -109,6 +132,7 @@ export class SearchController {
         orderBy: { createdAt: 'desc' },
         take: MAX_COUNT,
       }),
+      this.processCareers(userId, words),
       this.prisma.book.findMany({
         where: { userId, AND: filters.map((filter, index) => ({ OR: [byInitials[index], { title: filter }, { author: filter }] })) },
         select: { id: true, title: true, author: true, coverUrl: true },
@@ -127,6 +151,7 @@ export class SearchController {
       goals: goals.map((goal) => ({ id: goal.id, title: processGoalTitle(goal) })),
       habits,
       studies: studies.map(({ logs, ...study }) => ({ ...study, memo: logs[0]?.memo ?? null })),
+      careers,
       books,
       notes,
     };

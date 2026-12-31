@@ -15,6 +15,7 @@ export const ADD_MENUS: Menu[] = [
   { to: '/library/add', label: '책 추가', keywords: ['도서 등록'], code: 'KeyB', keyText: 'B' },
   { to: '/?add=study', label: '공부 기록', keywords: ['진도', '챕터', '강의'], code: 'KeyS', keyText: 'S' },
   { to: '/studies/add', label: '공부 추가', keywords: ['교재', '강의', '어학'], code: 'KeyA', keyText: 'A' },
+  { to: '/career?add=log', label: '회사에서 한 일 남기기', keywords: ['경력', '이력서', '성과'] },
 ];
 
 export const PAGE_MENUS: Menu[] = [
@@ -30,6 +31,8 @@ export const PAGE_MENUS: Menu[] = [
   { to: '/plan/calendar', label: '캘린더', keywords: ['달력', '일정'] },
   { to: '/studies', label: '공부 목록', keywords: ['교재', '강의', '어학', '진도'] },
   { to: '/studies/logs', label: '공부한 기록', keywords: ['공부 이력', '날짜별', '정리'] },
+  { to: '/career', label: '경력', keywords: ['이력서', '회사', '맡은 프로젝트', '기술'] },
+  { to: '/career/prompt', label: 'AI 프롬프트', keywords: ['경력기술서', '자기소개서', '면접', '공고'] },
   { to: '/body', label: '체성분', keywords: ['체중', '몸무게', '인바디'] },
   { to: '/library/collections', label: '책 컬렉션' },
   { to: '/library/stats', label: '독서 통계', keywords: ['잔디', '장르', '별점'] },

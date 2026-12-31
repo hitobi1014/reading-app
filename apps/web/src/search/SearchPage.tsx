@@ -18,6 +18,8 @@ type Results = {
   habits: { id: string; title: string }[];
   /** 메모에 있는 말로 찾았으면 그 메모도 온다. 전에 배포한 API에는 없다 */
   studies?: (Pick<Study, 'id' | 'title' | 'author' | 'type' | 'coverUrl'> & { memo: string | null })[];
+  /** 회사, 맡은 프로젝트, 한 일. 전에 배포한 API에는 없다 */
+  careers?: { id: string; careerId: string; title: string; detail: string }[];
   books: { id: string; title: string; author: string | null; coverUrl: string | null }[];
   notes: { id: string; content: string; book: { id: string; title: string } }[];
 };
@@ -144,6 +146,22 @@ export const SearchPage = () => {
           ),
         },
         {
+          title: '경력',
+          count: results.careers?.length ?? 0,
+          content: processLinks(
+            (results.careers ?? []).map(({ id, careerId, title, detail }) => ({
+              id,
+              to: `/career/${careerId}`,
+              content: (
+                <span className="min-w-0 wrap-anywhere">
+                  {title}
+                  <span className="block text-sm text-muted-foreground">{detail}</span>
+                </span>
+              ),
+            })),
+          ),
+        },
+        {
           title: '책',
           count: results.books.length,
           content: processLinks(
@@ -196,8 +214,8 @@ export const SearchPage = () => {
         <Input
           type="search"
           autoFocus={!query}
-          aria-label="할 일, 목표, 공부, 책, 메모에서 찾기"
-          placeholder="할 일, 목표, 공부, 책, 메모에서 찾기"
+          aria-label="할 일, 목표, 공부, 경력, 책에서 찾기"
+          placeholder="할 일, 목표, 공부, 경력, 책에서 찾기"
           maxLength={100}
           autoComplete="off"
           enterKeyHint="search"
