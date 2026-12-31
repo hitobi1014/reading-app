@@ -2,6 +2,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { FoldButton } from '@/components/FoldButton';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -25,9 +26,6 @@ const TEXTS = [
   { key: 'solution', label: '해결', placeholder: '왜 그 방법을 골랐고, 어떻게 했나요?' },
   { key: 'result', label: '결과', placeholder: '예: 조회 시간 4.2초 → 0.8초' },
 ] as const;
-
-const SELECT_CLASS =
-  'h-12 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3';
 
 export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClose, onSaved }: Props) => {
   const today = processToday();
@@ -135,26 +133,21 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
             </div>
             <label className="grid min-w-0 content-start gap-1">
               <span className="text-sm text-muted-foreground">회사</span>
-              <select value={careerId} onChange={(event) => handleCareer(event.target.value)} className={SELECT_CLASS}>
-                {careers.map(({ id, company }) => (
-                  <option key={id} value={id}>
-                    {company}
-                  </option>
-                ))}
-              </select>
+              <SelectBox
+                value={careerId}
+                options={careers.map(({ id, company }) => ({ value: id, label: company }))}
+                onChange={handleCareer}
+              />
             </label>
           </div>
           {career.works.length > 0 && (
             <label className="grid min-w-0 gap-1">
               <span className="text-sm text-muted-foreground">맡은 프로젝트 (선택)</span>
-              <select value={workId ?? ''} onChange={(event) => setWorkId(event.target.value || null)} className={SELECT_CLASS}>
-                <option value="">연결 안 함</option>
-                {career.works.map((work) => (
-                  <option key={work.id} value={work.id}>
-                    {work.title}
-                  </option>
-                ))}
-              </select>
+              <SelectBox
+                value={workId ?? ''}
+                options={[{ value: '', label: '연결 안 함' }, ...career.works.map((work) => ({ value: work.id, label: work.title }))]}
+                onChange={(id) => setWorkId(id || null)}
+              />
             </label>
           )}
           <FoldButton isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)}>
@@ -183,7 +176,7 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
               type="checkbox"
               checked={isInResume}
               onChange={(event) => setIsInResume(event.target.checked)}
-              className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+              className="size-6 shrink-0"
             />
             이력서에 넣기
           </label>

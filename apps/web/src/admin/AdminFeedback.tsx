@@ -183,7 +183,7 @@ export const AdminFeedback = ({ onNewCountChange }: Props) => {
                     <input
                       type="radio"
                       name="feedback-update"
-                      className="size-5 shrink-0 accent-primary"
+                      className="size-5 shrink-0"
                       checked={updateId === id}
                       onChange={() => setUpdateId(id)}
                     />

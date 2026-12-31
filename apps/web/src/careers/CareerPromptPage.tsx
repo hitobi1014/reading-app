@@ -88,7 +88,7 @@ export const CareerPromptPage = () => {
       type="checkbox"
       checked={isChecked}
       onChange={(event) => onChange(event.target.checked)}
-      className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+      className="size-6 shrink-0"
     />
   );
 
@@ -125,7 +125,7 @@ export const CareerPromptPage = () => {
                           name="prompt-purpose"
                           checked={purpose === value}
                           onChange={() => setPickedPurpose(value)}
-                          className="mt-0.5 size-5 shrink-0 accent-primary outline-none"
+                          className="mt-0.5 size-5 shrink-0 outline-none"
                         />
                         <span className="min-w-0">
                           <strong className="font-semibold">{label}</strong>

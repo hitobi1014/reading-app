@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WHEEL_BAND_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Wheel } from '@/components/Wheel';
@@ -21,8 +22,6 @@ type Props = {
 
 const CELL =
   'grid h-12 cursor-pointer place-items-center rounded-md tabular-nums outline-ring hover:bg-accent has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2';
-// 휠에서 고른 값이 놓이는 가운데 줄
-const BAND = 'relative flex before:absolute before:inset-x-0 before:top-18 before:h-9 before:rounded-md before:bg-secondary';
 
 const UNITS = Object.entries(REPEAT_UNITS).map(([value, label]) => ({ value, label }));
 
@@ -69,7 +68,7 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
         onKeyDown={(event) => event.stopPropagation()}
       >
         <DialogTitle>반복 사용자 설정</DialogTitle>
-        <div className={BAND}>
+        <div className={WHEEL_BAND_CLASS}>
           <span className="relative grid w-16 place-items-center text-lg font-semibold">매</span>
           <Wheel
             label="반복 간격"
@@ -119,7 +118,7 @@ export const RepeatDialog = ({ repeatRule, date, onClose, onSave }: Props) => {
           </fieldset>
         )}
         {type === 'YEARLY' && (
-          <div className={BAND}>
+          <div className={WHEEL_BAND_CLASS}>
             <Wheel
               label="반복할 월"
               options={processNumbers(12, '월')}

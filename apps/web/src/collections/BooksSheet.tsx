@@ -70,7 +70,7 @@ export const BooksSheet = ({ collection, books, onClose, onSaved }: Props) => {
                       type="checkbox"
                       checked={ids.includes(book.id)}
                       onChange={() => setIds(ids.includes(book.id) ? ids.filter((item) => item !== book.id) : [...ids, book.id])}
-                      className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+                      className="size-6 shrink-0"
                     />
                     <BookCover title={book.title} coverUrl={book.coverUrl} className="w-10" />
                     <span className="grid min-w-0 flex-1">

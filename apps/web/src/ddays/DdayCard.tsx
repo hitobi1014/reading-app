@@ -4,6 +4,7 @@ import { FoldButton } from '@/components/FoldButton';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { LoadState } from '@/tasks/LoadState';
 import {
   type Dday,
@@ -64,18 +65,22 @@ export const DdayCard = ({ onNotice }: Props) => {
               </span>
             </button>
             {!processIsPast(dday) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`${dday.title} 홈에 고정`}
-                aria-pressed={dday.isPinned}
-                title={dday.isPinned ? '홈에서 빼기' : '홈에 고정'}
-                onClick={() => handlePin(dday)}
-                className={`mr-1 size-12 shrink-0 ${dday.isPinned ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
-              >
-                <Pin aria-hidden="true" className={`size-5.5 ${dday.isPinned ? 'fill-current' : ''}`} />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${dday.title} 홈에 고정`}
+                    aria-pressed={dday.isPinned}
+                    onClick={() => handlePin(dday)}
+                    className={`mr-1 size-12 shrink-0 ${dday.isPinned ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
+                  >
+                    <Pin aria-hidden="true" className={`size-5.5 ${dday.isPinned ? 'fill-current' : ''}`} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{dday.isPinned ? '홈에서 빼기' : '홈에 고정'}</TooltipContent>
+              </Tooltip>
             )}
           </li>
         );

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
 import { OPTION_CLASS } from '@/components/option';
+import { SelectBox } from '@/components/SelectBox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -167,20 +168,12 @@ export const WorkDialog = ({ career, work, skillNames, onClose, onSaved }: Props
               {options.length > 0 && (
                 <label className="grid gap-1">
                   <span className="text-sm text-muted-foreground">연결할 프로젝트</span>
-                  <select
+                  <SelectBox
                     value={goalId}
-                    onChange={(event) => handlePick(event.target.value)}
-                    className="h-12 w-full min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 outline-ring focus-visible:outline-3"
-                  >
-                    <option value="" disabled>
-                      골라 주세요
-                    </option>
-                    {options.map((goal) => (
-                      <option key={goal.id} value={goal.id}>
-                        {processGoalName(goal)}
-                      </option>
-                    ))}
-                  </select>
+                    options={options.map((goal) => ({ value: goal.id, label: processGoalName(goal) }))}
+                    placeholder="골라 주세요"
+                    onChange={handlePick}
+                  />
                 </label>
               )}
             </>

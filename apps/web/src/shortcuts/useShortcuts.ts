@@ -11,7 +11,7 @@ export const useShortcuts = (actions: Record<string, () => void>) => {
       if (
         target instanceof HTMLElement &&
         (target.isContentEditable ||
-          target.matches('textarea, select, input:not([type=checkbox], [type=radio])') ||
+          target.matches('textarea, [role=combobox], [role=listbox], [role=listbox] *, input:not([type=checkbox], [type=radio])') ||
           // 라디오 버튼은 화살표로 고른다
           (event.code.startsWith('Arrow') && target.matches('[type=radio]')))
       )

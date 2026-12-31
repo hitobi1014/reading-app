@@ -89,7 +89,7 @@ export const ThemeSettings = ({ theme, onChange }: Props) => {
             type="checkbox"
             checked={isFeedbackButtonShown}
             onChange={(event) => processSetFeedbackButton(event.target.checked)}
-            className="size-6 shrink-0 accent-primary outline-offset-2 outline-ring focus-visible:outline-3"
+            className="size-6 shrink-0"
           />
           <span>
             의견 버튼 보이기
