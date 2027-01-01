@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { processSortReading } from '@/books/book';
 import { BookGrid } from '@/books/BookGrid';
 import { useBooks } from '@/books/useBooks';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -32,10 +33,10 @@ export const CollectionPage = () => {
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-5 py-6 lg:px-8">
       <div className="flex min-h-12 items-center justify-between gap-3">
-        <Link to="/library/collections" className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+        <PageLink to="/library/collections" isBack className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
           컬렉션
-        </Link>
+        </PageLink>
         {collection && (
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setOpened('NAME')}>

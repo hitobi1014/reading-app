@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ChevronLeft, Target } from 'lucide-react';
 import { ko } from 'react-day-picker/locale/ko';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { LIST_CLASS } from '@/components/list';
 import { Calendar } from '@/components/ui/calendar';
@@ -65,10 +66,10 @@ export const HabitPage = () => {
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+          <PageLink to={back.to} isBack className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
             <ChevronLeft aria-hidden="true" />
             {back.label}
-          </Link>
+          </PageLink>
           {habit && (
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
@@ -89,16 +90,15 @@ export const HabitPage = () => {
               {processLongDate(habit.startOn)}부터 {endOn ? `${processLongDate(endOn)}까지` : '계속'}
             </p>
             {habit.goal && (
-              <Link
+              <PageLink
                 to={`/goals/${habit.goal.id}`}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 items-center gap-2 justify-self-start"
               >
                 <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
                 <span className="wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4">
                   {processGoalName(habit.goal)}
                 </span>
-              </Link>
+              </PageLink>
             )}
           </div>
         )}

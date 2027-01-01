@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Pencil, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Fold } from '@/components/Fold';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -91,9 +92,8 @@ export const CareerPage = () => {
               <ul className={`${LIST_CLASS} -mb-4`}>
                 {careers.map((career) => (
                   <li key={career.id}>
-                    <Link
+                    <PageLink
                       to={`/career/${career.id}`}
-                      onClick={() => scrollTo(0, 0)}
                       className="flex items-center gap-3 py-3.5 pr-3 pl-4 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
                     >
                       <span className="min-w-0 flex-1">
@@ -121,7 +121,7 @@ export const CareerPage = () => {
                         )}
                       </span>
                       <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                    </Link>
+                    </PageLink>
                   </li>
                 ))}
               </ul>
@@ -161,16 +161,15 @@ export const CareerPage = () => {
                                 .filter(({ skills }) => skills.some((item) => item.toLowerCase() === name.toLowerCase()))
                                 .map((work) => (
                                   <li key={work.id}>
-                                    <Link
+                                    <PageLink
                                       to={`/career/${career.id}`}
-                                      onClick={() => scrollTo(0, 0)}
                                       className="flex min-h-12 items-center justify-between gap-3 border-l-2 px-3 text-sm outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
                                     >
                                       <span className="min-w-0 wrap-anywhere">
                                         {work.title} <span className="text-muted-foreground">{career.company}</span>
                                       </span>
                                       <span className="shrink-0 text-muted-foreground">{processMonthsText(work.months)}</span>
-                                    </Link>
+                                    </PageLink>
                                   </li>
                                 )),
                             )}

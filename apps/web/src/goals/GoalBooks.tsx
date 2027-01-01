@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { BOOK_STATUSES, type BookListItem, processBookRequest, processPendingBook, processPercent } from '@/books/book';
 import { BookCover } from '@/books/BookCover';
 import { ProgressBar } from '@/books/ProgressBar';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
@@ -43,10 +44,9 @@ export const GoalBooks = ({ goalId }: Props) => {
                 const percent = book.status === 'READING' ? processPercent(book) : null;
                 return (
                   <li key={book.id}>
-                    <Link
+                    <PageLink
                       to={`/library/${book.id}`}
-                      state={{ back: { to: `/goals/${goalId}`, label: '프로젝트' } }}
-                      onClick={() => scrollTo(0, 0)}
+                      state={{ back: { to: `/goals/${goalId}`, label: '프로젝트' }, preview: book }}
                       className="flex items-center gap-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
                     >
                       <BookCover title={book.title} coverUrl={book.coverUrl} className="w-10" />
@@ -59,7 +59,7 @@ export const GoalBooks = ({ goalId }: Props) => {
                         </span>
                       </span>
                       <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                    </Link>
+                    </PageLink>
                   </li>
                 );
               })}

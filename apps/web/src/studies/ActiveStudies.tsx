@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
@@ -77,15 +78,14 @@ export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
                     <StudyCover study={study} />
                     <StudySummary study={study} />
                   </button>
-                  <Link
+                  <PageLink
                     to={`/studies/${study.id}`}
-                    state={{ back: { to: '/', label: '홈' } }}
-                    onClick={() => scrollTo(0, 0)}
+                    state={{ back: { to: '/', label: '홈' }, preview: study }}
                     aria-label={`${study.title} 자세히 보기`}
                     className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"
                   >
                     <ChevronRight aria-hidden="true" />
-                  </Link>
+                  </PageLink>
                 </div>
                 {study.pace === 'OVERDUE' && (
                   <div className="grid grid-cols-2 gap-2 px-4 pt-1 pb-4">

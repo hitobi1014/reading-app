@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { BestBookCard } from './BestBookCard';
@@ -46,15 +46,15 @@ export const BookShelf = ({ books, onChanged }: Props) => {
                 <li key={book.id} className="mb-8 h-60">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link
+                      <PageLink
                         data-spine={book.id}
                         to={`/library/${book.id}`}
-                        onClick={() => scrollTo(0, 0)}
+                        state={{ preview: book }}
                         aria-label={book.round > 1 ? `${book.title} ${book.round}회차` : book.title}
                         className="block h-full rounded-[2px] outline-ring transition-[translate] duration-150 motion-safe:hover:-translate-y-1.5 focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2"
                       >
                         <BookSpine {...book} />
-                      </Link>
+                      </PageLink>
                     </TooltipTrigger>
                     <TooltipContent>{book.title}</TooltipContent>
                   </Tooltip>

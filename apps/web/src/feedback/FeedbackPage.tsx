@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -89,15 +90,14 @@ export const FeedbackPage = ({ onSeen }: Props) => {
                     </div>
                     <p className="wrap-anywhere whitespace-pre-wrap">{processPlainText(feedback.content)}</p>
                     {UPDATES.filter(({ id }) => id === feedback.updateId).map(({ id, title }) => (
-                      <Link
+                      <PageLink
                         key={id}
                         to={`/updates/${id}`}
-                        onClick={() => scrollTo(0, 0)}
                         className="flex min-h-12 items-center gap-1 font-semibold text-primary"
                       >
                         <span className="min-w-0 wrap-anywhere">{title}</span>
                         <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
-                      </Link>
+                      </PageLink>
                     ))}
                   </li>
                 ))}

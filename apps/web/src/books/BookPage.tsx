@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ExternalLink, Target } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { BookCollections } from '@/collections/BookCollections';
+import { PageLink } from '@/components/PageLink';
 import { processGoalName, processLongDate } from '@/goals/goal';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
@@ -120,14 +121,16 @@ export const BookPage = () => {
   };
 
   const shownBook = isMissing ? null : book;
+  /** 불러오는 동안에도 누른 표지가 이어지게, 목록에서 넘겨받은 제목과 표지를 먼저 그린다 */
+  const head: Pick<BookDetail, 'title' | 'coverUrl'> | null = shownBook ?? (isMissing ? null : location.state?.preview);
   const isLastRound = shownBook?.rounds.at(-1)?.id === shownBook?.id;
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-5 py-6">
       <div className="flex items-center justify-between gap-3">
-        <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+        <PageLink to={back.to} isBack className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
           {back.label}
-        </Link>
+        </PageLink>
         {shownBook && (
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
@@ -137,6 +140,39 @@ export const BookPage = () => {
           </div>
         )}
       </div>
+      {head && (
+        <div ref={cover} data-page-cover className="flex gap-4">
+          <BookCover title={head.title} coverUrl={head.coverUrl} className="w-28 self-start sm:w-36" />
+          <div className="grid min-w-0 content-start gap-1">
+            <h1 className="text-2xl leading-snug wrap-anywhere">{head.title}</h1>
+            {shownBook && (
+              <>
+                {shownBook.author && <p className="wrap-anywhere">{shownBook.author}</p>}
+                {shownBook.publisher && <p className="wrap-anywhere text-muted-foreground">{shownBook.publisher}</p>}
+                {shownBook.genre && (
+                  <p className="text-muted-foreground">{BOOK_GENRES.find(({ value }) => value === shownBook.genre)!.label}</p>
+                )}
+                <p className="text-muted-foreground">
+                  {BOOK_FORMATS.find(({ value }) => value === shownBook.format)!.label}
+                  {shownBook.total && `, 전체 ${shownBook.total.toLocaleString('ko-KR')}${TOTAL_UNITS[shownBook.progressUnit]}`}
+                </p>
+                {shownBook.sourceUrl && (
+                  <a
+                    href={shownBook.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-12 items-center gap-1 justify-self-start text-sm text-muted-foreground underline underline-offset-4"
+                  >
+                    책 정보 제공: YES24
+                    <ExternalLink aria-hidden="true" className="size-4" />
+                    <span className="sr-only">(새 창)</span>
+                  </a>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {isMissing ? (
         <p>삭제했거나 없는 책이에요. 돌아가 다른 책을 골라 주세요.</p>
       ) : (
@@ -144,33 +180,6 @@ export const BookPage = () => {
       )}
       {shownBook && (
         <>
-          <div ref={cover} className="flex gap-4">
-            <BookCover title={shownBook.title} coverUrl={shownBook.coverUrl} className="w-28 self-start sm:w-36" />
-            <div className="grid min-w-0 content-start gap-1">
-              <h1 className="text-2xl leading-snug wrap-anywhere">{shownBook.title}</h1>
-              {shownBook.author && <p className="wrap-anywhere">{shownBook.author}</p>}
-              {shownBook.publisher && <p className="wrap-anywhere text-muted-foreground">{shownBook.publisher}</p>}
-              {shownBook.genre && (
-                <p className="text-muted-foreground">{BOOK_GENRES.find(({ value }) => value === shownBook.genre)!.label}</p>
-              )}
-              <p className="text-muted-foreground">
-                {BOOK_FORMATS.find(({ value }) => value === shownBook.format)!.label}
-                {shownBook.total && `, 전체 ${shownBook.total.toLocaleString('ko-KR')}${TOTAL_UNITS[shownBook.progressUnit]}`}
-              </p>
-              {shownBook.sourceUrl && (
-                <a
-                  href={shownBook.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-12 items-center gap-1 justify-self-start text-sm text-muted-foreground underline underline-offset-4"
-                >
-                  책 정보 제공: YES24
-                  <ExternalLink aria-hidden="true" className="size-4" />
-                  <span className="sr-only">(새 창)</span>
-                </a>
-              )}
-            </div>
-          </div>
           <div className="grid gap-3">
             <div className="grid gap-1">
               <h2 className="text-xl">
@@ -180,16 +189,15 @@ export const BookPage = () => {
               {shownBook.startedOn && <p className="text-muted-foreground">{processLongDate(shownBook.startedOn)}에 시작</p>}
               {shownBook.finishedOn && <p className="text-muted-foreground">{processLongDate(shownBook.finishedOn)}에 완독</p>}
               {shownBook.goal && (
-                <Link
+                <PageLink
                   to={`/goals/${shownBook.goal.id}`}
                   state={{ back: { to: `/library/${id}`, label: '책' } }}
-                  onClick={() => scrollTo(0, 0)}
                   className="flex min-h-12 items-center gap-2 justify-self-start"
                 >
                   <Target aria-hidden="true" className="size-5 shrink-0 text-primary" />
                   <span className="sr-only">연결한 프로젝트</span>
                   <span className="min-w-0 wrap-anywhere underline underline-offset-4">{processGoalName(shownBook.goal)}</span>
-                </Link>
+                </PageLink>
               )}
             </div>
             {shownBook.status === 'PLANNED' && (

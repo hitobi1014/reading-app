@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { CountUp } from '@/components/CountUp';
+import { PageLink } from '@/components/PageLink';
 import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
 import { CardContent } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
@@ -95,15 +96,14 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
                       </span>
                     </span>
                   </button>
-                  <Link
+                  <PageLink
                     to={`/library/${book.id}`}
-                    state={{ back: { to: '/', label: '홈' } }}
-                    onClick={() => scrollTo(0, 0)}
+                    state={{ back: { to: '/', label: '홈' }, preview: book }}
                     aria-label={`${book.title} 자세히 보기`}
                     className="grid w-12 shrink-0 place-items-center text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3"
                   >
                     <ChevronRight aria-hidden="true" />
-                  </Link>
+                  </PageLink>
                 </li>
               );
             })}

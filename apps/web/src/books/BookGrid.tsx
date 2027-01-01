@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { BOOK_STATUSES, type BookListItem, processPercent } from './book';
 import { BookCover } from './BookCover';
 import { ProgressBar } from './ProgressBar';
@@ -14,10 +14,9 @@ export const BookGrid = ({ books, back }: Props) => (
   <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:gap-x-5">
     {books.map((book) => (
       <li key={book.id}>
-        <Link
+        <PageLink
           to={`/library/${book.id}`}
-          state={back && { back }}
-          onClick={() => scrollTo(0, 0)}
+          state={{ back, preview: book }}
           className="grid gap-1 rounded-sm outline-ring focus-visible:outline-3 focus-visible:outline-offset-4"
         >
           <BookCover title={book.title} coverUrl={book.coverUrl} className="w-full" />
@@ -40,7 +39,7 @@ export const BookGrid = ({ books, back }: Props) => (
               {processPercent(book)}%
             </span>
           )}
-        </Link>
+        </PageLink>
       </li>
     ))}
   </ul>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Target } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
 import { CountUp } from '@/components/CountUp';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -147,10 +148,10 @@ export const GoalPage = () => {
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+          <PageLink to={back.to} isBack className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
             <ChevronLeft aria-hidden="true" />
             {back.label}
-          </Link>
+          </PageLink>
           {goal && !isMissing && (
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
@@ -163,27 +164,25 @@ export const GoalPage = () => {
         {goal && !isMissing && (
           <div className="grid gap-1">
             {goal.parent && (
-              <Link
+              <PageLink
                 to={`/goals/${goal.parent.id}`}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 items-center gap-1.5 justify-self-start font-semibold text-primary"
               >
                 <Target aria-hidden="true" className="size-5 shrink-0" />
                 <span className="sr-only">상위 프로젝트</span>
                 <span className="min-w-0 wrap-anywhere underline underline-offset-4">{goal.parent.title}</span>
-              </Link>
+              </PageLink>
             )}
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
             {goal.career && (
-              <Link
+              <PageLink
                 to={`/career/${goal.career.id}`}
                 state={{ back: { to: `/goals/${goal.id}`, label: '프로젝트' } }}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 max-w-full items-center gap-2 justify-self-start"
               >
                 <span className="shrink-0 rounded-sm bg-accent px-2 py-0.5 text-sm font-semibold text-primary">경력</span>
                 <span className="min-w-0 underline underline-offset-4 wrap-anywhere">{goal.career.company}</span>
-              </Link>
+              </PageLink>
             )}
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지

@@ -11,6 +11,7 @@ import { MAX_FOCUS_COUNT, processMonthDay, type YearPlan } from './plan';
 import { PlanGoalCard } from './PlanGoalCard';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
+import { useSlide } from './useSlide';
 
 const processFocusText = ({ type, count, dueOn, doneOn }: YearPlan['focuses'][number]) => {
   if (type === 'HABIT') return `${count}일 했어요`;
@@ -26,6 +27,7 @@ export const YearPage = () => {
   const startOn = processTypedDate(`${params.get('year') ?? ''}-01-01`) ?? `${thisYear}-01-01`;
   const year = startOn.slice(0, 4);
   const { plan, isFailed, processLoad } = usePlan('year', startOn);
+  const content = useSlide(startOn, !!plan);
 
   const handleMove = (step: number) => {
     const next = step ? String(Number(year) + step) : thisYear;
@@ -50,7 +52,7 @@ export const YearPage = () => {
         </p>
       )}
       {plan && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div ref={content} className="grid items-start gap-4 lg:grid-cols-2">
           <div className="grid min-w-0 gap-4">
             <PlanGoalCard
               title="올해의 목표"

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { CloudUpload } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { Fold } from './components/Fold';
 import { LIST_CLASS } from './components/list';
 import { Button } from './components/ui/button';
@@ -57,13 +57,12 @@ export const PendingCard = () => {
                     <span className="flex justify-end gap-2">
                       {id && item.error !== 404 && (
                         <Button asChild variant="ghost">
-                          <Link
+                          <PageLink
                             to={type === 'books' ? `/library/${id}` : `/studies/${id}`}
                             state={{ back: { to: '/', label: '홈' } }}
-                            onClick={() => scrollTo(0, 0)}
                           >
                             {type === 'books' ? '책 보기' : '공부 보기'}
-                          </Link>
+                          </PageLink>
                         </Button>
                       )}
                       <Button type="button" variant="ghost" className="text-destructive" onClick={() => processCancel(item.id)}>

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { BookOpen, Check, ChevronRight, Plus } from 'lucide-react';
-import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
 import { MotionRow, useMotionRows } from '@/components/MotionRow';
+import { PageLink } from '@/components/PageLink';
 import { processLongDate, processValueText } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
 import {
@@ -106,10 +106,9 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                   </span>
                 </button>
               )}
-              <Link
+              <PageLink
                 to={`/habits/${id}`}
                 state={{ back }}
-                onClick={() => scrollTo(0, 0)}
                 className={`grid min-h-14 min-w-0 flex-1 content-center gap-1 py-3 pr-4 text-left outline-ring focus-visible:outline-3 ${logDate ? '' : 'pl-4'}`}
               >
                 <span className="wrap-anywhere">{title}</span>
@@ -123,7 +122,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                     ))}
                   </span>
                 )}
-              </Link>
+              </PageLink>
               {!logDate && <ChevronRight aria-hidden="true" className="mr-3 shrink-0 self-center text-muted-foreground" />}
               {logDate && dailyAmount !== null && (
                 <button

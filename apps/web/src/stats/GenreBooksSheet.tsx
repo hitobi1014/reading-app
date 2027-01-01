@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { GenreOption } from '@/books/book';
 import { BookCover } from '@/books/BookCover';
 import { useBooks } from '@/books/useBooks';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -28,10 +29,9 @@ export const GenreBooksSheet = ({ genre: { value, label }, onClose }: Props) => 
           <ul className={`${LIST_CLASS} max-h-[60dvh] overflow-y-auto`}>
             {shown.map(({ id, title, author, coverUrl, round, finishedOn, rating }) => (
               <li key={id}>
-                <Link
+                <PageLink
                   to={`/library/${id}`}
-                  state={{ back: { to: `/library/stats?genre=${value}`, label: '통계' } }}
-                  onClick={() => scrollTo(0, 0)}
+                  state={{ back: { to: `/library/stats?genre=${value}`, label: '통계' }, preview: { title, coverUrl } }}
                   className="flex items-center gap-3 px-4 py-2.5 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
                 >
                   <BookCover title={title} coverUrl={coverUrl} className="w-10" />
@@ -52,7 +52,7 @@ export const GenreBooksSheet = ({ genre: { value, label }, onClose }: Props) => 
                       )}
                     </span>
                   </span>
-                </Link>
+                </PageLink>
               </li>
             ))}
           </ul>

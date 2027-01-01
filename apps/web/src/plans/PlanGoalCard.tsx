@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,10 +29,9 @@ export const PlanGoalCard = ({ title, emptyText, resolution, focuses, back, onEd
         <ul className={LIST_CLASS}>
           {focuses.map((focus) => (
             <li key={focus.id}>
-              <Link
+              <PageLink
                 to={`/${focus.type === 'GOAL' ? 'goals' : 'habits'}/${focus.id}`}
                 state={{ back }}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
               >
                 <span className="min-w-0 wrap-anywhere">
@@ -40,7 +39,7 @@ export const PlanGoalCard = ({ title, emptyText, resolution, focuses, back, onEd
                   <span className="block text-sm text-muted-foreground">{focus.text}</span>
                 </span>
                 <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-              </Link>
+              </PageLink>
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
@@ -50,10 +50,9 @@ export const StudyHistoryPage = () => {
             <ul className={`${LIST_CLASS} -mb-4`}>
               {logs.map((log) => (
                 <li key={log.id}>
-                  <Link
+                  <PageLink
                     to={`/studies/${log.study.id}`}
                     state={{ back: { to: '/studies/logs', label: '기록' } }}
-                    onClick={() => scrollTo(0, 0)}
                     className="flex items-center gap-3 py-3 pr-3 pl-4 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
                   >
                     <span className="grid min-w-0 flex-1 gap-1">
@@ -68,7 +67,7 @@ export const StudyHistoryPage = () => {
                       {log.memo && <span className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{processPlainText(log.memo)}</span>}
                     </span>
                     <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                  </Link>
+                  </PageLink>
                   {log.noteUrl && <StudyNoteLink url={log.noteUrl} of={`${log.study.title}, ${processPastDayText(date)}`} />}
                 </li>
               ))}

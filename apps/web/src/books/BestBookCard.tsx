@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { EASE_IN_OUT, processIsCalm } from '@/components/motion';
 import type { BookListItem } from './book';
@@ -36,9 +36,9 @@ export const BestBookCard = ({ book, year, isJustPicked }: Props) => {
 
   return (
     <div className={`${LIST_CLASS} max-w-xl`}>
-      <Link
+      <PageLink
         to={`/library/${book.id}`}
-        onClick={() => scrollTo(0, 0)}
+        state={{ preview: book }}
         className="flex items-center gap-4 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
       >
         <span ref={cover} className="relative z-10 shrink-0">
@@ -57,7 +57,7 @@ export const BestBookCard = ({ book, year, isJustPicked }: Props) => {
           )}
           {book.shortReview && <span className="line-clamp-2 text-sm wrap-anywhere">{book.shortReview}</span>}
         </span>
-      </Link>
+      </PageLink>
     </div>
   );
 };

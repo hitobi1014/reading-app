@@ -141,7 +141,7 @@ export const Shell = ({ me, children }: Props) => {
         </Tooltip>
       </nav>
       {/* 맨 아래 줄까지 내리면 잠깐 뜨는 알림에 가리지 않을 만큼 비워 둔다 */}
-      <main className="min-w-0 flex-1 pb-32 md:pb-16">{children}</main>
+      <main className="min-w-0 flex-1 overflow-x-clip pb-32 md:pb-16">{children}</main>
       <QuickFeedback menu={feedbackMenu} isOpen={isFeedbackOpen} onOpenChange={setIsFeedbackOpen} />
     </div>
   );

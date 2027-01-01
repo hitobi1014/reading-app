@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
@@ -33,13 +33,12 @@ export const BookCollections = ({ bookId, onSaved }: Props) => {
           <ul className="flex flex-wrap gap-2">
             {picked.map(({ id, name }) => (
               <li key={id}>
-                <Link
+                <PageLink
                   to={`/library/collections/${id}`}
-                  onClick={() => scrollTo(0, 0)}
                   className="flex min-h-12 items-center rounded-md bg-accent px-3.5 font-medium wrap-anywhere"
                 >
                   {name}
-                </Link>
+                </PageLink>
               </li>
             ))}
           </ul>
