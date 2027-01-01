@@ -461,6 +461,80 @@
   }
 }
 
+/* 책장에서는 책을 살짝 뽑아 책등이 표지로 돌면서 옮겨 간다. 돌아갈 때는 반대로 꽂힌다 */
+[data-page-turn] {
+  &::view-transition-group(cover) {
+    animation-duration: 0.4s;
+    animation-delay: 0.12s;
+  }
+
+  &::view-transition-old(cover),
+  &::view-transition-new(cover) {
+    left: 50%;
+    width: auto;
+    height: 100%;
+    translate: -50%;
+    mix-blend-mode: normal;
+    animation: 0.52s linear both;
+  }
+
+  &::view-transition-old(cover) {
+    animation-name: turn-away;
+  }
+
+  &::view-transition-new(cover) {
+    animation-name: turn-in;
+  }
+
+  &[data-page-motion='back'] {
+    &::view-transition-group(cover) {
+      animation-delay: 0s;
+    }
+
+    &::view-transition-old(cover),
+    &::view-transition-new(cover) {
+      animation-direction: reverse;
+    }
+
+    &::view-transition-old(cover) {
+      animation-name: turn-in;
+    }
+
+    &::view-transition-new(cover) {
+      animation-name: turn-away;
+    }
+  }
+}
+
+@keyframes turn-away {
+  from {
+    transform: perspective(600px);
+    animation-timing-function: var(--ease-out);
+  }
+
+  24% {
+    transform: perspective(600px) translateY(-12px);
+    animation-timing-function: ease-in;
+  }
+
+  60%,
+  to {
+    transform: perspective(600px) translateY(-12px) rotateY(-90deg);
+  }
+}
+
+@keyframes turn-in {
+  from,
+  60% {
+    transform: perspective(600px) rotateY(90deg);
+    animation-timing-function: ease-out;
+  }
+
+  to {
+    transform: perspective(600px);
+  }
+}
+
 /* 옮겨 갈 자리가 없는 표지는 화면과 함께 사라진다 */
 [data-page-motion]::view-transition-old(cover):only-child {
   animation-duration: 0.15s;

@@ -21,6 +21,10 @@ const processRowCover = (link: Element) => {
   return bottom > 0 && top < innerHeight ? cover : null;
 };
 
+/** 책장의 책등이면 표지로 돌면서 옮겨 간다(index.css) */
+const processMarkTurn = (cover: HTMLElement | null) =>
+  document.documentElement.toggleAttribute('data-page-turn', !!cover?.closest('[data-spine]'));
+
 const processPageCover = () => document.querySelector<HTMLElement>('[data-page-cover] [data-cover]');
 
 /** 상세를 열거나 상세에서 돌아간다. 지원하지 않는 브라우저에서는 바로 바뀐다 */
@@ -37,6 +41,7 @@ export const processPageMotion = (link: HTMLElement, isBack: boolean, handleChan
   };
 
   processMark(cover);
+  processMarkTurn(cover);
   document.documentElement.dataset.pageMotion = isBack ? 'back' : 'open';
   const transition = document.startViewTransition(async () => {
     processMark(null);
@@ -48,7 +53,9 @@ export const processPageMotion = (link: HTMLElement, isBack: boolean, handleChan
       await new Promise((resolve) => setTimeout(resolve, 16));
       next = processNextCover();
     }
-    if (running === transition) processMark(next ?? null);
+    if (running !== transition) return;
+    processMark(next ?? null);
+    if (isBack) processMarkTurn(next ?? null);
   });
   running = transition;
   // 움직이는 중에 다른 화면으로 가면 앞의 움직임은 건너뛴다
@@ -56,6 +63,7 @@ export const processPageMotion = (link: HTMLElement, isBack: boolean, handleChan
   void transition.finished.finally(() => {
     if (running !== transition) return;
     processMark(null);
+    processMarkTurn(null);
     delete document.documentElement.dataset.pageMotion;
   });
 };
