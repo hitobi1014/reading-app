@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useLastSeen } from '@/components/useLastSeen';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
+import { processToday } from '@/tasks/task';
 import { type Dday, processDdayText, processIsPinned, processSortDdays, useDdays } from './dday';
 import { DdayDetail } from './DdayDetail';
 
@@ -12,6 +14,11 @@ export const PinnedDdays = ({ onChanged }: Props) => {
   const [opened, setOpened] = useState<Dday | null>(null);
   const { ahead, since } = processSortDdays(ddays ?? []);
   const pinned = [...ahead, ...since].filter(processIsPinned);
+
+  const today = processToday();
+  const isSpecialDay = pinned.some((dday) => processDdayText(dday).isSpecial);
+  // 디데이 당일에 처음 열 때만 한 번 움직인다
+  const isFirst = useLastSeen('seenDday', isSpecialDay ? today : null) !== today;
 
   if (isFailed && !ddays) {
     return (
@@ -47,7 +54,9 @@ export const PinnedDdays = ({ onChanged }: Props) => {
                   {phrase}
                 </span>
                 <span className="shrink-0 @min-[68rem]:grid @min-[68rem]:text-right">
-                  <strong className={`@min-[68rem]:text-base ${isAlone ? '' : 'text-[15px] tracking-tight'} ${isSpecial ? 'text-primary' : ''}`}>
+                  <strong
+                    className={`inline-block @min-[68rem]:text-base ${isAlone ? '' : 'text-[15px] tracking-tight'} ${isSpecial ? 'text-primary' : ''} ${isSpecial && isFirst ? 'pop' : ''}`}
+                  >
                     {value}
                   </strong>
                   {/* 좁으면 이름과 숫자만 보이고, 나머지는 눌렀을 때 보여 준다 */}

@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { BestBookCard } from './BestBookCard';
 import { BestBookSheet } from './BestBookSheet';
 import type { BookListItem } from './book';
-import { BookCover } from './BookCover';
 import { BookSpine } from './BookSpine';
-import { Moons } from './Moons';
 
 type Props = {
   /** 완독한 책. 최근에 완독한 것부터 받아 그대로 꽂는다 */
@@ -19,6 +17,8 @@ type Props = {
 /** 완독한 책을 해마다 선반에 나눠 꽂는다 */
 export const BookShelf = ({ books, onChanged }: Props) => {
   const [pickingYear, setPickingYear] = useState<number | null>(null);
+  /** 방금 올해의 책을 고른 해 */
+  const [pickedYear, setPickedYear] = useState<number | null>(null);
   const processYear = ({ finishedOn }: BookListItem) => Number(finishedOn!.slice(0, 4));
   const years = [...new Set(books.map(processYear))];
 
@@ -39,30 +39,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
                 </Button>
               )}
             </div>
-            {best && (
-              <div className={`${LIST_CLASS} max-w-xl`}>
-                <Link
-                  to={`/library/${best.id}`}
-                  onClick={() => scrollTo(0, 0)}
-                  className="flex items-center gap-4 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
-                >
-                  <BookCover title={best.title} coverUrl={best.coverUrl} className="w-16" />
-                  <span className="grid min-w-0 gap-1">
-                    <span className="text-sm text-muted-foreground">{year}년의 책</span>
-                    <strong className="line-clamp-2 text-lg leading-snug wrap-anywhere">{best.title}</strong>
-                    {best.rating && (
-                      <span className="flex items-center gap-2">
-                        <span className="w-24">
-                          <Moons rating={best.rating} />
-                        </span>
-                        <span className="text-sm tabular-nums">{best.rating}점</span>
-                      </span>
-                    )}
-                    {best.shortReview && <span className="line-clamp-2 text-sm wrap-anywhere">{best.shortReview}</span>}
-                  </span>
-                </Link>
-              </div>
-            )}
+            {best && <BestBookCard key={best.id} book={best} year={year} isJustPicked={pickedYear === year} />}
             {/* 책이 여러 줄로 넘어가도 줄마다 선반이 이어지게 배경으로 그린다 */}
             <ul className="flex flex-wrap gap-x-0.5 bg-[repeating-linear-gradient(to_bottom,transparent_0_15rem,var(--shelf)_15rem_15.5rem,transparent_15.5rem_17rem)] px-2">
               {yearBooks.map((book) => (
@@ -70,6 +47,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Link
+                        data-spine={book.id}
                         to={`/library/${book.id}`}
                         onClick={() => scrollTo(0, 0)}
                         aria-label={book.round > 1 ? `${book.title} ${book.round}회차` : book.title}
@@ -93,6 +71,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
           onClose={() => setPickingYear(null)}
           onSaved={(text) => {
             setPickingYear(null);
+            setPickedYear(pickingYear);
             onChanged(text);
           }}
         />

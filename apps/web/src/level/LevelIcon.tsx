@@ -140,8 +140,15 @@ const processStage = (level: number) => STAGES[Math.floor((level - 1) / 3)];
 
 export const processLevelName = (level: number) => processStage(level).name;
 
+type Props = {
+  level: number;
+  className: string;
+  /** 방금 오른 레벨이면 새 별이 도장처럼 찍힌다 */
+  isNew?: boolean;
+};
+
 /** 레벨을 나타내는 유리 간판. 같은 그림 안에서는 별이 1개부터 3개까지 늘어난다 */
-export const LevelIcon = ({ level, className }: { level: number; className: string }) => {
+export const LevelIcon = ({ level, className, isNew = false }: Props) => {
   const { ring, art } = processStage(level);
   const starCount = ((level - 1) % 3) + 1;
   return (
@@ -153,15 +160,16 @@ export const LevelIcon = ({ level, className }: { level: number; className: stri
         {art}
       </g>
       {Array.from({ length: starCount }, (_, index) => (
-        <path
-          key={index}
-          transform={`translate(${50 + (index - (starCount - 1) / 2) * 28} -13)`}
-          d="M0 -12L3.4 -4.7L11.4 -3.7L5.5 1.8L7.1 9.7L0 5.8L-7.1 9.7L-5.5 1.8L-11.4 -3.7L-3.4 -4.7Z"
-          fill={GOLD}
-          stroke={INK}
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
+        <g key={index} transform={`translate(${50 + (index - (starCount - 1) / 2) * 28} -13)`}>
+          <path
+            className={isNew && index === starCount - 1 ? 'star-stamp' : ''}
+            d="M0 -12L3.4 -4.7L11.4 -3.7L5.5 1.8L7.1 9.7L0 5.8L-7.1 9.7L-5.5 1.8L-11.4 -3.7L-3.4 -4.7Z"
+            fill={GOLD}
+            stroke={INK}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+        </g>
       ))}
     </svg>
   );

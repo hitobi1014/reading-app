@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useGrow } from './useGrow';
 
 type Props = {
   title: string;
@@ -15,6 +16,7 @@ export const MonthChart = ({ title, unit, items }: Props) => {
 
   const processValue = (value: number) => `${value.toLocaleString('ko-KR')}${unit}`;
   const processMonth = (month: string) => `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
+  const chart = useGrow<HTMLDivElement>();
   const shown = items[shownIndex];
 
   return (
@@ -29,12 +31,13 @@ export const MonthChart = ({ title, unit, items }: Props) => {
           <span className="text-muted-foreground tabular-nums">{processMonth(shown.month)}</span>
         </p>
         <div className="rounded-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-4 has-focus-visible:outline-ring">
-          <div aria-hidden="true" className="flex">
+          <div ref={chart} aria-hidden="true" className="flex">
             {items.map(({ month, value }, index) => (
               <div key={month} onClick={() => setShownIndex(index)} className="grid min-w-0 flex-1 cursor-pointer gap-1">
                 <span className="flex h-32 items-end border-b px-[12%]">
                   <span
-                    className={`w-full rounded-t-sm bg-primary ${index === shownIndex ? '' : 'opacity-50'}`}
+                    data-bar="y"
+                    className={`w-full origin-bottom rounded-t-sm bg-primary ${index === shownIndex ? '' : 'opacity-50'}`}
                     style={{ height: `${(value / max) * 100}%` }}
                   />
                 </span>

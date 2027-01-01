@@ -287,6 +287,15 @@
     }
   }
 
+  /* 회색이던 것에 색이 들어온다 */
+  .fill-in {
+    animation: fill-in 0.32s ease-out 0.2s backwards;
+  }
+
+  .color-in {
+    animation: color-in 0.32s ease-out 0.2s backwards;
+  }
+
   .beam {
     fill: var(--beam);
     transform-origin: 0 52px;
@@ -460,6 +469,29 @@
     }
   }
 
+  .badge-new::after {
+    animation: shine 0.5s ease-in-out;
+    animation-delay: inherit;
+  }
+
+  .star-stamp {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: star-stamp 0.36s ease-in 0.4s backwards;
+  }
+
+  .xp-up {
+    animation: xp-up 1.16s;
+  }
+
+  .draw-in {
+    animation: draw-in 0.5s var(--ease-in-out);
+  }
+
+  .pop {
+    animation: pop 0.3s ease-in-out 0.3s;
+  }
+
   .raccoon-head {
     transform-origin: 120px 150px;
     animation: raccoon-head 6s ease-in-out infinite;
@@ -486,6 +518,72 @@
 
   .raccoon-hop {
     animation: raccoon-hop 0.45s ease-out 2;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    border-color: var(--border);
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+  }
+}
+
+@keyframes color-in {
+  from {
+    color: var(--muted-foreground);
+  }
+}
+
+@keyframes shine {
+  to {
+    translate: 100%;
+  }
+}
+
+@keyframes star-stamp {
+  from {
+    opacity: 0;
+    scale: 2.4;
+    rotate: -20deg;
+  }
+
+  60% {
+    opacity: 1;
+    scale: 0.9;
+    rotate: none;
+  }
+}
+
+/* 끝까지 차고, 별이 찍힌 뒤 새 레벨의 값까지 다시 찬다 */
+@keyframes xp-up {
+  from {
+    width: 0;
+  }
+
+  34%,
+  74% {
+    width: 100%;
+  }
+
+  74.1% {
+    width: 0;
+  }
+}
+
+@keyframes draw-in {
+  from {
+    clip-path: inset(-2rem 100% -2rem -1rem);
+  }
+
+  to {
+    clip-path: inset(-2rem -1rem);
+  }
+}
+
+@keyframes pop {
+  50% {
+    scale: 1.2;
   }
 }
 
