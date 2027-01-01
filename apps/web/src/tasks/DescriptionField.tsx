@@ -34,7 +34,8 @@ export const DescriptionField = ({ name, placeholder = name, description, editor
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
     ],
     editable: !!onChange,
-    autofocus: autoFocus && 'end',
+    // undefined를 넘기면 편집기가 초점을 가져가므로 꼭 false로 끈다
+    autofocus: autoFocus ? 'end' : false,
     content: processEditorText(description),
     contentType: 'markdown',
     onUpdate: ({ editor }) => onChange?.(editor.isEmpty ? '' : processSavedMarkdown(editor.getMarkdown())),

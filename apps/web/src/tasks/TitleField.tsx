@@ -103,6 +103,8 @@ export const TitleField = ({ title, allTags, tags, isMissing, placeholder = '할
     // 한글을 조합하는 중에 초점을 옮기면 마지막 글자가 따라가므로, 글자가 확정된 뒤 키를 뗄 때 처리한다
     isEnterWaiting.current = event.key === 'Enter' && event.nativeEvent.isComposing;
     if (event.nativeEvent.isComposing) return;
+    // ‘할 일 추가’ 버튼을 누른 Enter를 떼기 전에 창이 열리면, 이어진 Enter가 설명으로 넘기지 않게 한다
+    if (event.key === 'Enter' && event.repeat) return event.preventDefault();
     if (event.key === 'Enter') handleEnter();
     else if (!isOpen || !options.length) return;
     else if (event.key === 'ArrowDown') setActiveIndex((activeIndex + 1) % options.length);

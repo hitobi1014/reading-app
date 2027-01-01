@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processRequest } from '@/offline';
 import { LoadState } from '@/tasks/LoadState';
-import { processPushOff, processPushWorker, type PushSettings as Settings } from './push';
+import { processPushOff, processPushOn, processPushRenew, processPushWorker, type PushSettings as Settings } from './push';
 
 const DENIED_MESSAGE = '브라우저가 이 앱의 알림을 막고 있어요. 브라우저의 사이트 설정에서 알림을 허용한 뒤 다시 켜 주세요.';
 const FAILED_MESSAGE = '저장하지 못했어요. 연결을 확인하고 다시 해 주세요.';
@@ -33,6 +33,8 @@ export const PushSettings = () => {
   const [sentText, setSentText] = useState('');
 
   const processLoad = async () => {
+    // 끊긴 알림을 다시 잇는 중이면 꺼진 것으로 보이지 않게 기다린다
+    await processPushRenew();
     const [response, registration] = await Promise.all([processRequest('GET', '/api/push'), processPushWorker()]);
     setIsFailed(!response?.ok);
     if (!response?.ok) return;
@@ -65,15 +67,8 @@ export const PushSettings = () => {
         setMessage(DENIED_MESSAGE);
         return;
       }
-      // 다른 사람이 켰거나 열쇠가 바뀐 주소가 남아 있으면 새로 받는다
-      await (await worker!.pushManager.getSubscription())?.unsubscribe();
-      const subscription = await worker!.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: settings!.publicKey,
-      });
-      const isSaved = await processSave(time, subscription);
-      if (!isSaved) await subscription.unsubscribe();
-      setIsOn(!!isSaved);
+      const isSaved = await processPushOn(worker!, settings!.publicKey!, time);
+      setIsOn(isSaved);
       setMessage(isSaved ? '' : FAILED_MESSAGE);
     } catch {
       setMessage('알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');

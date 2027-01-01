@@ -23,6 +23,7 @@ import studyDaily from './posts/study-daily.md?raw';
 import studyHistory from './posts/study-history.md?raw';
 import subgoals from './posts/subgoals.md?raw';
 import timeline from './posts/timeline.md?raw';
+import titleFocus from './posts/title-focus.md?raw';
 
 export const UPDATE_KINDS = {
   NEW: { label: '새 기능', color: 'text-primary' },
@@ -35,7 +36,7 @@ type Update = {
   id: string;
   /** 배포한 날. 같은 날 두 번째부터는 2026.12.28.2처럼 뒤에 번호를 붙인다 */
   version: string;
-  /** NEW만 화면에 띄워 알리고, 나머지는 목록에만 남긴다 */
+  /** NEW와 IMPROVEMENT는 업데이트한 뒤 화면에 띄워 알리고, FIX는 목록에만 남긴다. 메뉴의 점은 NEW에만 붙는다 */
   kind: keyof typeof UPDATE_KINDS;
   title: string;
   /** 마크다운. 앱 안의 화면은 [체성분](/body)처럼 주소만 적어 연결한다 */
@@ -44,6 +45,13 @@ type Update = {
 
 /** 최근 것부터. 새 소식은 posts에 글을 쓰고 맨 앞에 더한다. 맨 앞의 버전이 지금 버전이라 작은 수정도 하나씩 남긴다 */
 export const UPDATES: Update[] = [
+  {
+    id: 'title-focus',
+    version: '2027.01.01.5',
+    kind: 'FIX',
+    title: '할 일을 추가할 때 제목부터 쓸 수 있어요',
+    content: titleFocus,
+  },
   {
     id: 'shelf-turn',
     version: '2027.01.01.4',
@@ -216,7 +224,7 @@ export const UPDATES: Update[] = [
 
 const READ_KEY = 'readUpdates';
 
-const processReadIds = (): string[] => JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
+export const processReadIds = (): string[] => JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
 
 const processWriteIds = (ids: string[]) => {
   localStorage.setItem(READ_KEY, JSON.stringify(ids));

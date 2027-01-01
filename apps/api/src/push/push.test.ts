@@ -135,6 +135,14 @@ test('알림을 켜면 확인 알림이 오고, 시각만 바꾸면 다시 오�
   assert.deepEqual(((await (await request('GET', cookie)).json()) as { endpoints: string[] }).endpoints, []);
 });
 
+test('끊긴 알림을 앱이 다시 이으면 확인 알림 없이 켜진다', async () => {
+  const { cookie } = await processUser();
+  const device = processDevice();
+  assert.equal((await request('PUT', cookie, { ...device, remindAt: '21:00', isRenewed: true })).status, 204);
+  assert.equal(processSentTo(device.endpoint), 0);
+  assert.deepEqual(((await (await request('GET', cookie)).json()) as { endpoints: string[] }).endpoints, [device.endpoint]);
+});
+
 test('이미 지난 시각을 고르면 오늘은 알리지 않는다', async () => {
   const { id, cookie } = await processUser();
   await request('PUT', cookie, { ...processDevice(), remindAt: '00:00' });
