@@ -91,7 +91,10 @@ test('관리자 이메일은 관리자로 가입되고, 다시 로그인해도 �
     doneFeedbackCount: 0,
   });
 
-  await processLogin({ sub, email: 'changed@example.com' });
+  // 구글 이름은 가입할 때만 가져오므로, 바꾼 닉네임은 다시 로그인해도 그대로다
+  await app.get(PrismaService).user.update({ where: { id: user.id }, data: { nickname: '너구리' } });
+  await processLogin({ sub, email: 'changed@example.com', name: '구글 이름' });
+  assert.equal((await app.get(PrismaService).user.findUniqueOrThrow({ where: { id: user.id } })).nickname, '너구리');
   assert.equal(await app.get(PrismaService).user.count({ where: { providerUserId: sub } }), 1);
   // 독서 습관은 가입할 때 한 번만 만든다
   assert.equal(await app.get(PrismaService).habit.count({ where: { user: { providerUserId: sub }, isReading: true } }), 1);

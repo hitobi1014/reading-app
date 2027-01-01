@@ -5,6 +5,8 @@ import { processClearCookie } from './auth/signed-cookie.js';
 import { BookFormat, ThemeColor, ThemeMode, type User } from './generated/prisma/client.js';
 import { PrismaService } from './prisma.service.js';
 
+const MAX_NICKNAME_LENGTH = 20;
+
 const processMe = ({ id, nickname, role, themeColor, themeMode, defaultFormat }: User) => ({
   id,
   nickname,
@@ -13,6 +15,15 @@ const processMe = ({ id, nickname, role, themeColor, themeMode, defaultFormat }:
   themeMode,
   defaultFormat,
 });
+
+const processNickname = (value: unknown) => {
+  if (value === undefined) return undefined;
+  const nickname = typeof value === 'string' ? value.trim() : '';
+  if (!nickname || nickname.length > MAX_NICKNAME_LENGTH) {
+    throw new BadRequestException(`닉네임은 1자부터 ${MAX_NICKNAME_LENGTH}자까지 쓸 수 있습니다`);
+  }
+  return nickname;
+};
 
 const processThemeColor = (value: unknown) => {
   const color = Object.values(ThemeColor).find((item) => item === value);
@@ -48,7 +59,8 @@ export class MeController {
 
   @Patch()
   async updateMe(@Req() req: LoginRequest, @Body() body: unknown) {
-    const { themeColor, themeMode, defaultFormat } = (body ?? {}) as {
+    const { nickname, themeColor, themeMode, defaultFormat } = (body ?? {}) as {
+      nickname?: unknown;
       themeColor?: unknown;
       themeMode?: unknown;
       defaultFormat?: unknown;
@@ -56,6 +68,7 @@ export class MeController {
     const user = await this.prisma.user.update({
       where: { id: req.user.id },
       data: {
+        nickname: processNickname(nickname),
         themeColor: processThemeColor(themeColor),
         themeMode: processThemeMode(themeMode),
         defaultFormat: processDefaultFormat(defaultFormat),

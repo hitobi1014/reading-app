@@ -220,7 +220,7 @@ export const App = () => {
             element={
               <SettingsPage
                 me={me}
-                onThemeChange={(change) => setMe((current) => current && { ...current, ...change })}
+                onChange={(change) => setMe((current) => current && { ...current, ...change })}
                 onLogout={handleLogout}
               />
             }
@@ -230,7 +230,12 @@ export const App = () => {
           <Route path="/badges" element={<BadgesPage />} />
           {/* 전에 저장해 둔 주소로 들어와도 열리게 한다 */}
           <Route path="/stats" element={<Navigate to="/library/stats" replace />} />
-          <Route path="/me" element={<MePage me={me} />} />
+          <Route
+            path="/me"
+            element={
+              <MePage me={me} onNicknameChange={(nickname) => setMe((current) => current && { ...current, nickname })} />
+            }
+          />
           <Route
             path="/feedback"
             element={
