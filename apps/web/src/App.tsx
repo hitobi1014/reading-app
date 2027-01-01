@@ -25,6 +25,7 @@ import { PlanFindPage } from './plans/PlanFindPage';
 import { TimelinePage } from './plans/TimelinePage';
 import { WeekPage } from './plans/WeekPage';
 import { YearPage } from './plans/YearPage';
+import { processPushRenew } from './settings/push';
 import { SettingsPage } from './settings/SettingsPage';
 import { Shortcuts } from './shortcuts/Shortcuts';
 import { StatsPage } from './stats/StatsPage';
@@ -122,6 +123,7 @@ export const App = () => {
       if (localStorage.getItem('userId') !== loaded.id) await processClearCache();
       if (!localStorage.getItem('userId')) processSkipOldUpdates();
       localStorage.setItem('userId', loaded.id);
+      void processPushRenew();
       setMe(loaded);
     } else if (response?.status !== 401) {
       setMessage(CONNECTION_MESSAGE);

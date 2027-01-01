@@ -37,6 +37,7 @@ export class PushService {
       if (response.ok) return true;
       // 브라우저에서 알림을 껐거나 앱을 지운 기기다
       if (response.status === 404 || response.status === 410) {
+        this.logger.warn(`더는 쓸 수 없는 알림 주소를 지웁니다 (${response.status}, ${new URL(endpoint).host})`);
         await this.prisma.pushDevice.deleteMany({ where: { endpoint } });
       } else {
         this.logger.error(`알림을 보내지 못했습니다 (${response.status}): ${(await response.text()).slice(0, 300)}`);

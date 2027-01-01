@@ -104,7 +104,7 @@ export class PushController {
   async saveDevice(@Req() req: LoginRequest, @Body() body: unknown) {
     if (!process.env.VAPID_PUBLIC_KEY) throw new ServiceUnavailableException('알림이 준비되지 않았습니다');
     const userId = req.user.id;
-    const { remindAt } = (body ?? {}) as { remindAt?: unknown };
+    const { remindAt, isRenewed } = (body ?? {}) as { remindAt?: unknown; isRenewed?: unknown };
     if (typeof remindAt !== 'string' || !TIME.test(remindAt)) {
       throw new BadRequestException('알릴 시각은 21:05처럼 써야 합니다');
     }
@@ -124,7 +124,8 @@ export class PushController {
         data: { remindAt, ...(remindAt <= processNowTime() && { remindedOn: processToday() }) },
       }),
     ]);
-    if (saved?.userId !== userId) {
+    // 끊긴 알림을 앱이 저절로 다시 이은 것은 알리지 않는다
+    if (saved?.userId !== userId && isRenewed !== true) {
       await this.push.processSend(
         device,
         { title: '알림을 켰어요', body: '남은 할 일이나 디데이가 있는 날에만 알려 드릴게요.' },
