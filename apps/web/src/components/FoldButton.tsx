@@ -14,6 +14,6 @@ export const FoldButton = ({ isOpen, onToggle, children }: Props) => (
     onClick={onToggle}
   >
     <span>{children}</span>
-    <ChevronDown aria-hidden="true" className={isOpen ? 'rotate-180' : ''} />
+    <ChevronDown aria-hidden="true" className={`transition-[rotate] ${isOpen ? 'rotate-180' : ''}`} />
   </Button>
 );

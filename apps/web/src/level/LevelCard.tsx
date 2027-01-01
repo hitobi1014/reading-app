@@ -47,7 +47,7 @@ export const LevelCard = ({ level: { level, seenLevel, xp, nextXp, startXp, badg
         <details className="group">
           <summary className="flex min-h-12 cursor-pointer items-center justify-between text-muted-foreground outline-ring focus-visible:outline-3">
             XP를 얻는 방법
-            <ChevronDown aria-hidden="true" className="group-open:rotate-180" />
+            <ChevronDown aria-hidden="true" className="transition-[rotate] group-open:rotate-180" />
           </summary>
           <dl className="grid grid-cols-[1fr_auto] gap-y-2 tabular-nums">
             {[

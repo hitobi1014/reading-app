@@ -35,7 +35,7 @@ export const BadgeItem = ({ Icon, isEarned, title, detail, children }: Props) =>
       <Popover>
         <PopoverTrigger className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3 data-[state=open]:bg-accent/50">
           {content}
-          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground group-data-[state=open]:rotate-180" />
+          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-[rotate] group-data-[state=open]:rotate-180" />
         </PopoverTrigger>
         <PopoverContent aria-label={`${title} 배지 이력`} className="w-80 max-w-[calc(100vw-1rem)] p-4">
           {children}

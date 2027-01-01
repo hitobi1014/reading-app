@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pin } from 'lucide-react';
-import { FoldButton } from '@/components/FoldButton';
+import { FoldSection } from '@/components/FoldSection';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -121,12 +121,9 @@ export const DdayCard = ({ onNotice }: Props) => {
             ),
         )}
         {past.length > 0 && (
-          <>
-            <FoldButton isOpen={isPastShown} onToggle={() => setIsPastShown(!isPastShown)}>
-              지난 날 {past.length}개
-            </FoldButton>
-            {isPastShown && processList(past)}
-          </>
+          <FoldSection isOpen={isPastShown} onToggle={() => setIsPastShown(!isPastShown)} label={`지난 날 ${past.length}개`}>
+            {processList(past)}
+          </FoldSection>
         )}
       </CardContent>
       {isAdding && <DdayDialog pinnedCount={pinned.length} onClose={() => setIsAdding(false)} onSaved={handleChanged} />}

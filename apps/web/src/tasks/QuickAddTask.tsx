@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
+import { Fold } from '@/components/Fold';
 import { Button } from '@/components/ui/button';
 import { processSend } from '@/offline';
 import { GoalPicker } from './GoalPicker';
@@ -113,11 +114,11 @@ export const QuickAddTask = ({ date, onSaved }: Props) => {
           className="-ml-2 justify-self-start px-2 font-normal text-muted-foreground has-[>svg]:px-2"
           onClick={() => setIsOpen(!isOpen)}
         >
-          <ChevronDown aria-hidden="true" className={isOpen ? 'rotate-180' : ''} />
+          <ChevronDown aria-hidden="true" className={`transition-[rotate] ${isOpen ? 'rotate-180' : ''}`} />
           {isOpen ? '접기' : '반복, 태그, 프로젝트도 정하기'}
         </Button>
       )}
-      {isOpen && (
+      <Fold isOpen={isOpen}>
         <div className="flex min-w-0 flex-wrap gap-2">
           <RepeatPicker repeatRule={repeatRule} date={date} onChange={(value) => setOptions({ ...options, repeatRule: value })} />
           <TagPicker
@@ -134,7 +135,7 @@ export const QuickAddTask = ({ date, onSaved }: Props) => {
           />
           <PriorityPicker priority={priority} onChange={(value) => setOptions({ ...options, priority: value })} />
         </div>
-      )}
+      </Fold>
     </div>
   );
 };

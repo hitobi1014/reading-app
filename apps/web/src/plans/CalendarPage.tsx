@@ -12,6 +12,7 @@ import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { QuickAddTask } from '@/tasks/QuickAddTask';
 import { processDateText, processSavedText, processSendDone, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import { MonthPicker } from './MonthPicker';
 import { processDayDues } from './plan';
 import { PlanHeader } from './PlanHeader';
@@ -79,6 +80,7 @@ export const CalendarPage = () => {
   };
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
     const doneAt = isDone ? new Date().toISOString() : null;
     await processSaveTask(task, { doneAt }, () => processSendDone(task, doneAt));
@@ -174,7 +176,7 @@ export const CalendarPage = () => {
                   ))}
                 </ul>
               )}
-              {tasks.length > 0 && <TaskList tasks={tasks} onCheck={handleCheck} onSaved={handleSaved} />}
+              {tasks.length > 0 && <TaskList key={selected} tasks={tasks} onCheck={handleCheck} onSaved={handleSaved} />}
               {records.length > 0 && (
                 <div className="-mb-4 grid gap-2">
                   <h3 className="text-base font-bold">이날의 기록</h3>

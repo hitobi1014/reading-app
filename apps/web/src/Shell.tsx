@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router';
+import { processCrossFade } from '@/components/motion';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Me } from './App';
 import { QuickFeedback } from './feedback/QuickFeedback';
@@ -87,7 +88,8 @@ export const Shell = ({ me, children }: Props) => {
                 aria-label="메뉴 접기"
                 aria-pressed={isFolded}
                 aria-keyshortcuts="]"
-                onClick={handleFold}
+                // 키보드로 접을 때는 기다리지 않게 바로 바꾼다
+                onClick={({ detail }) => (detail ? processCrossFade(handleFold) : handleFold())}
                 className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
               >
                 <FoldIcon aria-hidden="true" className="size-5" />

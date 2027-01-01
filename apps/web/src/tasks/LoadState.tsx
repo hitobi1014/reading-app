@@ -22,5 +22,6 @@ export const LoadState = ({ name = '할 일을', isLoaded, isFailed, onRetry }: 
       </div>
     );
   }
-  return isLoaded ? null : <p className="text-muted-foreground">{name} 불러오는 중이에요</p>;
+  // 금방 불러오면 글자가 번쩍이지 않게 잠깐 기다렸다 보여 준다
+  return isLoaded ? null : <p className="animate-in fill-mode-backwards text-muted-foreground delay-200 fade-in">{name} 불러오는 중이에요</p>;
 };

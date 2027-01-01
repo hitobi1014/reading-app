@@ -26,13 +26,13 @@ import { RecentGrass } from './stats/RecentGrass';
 import { ActiveStudies } from './studies/ActiveStudies';
 import { StartCard } from './guide/StartCard';
 import { useStart } from './guide/useStart';
-import { FoldButton } from './components/FoldButton';
+import { FoldSection } from './components/FoldSection';
 import { useFold } from './components/useFold';
 import { AddTaskButton } from './tasks/AddTaskButton';
 import { LateTasksDialog } from './tasks/LateTasksDialog';
 import { LoadState } from './tasks/LoadState';
 import { Notice } from './tasks/Notice';
-import { processAddDays, processIsDoneToday, processToday, processWeekday } from './tasks/task';
+import { processAddDays, processIsDoneToday, processToday, processWeekday, type Task } from './tasks/task';
 import { TaskList } from './tasks/TaskList';
 import { useTasks } from './tasks/useTasks';
 import { TodayCompanion } from './TodayCompanion';
@@ -47,8 +47,8 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
 const shortDateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
 
 export const TodayPage = () => {
-  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
-  const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
+  const { tasks, heldIds, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
+  const { habits, heldIds: heldHabitIds, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 할 일이나 습관을 체크하면 집중할 목표의 숫자도 바뀐다
   const { plan, isFailed: isPlanFailed, processLoad: processLoadPlan } = usePlan('week', processThisWeek(), [tasks, habits]);
   const [params, setParams] = useSearchParams();
@@ -68,18 +68,20 @@ export const TodayPage = () => {
   const [isDoneShown, setIsDoneShown] = useFold('isTodayDoneShown', false);
   const [isSorting, setIsSorting] = useState(false);
   const today = processToday();
-  const late = tasks?.filter(({ date, doneAt }) => date && date < today && !doneAt) ?? [];
+  // 방금 체크한 것은 표시가 그려지는 동안 남은 일로 둔다
+  const processIsOpen = ({ id, doneAt }: Pick<Task, 'id' | 'doneAt'>) => !doneAt || heldIds.includes(id);
+  const late = tasks?.filter(({ id, date, doneAt }) => date && date < today && processIsOpen({ id, doneAt })) ?? [];
   // 날짜와 상관없이 오늘 끝낸 일은 오늘 한 일이다
   const todayTasks = tasks?.filter((task) => task.date === today || processIsDoneToday(task)) ?? [];
-  const openTasks = todayTasks.filter(({ doneAt }) => !doneAt);
-  const doneTasks = todayTasks.filter(({ doneAt }) => doneAt);
+  const openTasks = todayTasks.filter((task) => processIsOpen(task) && !late.includes(task));
+  const doneTasks = todayTasks.filter((task) => !processIsOpen(task));
   const laterCount = tasks?.filter(({ date, doneAt }) => (!date || date > today) && !doneAt).length;
   const habitDate = isYesterday ? processAddDays(today, -1) : today;
   const activeHabits = habits?.filter((habit) => !habit.isPaused && processIsActive(habit, habitDate)) ?? [];
   // 쉬는 날에 한 것도 보여 준다
   const dueHabits = activeHabits.filter((habit) => processIsDue(habit, habitDate) || processLog(habit, habitDate));
-  const openHabits = dueHabits.filter((habit) => !processLog(habit, habitDate)?.isDone);
-  const doneHabits = dueHabits.filter((habit) => processLog(habit, habitDate)?.isDone);
+  const openHabits = dueHabits.filter((habit) => !processLog(habit, habitDate)?.isDone || heldHabitIds.includes(habit.id));
+  const doneHabits = dueHabits.filter((habit) => !openHabits.includes(habit));
   const restHabits = activeHabits.filter((habit) => !dueHabits.includes(habit));
   const hasOwnHabit = !!habits?.some(({ isReading }) => !isReading);
 
@@ -169,8 +171,8 @@ export const TodayPage = () => {
               </CardHeader>
               <CardContent>
                 <LoadState isLoaded={!!tasks} isFailed={isFailed} onRetry={processLoad} />
-                {openTasks.length > 0 && (
-                  <TaskList tasks={openTasks} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                {tasks && (
+                  <TaskList tasks={openTasks} isDoneDayHidden onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
                 )}
                 {tasks && !openTasks.length && (
                   <p className="text-muted-foreground">
@@ -178,12 +180,13 @@ export const TodayPage = () => {
                   </p>
                 )}
                 {doneTasks.length > 0 && (
-                  <>
-                    <FoldButton isOpen={isDoneShown} onToggle={() => setIsDoneShown(!isDoneShown)}>
-                      오늘 완료한 할 일 {doneTasks.length}개
-                    </FoldButton>
-                    {isDoneShown && <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />}
-                  </>
+                  <FoldSection
+                    isOpen={isDoneShown}
+                    onToggle={() => setIsDoneShown(!isDoneShown)}
+                    label={`오늘 완료한 할 일 ${doneTasks.length}개`}
+                  >
+                    <TaskList tasks={doneTasks} isDoneDayHidden onCheck={handleCheck} onSaved={handleSaved} />
+                  </FoldSection>
                 )}
                 <Link to="/tasks" onClick={() => scrollTo(0, 0)} className={CARD_LINK_CLASS}>
                   나중에 할 일{!!laterCount && ` ${laterCount}개`}, 완료한 할 일
@@ -242,8 +245,8 @@ export const TodayPage = () => {
               </CardHeader>
               <CardContent>
                 <LoadState name="습관을" isLoaded={!!habits} isFailed={isHabitFailed} onRetry={processLoadHabits} />
-                {openHabits.length > 0 && (
-                  <HabitList habits={openHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
+                {habits && (
+                  <HabitList key={habitDate} habits={openHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
                 )}
                 {!!habits?.length && !dueHabits.length && (
                   <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관이 없어요.</p>
@@ -252,24 +255,22 @@ export const TodayPage = () => {
                   <p className="text-muted-foreground">{isYesterday ? '어제' : '오늘'} 할 습관을 모두 해냈어요.</p>
                 )}
                 {doneHabits.length > 0 && (
-                  <>
-                    <FoldButton isOpen={isHabitDoneShown} onToggle={() => setIsHabitDoneShown(!isHabitDoneShown)}>
-                      {isYesterday ? '어제' : '오늘'} 해낸 습관 {doneHabits.length}개
-                    </FoldButton>
-                    {isHabitDoneShown && (
-                      <HabitList habits={doneHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
-                    )}
-                  </>
+                  <FoldSection
+                    isOpen={isHabitDoneShown}
+                    onToggle={() => setIsHabitDoneShown(!isHabitDoneShown)}
+                    label={`${isYesterday ? '어제' : '오늘'} 해낸 습관 ${doneHabits.length}개`}
+                  >
+                    <HabitList habits={doneHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
+                  </FoldSection>
                 )}
                 {restHabits.length > 0 && (
-                  <>
-                    <FoldButton isOpen={isRestShown} onToggle={() => setIsRestShown(!isRestShown)}>
-                      {isYesterday ? '어제' : '오늘'} 쉬는 습관 {restHabits.length}개
-                    </FoldButton>
-                    {isRestShown && (
-                      <HabitList habits={restHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
-                    )}
-                  </>
+                  <FoldSection
+                    isOpen={isRestShown}
+                    onToggle={() => setIsRestShown(!isRestShown)}
+                    label={`${isYesterday ? '어제' : '오늘'} 쉬는 습관 ${restHabits.length}개`}
+                  >
+                    <HabitList habits={restHabits} back={{ to: '/', label: '홈' }} date={habitDate} onLog={handleLog} />
+                  </FoldSection>
                 )}
                 {habits && !hasOwnHabit && (
                   <p className="text-muted-foreground">운동이나 악기 연습처럼 이어 가고 싶은 일을 추가해 보세요.</p>

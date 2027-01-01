@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Pencil, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Fold } from '@/components/Fold';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -150,10 +151,10 @@ export const CareerPage = () => {
                           <span className="min-w-20 text-right text-sm">{processMonthsText(months)}</span>
                           <ChevronDown
                             aria-hidden="true"
-                            className={`size-4 text-muted-foreground ${isOpen ? 'rotate-180' : ''}`}
+                            className={`size-4 text-muted-foreground transition-[rotate] ${isOpen ? 'rotate-180' : ''}`}
                           />
                         </button>
-                        {isOpen && (
+                        <Fold isOpen={isOpen}>
                           <ul className="grid pb-2 pl-4">
                             {careers.flatMap((career) =>
                               career.works
@@ -174,7 +175,7 @@ export const CareerPage = () => {
                                 )),
                             )}
                           </ul>
-                        )}
+                        </Fold>
                       </li>
                     );
                   })}

@@ -1,3 +1,5 @@
+import { processShake } from './motion';
+
 type Props = {
   /** 입력 칸의 aria-describedby와 잇는다 */
   id: string;
@@ -16,10 +18,11 @@ export const FieldError = ({ id, text }: Props) => (
  * 창이 열려 있으면 뒤 화면은 aria-hidden이라 건너뛴다
  */
 export const processFocusMissing = () =>
-  requestAnimationFrame(() =>
-    document
-      .querySelector<HTMLElement>(
-        ':is(input, textarea, [role=textbox])[aria-invalid="true"]:not([aria-hidden="true"] *)',
-      )
-      ?.focus(),
-  );
+  requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLElement>(
+      ':is(input, textarea, [role=textbox])[aria-invalid="true"]:not([aria-hidden="true"] *)',
+    );
+    if (!field) return;
+    field.focus();
+    processShake(field);
+  });

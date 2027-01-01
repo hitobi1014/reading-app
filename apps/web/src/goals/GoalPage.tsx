@@ -5,6 +5,7 @@ import { BodyLogs } from '@/body/BodyLogs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useHeld } from '@/components/useHeld';
 import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
 import { HabitList } from '@/habits/HabitList';
@@ -17,6 +18,7 @@ import { processPendingTasks, processSendDone, processToday, type Task } from '@
 import { GoalStudies } from '@/studies/GoalStudies';
 import { processQuotaText } from '@/studies/study';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import {
   type GoalDetail,
   processGoalLabel,
@@ -50,6 +52,7 @@ export const GoalPage = () => {
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
   // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
+  const { heldIds, handleHold } = useHeld();
   const lastRequest = useRef(0);
 
   const processLoad = async () => {
@@ -70,6 +73,10 @@ export const GoalPage = () => {
   }, [id]);
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) {
+      handleHold(task.id);
+      processVibrate('check');
+    }
     const request = ++lastRequest.current;
     const doneAt = isDone ? new Date().toISOString() : null;
     setGoal(
@@ -109,10 +116,11 @@ export const GoalPage = () => {
   const goalHabits = habits?.filter((habit) => habit.goal?.id === id && !processIsEnded(habit)) ?? [];
   const label = goal && processGoalLabel(goal);
   const open = goal?.tasks.filter(({ doneAt }) => !doneAt) ?? [];
-  const done = goal?.tasks.filter(({ doneAt }) => doneAt) ?? [];
   // 중간 목표에 묶은 할 일은 그 아래에 보여 주므로 따로 모은 목록에서는 뺀다
-  const looseOpen = open.filter(({ milestone }) => !milestone);
-  const looseDone = done.filter(({ milestone }) => !milestone);
+  const loose = goal?.tasks.filter(({ milestone }) => !milestone) ?? [];
+  // 방금 체크한 것은 표시가 그려지는 동안 남은 일로 둔다
+  const looseOpen = loose.filter(({ id, doneAt }) => !doneAt || heldIds.includes(id));
+  const looseDone = loose.filter((task) => !looseOpen.includes(task));
   // 날짜가 빠른 중간 목표의 할 일부터 권한다
   const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
@@ -267,9 +275,8 @@ export const GoalPage = () => {
                   <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
                 </CardHeader>
                 <CardContent>
-                  {looseOpen.length > 0 ? (
-                    <TaskList tasks={looseOpen} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
-                  ) : (
+                  <TaskList tasks={looseOpen} isDoneDayHidden hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+                  {!looseOpen.length && (
                     <p className="text-muted-foreground">
                       {goal.tasks.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
                     </p>

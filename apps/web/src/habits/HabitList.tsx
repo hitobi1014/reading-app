@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BookOpen, Check, ChevronRight, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { MotionRow, useMotionRows } from '@/components/MotionRow';
 import { processLongDate, processValueText } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
 import {
@@ -25,9 +26,20 @@ type Props = {
   onLog?: (habit: Habit, date: string, log?: { amount: number | null; note?: string }) => void;
 };
 
+/** 바뀔 때만 새 값이 아래에서 올라온다 */
+const ChangedText = ({ text }: { text: string }) => {
+  const first = useRef(text);
+  return (
+    <span key={text} className={text === first.current ? '' : 'inline-block animate-in duration-140 ease-out fade-in slide-in-from-bottom-2'}>
+      {text}
+    </span>
+  );
+};
+
 export const HabitList = ({ habits, back, date, onLog }: Props) => {
   const [counting, setCounting] = useState<Habit | null>(null);
   const today = processToday();
+  const { rows, handleLeft } = useMotionRows(habits);
 
   const processSubText = (habit: Habit, count: number) => {
     const { startOn, durationDays, doneCount, isPaused, weekTarget, streakWeeks } = habit;
@@ -42,8 +54,8 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
 
   return (
     <>
-      <ul className={LIST_CLASS}>
-        {habits.map((habit) => {
+      <ul className={`${LIST_CLASS} empty:hidden`}>
+        {rows.map(({ item: habit, motion }) => {
           const { id, title, isReading, dailyAmount, unit, step, isPaused, weekTarget } = habit;
           const count = processWeekCount(habit);
           // 쉬는 중이거나 하는 기간이 아니면 체크 칸을 보이지 않는다
@@ -51,7 +63,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
           const log = logDate ? processLog(habit, logDate) : undefined;
           const isDone = !!log?.isDone;
           return (
-            <li key={id} className="flex">
+            <MotionRow key={id} motion={motion} onLeft={() => handleLeft(id)} className="flex">
               {logDate && isReading && (
                 <span className="grid w-13 shrink-0 place-items-center">
                   {isDone ? (
@@ -87,9 +99,10 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                 >
                   <span
                     aria-hidden="true"
-                    className={`grid size-6 place-items-center rounded-sm ${isDone ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary'}`}
+                    className={`grid size-6 place-items-center rounded-sm border border-primary transition-colors *:col-start-1 *:row-start-1 *:transition-[scale,opacity] motion-reduce:*:transition-opacity ${isDone ? 'bg-primary text-primary-foreground' : 'text-primary'}`}
                   >
-                    {isDone ? <Check className="size-5" /> : <Plus className="size-4" />}
+                    <Check className={`size-5 ease-spring duration-260 ${isDone ? '' : 'scale-50 opacity-0'}`} />
+                    <Plus className={`size-4 ${isDone ? 'scale-50 opacity-0' : ''}`} />
                   </span>
                 </button>
               )}
@@ -102,12 +115,11 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                 <span className="wrap-anywhere">{title}</span>
                 <span className="text-sm text-muted-foreground">{processSubText(habit, count)}</span>
                 {weekTarget > 0 && !isPaused && !processIsEnded(habit) && habit.startOn <= today && (
-                  <span aria-hidden="true" className="mt-1 flex gap-1">
+                  <span aria-hidden="true" data-full={count >= weekTarget} className="week-cells mt-1 flex gap-1">
                     {Array.from({ length: weekTarget }, (_, index) => (
-                      <span
-                        key={index}
-                        className={`h-2 flex-1 rounded-sm transition-colors ${index < count ? 'bg-primary' : 'bg-muted'}`}
-                      />
+                      <span key={index} className="h-2 flex-1 overflow-hidden rounded-sm bg-muted">
+                        <span data-filled={index < count} className="week-cell" />
+                      </span>
                     ))}
                   </span>
                 )}
@@ -120,10 +132,10 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                   onClick={() => setCounting(habit)}
                   className="min-w-14 max-w-28 shrink-0 px-3 text-right font-semibold tabular-nums underline decoration-muted-foreground/50 underline-offset-4 wrap-anywhere outline-ring focus-visible:outline-3"
                 >
-                  {processAmountText(habit, log?.amount ?? 0)}
+                  <ChangedText text={processAmountText(habit, log?.amount ?? 0)} />
                 </button>
               )}
-            </li>
+            </MotionRow>
           );
         })}
       </ul>

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, Clock, Flag, GripVertical, Target } from 'lucide-react';
+import { Fold } from '@/components/Fold';
+import { MotionRow } from '@/components/MotionRow';
 import { GoalName } from '@/goals/GoalName';
 import {
   MANY_POSTPONES,
@@ -17,7 +19,7 @@ import {
   type Task,
 } from './task';
 
-type Props = {
+type Props = Pick<ComponentProps<typeof MotionRow>, 'motion' | 'onLeft'> & {
   task: Task;
   hasDate?: boolean;
   isGoalHidden?: boolean;
@@ -29,7 +31,7 @@ type Props = {
   onSaved: (text: string) => void;
 };
 
-export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove, onCheck, onEdit, onSaved }: Props) => {
+export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, motion, onLeft, canMove, onCheck, onEdit, onSaved }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   /** 저장하는 동안 미리 보여 줄 체크리스트 */
   const [saving, setSaving] = useState<ChecklistItem[] | null>(null);
@@ -57,10 +59,15 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
   useEffect(() => setSaving(null), [task.checklist]);
 
   return (
-    <li
+    <MotionRow
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`bg-card ${isDragging ? 'relative z-10 shadow-md' : ''}`}
+      motion={motion}
+      onLeft={onLeft}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: [transition, 'scale 150ms', 'box-shadow 150ms'].filter(Boolean).join(', '),
+      }}
+      className={`bg-card ${isDragging ? 'relative z-10 shadow-md motion-safe:scale-102' : ''}`}
     >
       <div className="flex">
         <label className="grid w-13 shrink-0 cursor-pointer place-items-center">
@@ -78,7 +85,11 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
           onClick={onEdit}
           className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left outline-ring focus-visible:outline-3"
         >
-          <span className={`line-clamp-2 wrap-anywhere ${task.doneAt ? 'text-muted-foreground line-through' : ''}`}>{task.title}</span>
+          <span className="line-clamp-2 wrap-anywhere">
+            <span data-done={!!task.doneAt} className="strike">
+              {task.title}
+            </span>
+          </span>
           {/* truncate는 줄을 바꾸지 않아 글자 길이만큼 화면을 넓힌다 */}
           {task.description && (
             <span className="line-clamp-1 break-all text-sm text-muted-foreground">{processFirstLine(task.description)}</span>
@@ -123,7 +134,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
             className="flex min-w-12 shrink-0 items-center justify-center gap-1 px-2 text-sm text-muted-foreground tabular-nums outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
           >
             {doneCount}/{checklist.length}
-            <ChevronDown aria-hidden="true" className={`size-4 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown aria-hidden="true" className={`size-4 transition-[rotate] ${isOpen ? 'rotate-180' : ''}`} />
           </button>
         )}
         {canMove && (
@@ -140,7 +151,7 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
           </button>
         )}
       </div>
-      {isOpen && checklist.length > 0 && (
+      <Fold isOpen={isOpen && checklist.length > 0}>
         <ul aria-label={`${task.title} 체크리스트`} className="pb-2 pl-13">
           {checklist.map((item, index) => (
             <li key={index}>
@@ -151,14 +162,16 @@ export const TaskRow = ({ task, hasDate, isGoalHidden, isDoneDayHidden, canMove,
                   onChange={() => !saving && handleItem(index)}
                   className="size-5 shrink-0 cursor-pointer"
                 />
-                <span className={`min-w-0 wrap-anywhere ${item.isDone ? 'text-muted-foreground line-through' : ''}`}>
-                  {item.title}
+                <span className="min-w-0 wrap-anywhere">
+                  <span data-done={item.isDone} className="strike">
+                    {item.title}
+                  </span>
                 </span>
               </label>
             </li>
           ))}
         </ul>
-      )}
-    </li>
+      </Fold>
+    </MotionRow>
   );
 };

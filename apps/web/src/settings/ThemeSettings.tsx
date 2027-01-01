@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
+import { processCrossFade } from '@/components/motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processSetFeedbackButton, useIsFeedbackButtonShown } from '@/feedback/feedbackButton';
+import { canVibrate, processSetVibration, processVibrate, useIsVibrationOn } from '@/vibration';
 
 export type Theme = {
   themeColor: 'GREEN' | 'BLUE' | 'VIOLET';
@@ -27,11 +29,12 @@ type Props = { theme: Theme; onChange: (change: Partial<Theme>) => void };
 
 export const ThemeSettings = ({ theme, onChange }: Props) => {
   const [message, setMessage] = useState('');
+  const isVibrationOn = useIsVibrationOn();
   const isFeedbackButtonShown = useIsFeedbackButtonShown();
 
   const handleChange = async (change: Partial<Theme>) => {
     // 고른 값을 바로 보여 주고, 저장하지 못하면 되돌린다
-    onChange(change);
+    processCrossFade(() => onChange(change));
     setMessage('');
     const response = await fetch('/api/me', {
       method: 'PATCH',
@@ -98,6 +101,23 @@ export const ThemeSettings = ({ theme, onChange }: Props) => {
             </span>
           </span>
         </label>
+        {canVibrate && (
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 md:hidden">
+            <input
+              type="checkbox"
+              checked={isVibrationOn}
+              onChange={(event) => {
+                processSetVibration(event.target.checked);
+                processVibrate('check');
+              }}
+              className="size-6 shrink-0"
+            />
+            <span>
+              누를 때 진동
+              <span className="block text-sm text-muted-foreground">할 일이나 습관을 체크하면 짧게 울려요.</span>
+            </span>
+          </label>
+        )}
         <p role="alert" className="text-destructive empty:hidden">
           {message}
         </p>

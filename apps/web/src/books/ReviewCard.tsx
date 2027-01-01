@@ -35,7 +35,7 @@ export const ReviewCard = ({ book: { rating, shortReview, longReview }, onEdit }
           <details className="group">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-muted-foreground outline-ring focus-visible:outline-3 [&::-webkit-details-marker]:hidden">
               긴 후기
-              <ChevronDown aria-hidden="true" className="group-open:rotate-180" />
+              <ChevronDown aria-hidden="true" className="transition-[rotate] group-open:rotate-180" />
             </summary>
             {/* 편집기는 처음 받은 내용만 쓰므로, 고치면 새로 만든다 */}
             <LazyDescriptionField key={longReview} name="긴 후기" description={longReview} />

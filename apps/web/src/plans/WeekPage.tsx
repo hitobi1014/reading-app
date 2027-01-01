@@ -15,6 +15,7 @@ import {
   WEEKDAYS,
 } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import { FocusDialog } from './FocusDialog';
 import { FocusList } from './FocusList';
 import { MAX_FOCUS_COUNT, processMonday, processMonthDay, processSummary, processThisWeek } from './plan';
@@ -42,6 +43,7 @@ export const WeekPage = () => {
   const handleMove = (week: string) => setParams(week === thisWeek ? {} : { week }, { replace: true });
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     const request = ++lastRequest.current;
     const doneAt = isDone ? new Date().toISOString() : null;
     setPlan(

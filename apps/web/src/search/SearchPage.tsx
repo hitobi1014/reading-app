@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { Study } from '@/studies/study';
 import { StudyCover } from '@/studies/StudyCover';
+import { processVibrate } from '@/vibration';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processSendDone, type Task } from '@/tasks/task';
@@ -61,6 +62,7 @@ export const SearchPage = () => {
   }, [text]);
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     const doneAt = isDone ? (task.doneAt ?? new Date().toISOString()) : null;
     setResults(
       (current) =>
@@ -105,6 +107,7 @@ export const SearchPage = () => {
               <TaskList
                 tasks={results.tasks}
                 hasDate
+                isStill
                 onCheck={handleCheck}
                 onSaved={(saved) => {
                   setNotice({ text: saved });

@@ -24,8 +24,11 @@ const SortableRow = ({ item, order, canMove, to, back, children }: RowProps) => 
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex bg-card ${isDragging ? 'relative z-10 shadow-md' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: [transition, 'scale 150ms', 'box-shadow 150ms'].filter(Boolean).join(', '),
+      }}
+      className={`flex bg-card ${isDragging ? 'relative z-10 shadow-md motion-safe:scale-102' : ''}`}
     >
       <Link
         to={to}

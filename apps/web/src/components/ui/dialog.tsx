@@ -2,7 +2,9 @@ import * as React from "react"
 import { cn } from "cn"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
+import { useComposedRefs } from "radix-ui/internal"
 
+import { processExit } from "@/components/motion"
 import { Button } from "@/components/ui/button"
 
 function Dialog({
@@ -30,14 +32,22 @@ function DialogClose({
 }
 
 function DialogOverlay({
+  ref,
   className,
+  hasMotion = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+}: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
+  hasMotion?: boolean
+}) {
+  // Portal이 넘겨준 ref를 덮어쓰지 않게 합친다
+  const composedRef = useComposedRefs(ref, hasMotion ? processExit : null)
   return (
     <DialogPrimitive.Overlay
+      ref={composedRef}
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-black/50 duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        !hasMotion && "animate-none!",
         className
       )}
       {...props}
@@ -49,17 +59,22 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  hasMotion = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** 키보드로 자주 여닫아 바로 나타나야 하는 창이면 false */
+  hasMotion?: boolean
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay hasMotion={hasMotion} />
       <DialogPrimitive.Content
+        ref={hasMotion ? processExit : undefined}
         data-slot="dialog-content"
         className={cn(
           "fixed top-4 left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] gap-4 overflow-y-auto rounded-lg border bg-background p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:top-16 sm:max-h-[calc(100dvh-5rem)] sm:max-w-lg",
+          !hasMotion && "animate-none!",
           className
         )}
         {...props}
