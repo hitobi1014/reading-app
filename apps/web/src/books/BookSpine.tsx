@@ -17,7 +17,7 @@ export const BookSpine = ({ title, coverUrl, total, progressUnit }: Book) => {
   const pages = total ? total * PAGE_RATES[progressUnit] : 300;
 
   return (
-    <span className="relative flex h-full items-end">
+    <span data-cover className="relative flex h-full items-end">
       {goodsId && (
         <img
           src={`https://image.yes24.com/goods/${goodsId}/SIDE/L`}

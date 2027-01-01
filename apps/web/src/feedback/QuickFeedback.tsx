@@ -54,6 +54,7 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
 
   const handleClose = () => onOpenChange(false);
 
+  const isWide = matchMedia('(min-width: 48rem)').matches;
   const closeButton = (
     <Button type="button" variant="ghost" size="icon" aria-label="닫기" className="-my-2 -mr-3 size-12" onClick={handleClose}>
       <X aria-hidden="true" />
@@ -63,7 +64,8 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
     <FeedbackForm
       page={processPageName(pathname)}
       draft={draft}
-      autoFocus
+      // 폰에서는 창이 올라오는 중에 키보드까지 떠서 튀지 않게, 쓰는 칸을 누를 때 키보드를 띄운다
+      autoFocus={isWide}
       onChange={setDraft}
       onSent={() => {
         setDraft(EMPTY_DRAFT);
@@ -87,7 +89,7 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
           의견
         </button>
       )}
-      {matchMedia('(min-width: 48rem)').matches ? (
+      {isWide ? (
         <Popover open={isOpen} onOpenChange={onOpenChange}>
           <PopoverAnchor virtualRef={menu as RefObject<HTMLButtonElement>} />
           <PopoverContent
@@ -111,7 +113,7 @@ export const QuickFeedback = ({ menu, isOpen, onOpenChange }: Props) => {
         </Popover>
       ) : (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-          <SheetContent aria-describedby={undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
+          <SheetContent aria-describedby={undefined}>
             <div className="flex items-center justify-between">
               <SheetTitle>의견 보내기</SheetTitle>
               {closeButton}
