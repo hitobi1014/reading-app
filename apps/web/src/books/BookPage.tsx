@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ExternalLink, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import {
 import { BookCover } from './BookCover';
 import { BookDeleteButton } from './BookDeleteButton';
 import { BookDialog } from './BookDialog';
+import { type Finish, FinishReview } from './FinishReview';
 import { LogSheet } from './LogSheet';
 import { Notes } from './Notes';
 import { ProgressCard } from './ProgressCard';
@@ -41,7 +42,8 @@ export const BookPage = () => {
   /** 열려 있는 진행도 창. 고칠 기록이 있으면 그 기록 */
   const [logging, setLogging] = useState<{ log?: ReadingLog } | null>(null);
   /** 열려 있는 후기 창. 방금 완독했으면 후기 없이 닫을 때 보여 줄 알림이 있다 */
-  const [reviewing, setReviewing] = useState<{ notice?: NoticeContent } | null>(null);
+  const [reviewing, setReviewing] = useState<{ notice?: NoticeContent; finish?: Finish } | null>(null);
+  const cover = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
   const processLoad = async () => {
@@ -69,8 +71,8 @@ export const BookPage = () => {
     void processLoad();
   };
 
-  const handleFinished = (content: NoticeContent) => {
-    setReviewing({ notice: content });
+  const handleFinished = (content: NoticeContent, canReview = true) => {
+    setReviewing({ notice: content, finish: { from: cover.current?.firstElementChild?.getBoundingClientRect(), canReview } });
     void processLoad();
   };
 
@@ -106,6 +108,17 @@ export const BookPage = () => {
     navigate(`/library/${newId}`, { state: location.state });
   };
 
+  const reviewProps = {
+    onClose: () => {
+      setReviewing(null);
+      if (reviewing?.notice) setNotice(reviewing.notice);
+    },
+    onSaved: (content: NoticeContent) => {
+      setReviewing(null);
+      handleChanged(content);
+    },
+  };
+
   const shownBook = isMissing ? null : book;
   const isLastRound = shownBook?.rounds.at(-1)?.id === shownBook?.id;
   return (
@@ -131,7 +144,7 @@ export const BookPage = () => {
       )}
       {shownBook && (
         <>
-          <div className="flex gap-4">
+          <div ref={cover} className="flex gap-4">
             <BookCover title={shownBook.title} coverUrl={shownBook.coverUrl} className="w-28 self-start sm:w-36" />
             <div className="grid min-w-0 content-start gap-1">
               <h1 className="text-2xl leading-snug wrap-anywhere">{shownBook.title}</h1>
@@ -242,20 +255,8 @@ export const BookPage = () => {
           onFinished={handleFinished}
         />
       )}
-      {reviewing && shownBook && (
-        <ReviewSheet
-          book={shownBook}
-          isJustFinished={!!reviewing.notice}
-          onClose={() => {
-            setReviewing(null);
-            if (reviewing.notice) setNotice(reviewing.notice);
-          }}
-          onSaved={(content) => {
-            setReviewing(null);
-            handleChanged(content);
-          }}
-        />
-      )}
+      {reviewing?.finish && shownBook && <FinishReview finish={reviewing.finish} hasShelf {...reviewProps} book={shownBook} />}
+      {reviewing && !reviewing.finish && shownBook && <ReviewSheet isJustFinished={false} {...reviewProps} book={shownBook} />}
       <Notice notice={notice} onClose={() => setNotice(null)} />
     </div>
   );

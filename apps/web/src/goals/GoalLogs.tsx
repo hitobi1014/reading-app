@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processAddDays, processToday } from '@/tasks/task';
+import { processVibrate } from '@/vibration';
 import { type GoalDetail, processGoalRequest, processLongDate, processNumber, processValueText } from './goal';
 
 type Props = {
@@ -50,6 +51,7 @@ export const GoalLogs = ({ goal: { id, unit, currentValue, logs }, onChanged }: 
     if (value === null || isFuture || isTypingDate || isSending) return;
     setIsSending(true);
     if (await processSave(date, value)) {
+      processVibrate('check');
       setText('');
       setIsTried(false);
       setDate(processToday());

@@ -115,7 +115,7 @@ export const HabitList = ({ habits, back, date, onLog }: Props) => {
                 <span className="wrap-anywhere">{title}</span>
                 <span className="text-sm text-muted-foreground">{processSubText(habit, count)}</span>
                 {weekTarget > 0 && !isPaused && !processIsEnded(habit) && habit.startOn <= today && (
-                  <span aria-hidden="true" data-full={count >= weekTarget} className="week-cells mt-1 flex gap-1">
+                  <span aria-hidden="true" data-full={count >= weekTarget} className="shine mt-1 flex gap-1">
                     {Array.from({ length: weekTarget }, (_, index) => (
                       <span key={index} className="h-2 flex-1 overflow-hidden rounded-sm bg-muted">
                         <span data-filled={index < count} className="week-cell" />

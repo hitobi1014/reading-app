@@ -10,6 +10,7 @@ import { PENDING_TEXT, processCancel, processSend } from '@/offline';
 import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
+import { processVibrate } from '@/vibration';
 import { MAX_TOTAL, processCount, processLink, processRangeText, processStudyRequest, STUDY_STATUSES, type Study, type StudyLog } from './study';
 
 type Props = {
@@ -93,8 +94,10 @@ export const StudyLogSheet = ({ study, log, onClose, onChanged }: Props) => {
     if (response?.ok) {
       const isPending = response.status === 202;
       const id: string | undefined = isPending || (!log && !isEmpty) ? (await response.json()).id : undefined;
+      processVibrate('check');
       onClose();
       return onChanged({
+        hasRaccoon: status === 'DONE',
         text: isPending ? `${notice} ${PENDING_TEXT}` : notice,
         onUndo: log ? undefined : () => handleUndo(isEmpty ? undefined : id, isPending ? id : undefined),
       });

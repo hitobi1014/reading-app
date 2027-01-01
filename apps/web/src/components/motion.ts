@@ -1,11 +1,13 @@
 import { flushSync } from 'react-dom';
 
 /** 자리를 옮기거나 접히는 움직임. index.css의 --ease-in-out과 같다 */
-const EASE_IN_OUT = 'cubic-bezier(.77, 0, .175, 1)';
+export const EASE_IN_OUT = 'cubic-bezier(.77, 0, .175, 1)';
+/** 나타나거나 나아가는 움직임. index.css의 --ease-out과 같다 */
+export const EASE_OUT = 'cubic-bezier(.23, 1, .32, 1)';
 const FOLD_MS = 240;
 
 /** 기기에서 움직임 줄이기를 켰는지 */
-const processIsCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const processIsCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 높이를 벌리거나 접는다. 움직임을 줄인 기기에서는 흐려지기만 한다 */
 export const processFoldMotion = (element: HTMLElement, isOpening: boolean) => {

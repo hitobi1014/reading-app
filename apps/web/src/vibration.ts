@@ -21,7 +21,7 @@ export const processSetVibration = (isOn: boolean) => {
 /** 아이폰처럼 지원하지 않는 기기에는 없다 */
 export const canVibrate = 'vibrate' in navigator;
 
-const PATTERNS = { check: 10, add: 8, goal: [12, 50, 24] };
+const PATTERNS = { check: 10, add: 8, finish: 20, goal: [12, 50, 24] };
 
 export const processVibrate = (kind: keyof typeof PATTERNS) => {
   if (canVibrate && processIsOn()) navigator.vibrate(PATTERNS[kind]);

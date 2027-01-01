@@ -46,7 +46,7 @@ export const UPDATES: Update[] = [
     id: 'motion',
     version: '2027.01.01.2',
     kind: 'IMPROVEMENT',
-    title: '체크하면 책이 떨어지고, 창과 목록이 부드럽게 움직여요',
+    title: '체크하면 책이 쌓이고, 읽은 만큼 막대가 나아가요',
     content: motion,
   },
   {

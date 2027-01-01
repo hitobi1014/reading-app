@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Target } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
+import { CountUp } from '@/components/CountUp';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,8 +52,8 @@ export const GoalPage = () => {
   const [asking, setAsking] = useState<'COMPLETE' | 'MEASURE' | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
-  // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
   const { heldIds, handleHold } = useHeld();
+  // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
 
   const processLoad = async () => {
@@ -89,14 +90,14 @@ export const GoalPage = () => {
     if (request === lastRequest.current) await processLoad();
   };
 
-  const processPatch = async (body: object, text: string) => {
+  const processPatch = async (body: object, text: string, hasRaccoon = false) => {
     setAsking(null);
     const response = await processGoalRequest('PATCH', `/${id}`, body);
-    setNotice({ text: response?.ok ? text : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
+    setNotice(response?.ok ? { text, hasRaccoon } : { text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     if (response?.ok) await processLoad();
   };
 
-  const handleComplete = () => processPatch({ status: 'DONE' }, '프로젝트를 완료했어요.');
+  const handleComplete = () => processPatch({ status: 'DONE' }, '프로젝트를 완료했어요.', true);
 
   const handleSaved = (text: string) => {
     setNotice({ text });
@@ -202,7 +203,9 @@ export const GoalPage = () => {
               {goal.percent === null ? (
                 <strong className="text-lg">{processEmptyText()}</strong>
               ) : (
-                <strong className="text-5xl leading-none tabular-nums">{goal.percent}%</strong>
+                <strong className="text-5xl leading-none tabular-nums">
+                  <CountUp value={goal.percent} />%
+                </strong>
               )}
               <span className="-mr-3.5 flex shrink-0 items-center">
                 {label && <span className={`font-semibold ${label.color}`}>{label.label}</span>}

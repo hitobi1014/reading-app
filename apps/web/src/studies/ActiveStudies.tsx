@@ -49,6 +49,7 @@ export const ActiveStudies = ({ logRequest, onNotice }: Props) => {
     if (!response?.ok) return onNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     handleChanged({
       text: '공부를 끝냈어요!',
+      hasRaccoon: true,
       onUndo: async () => {
         const undone = await processStudyRequest('PATCH', `/${id}`, { status: 'ACTIVE', startOn });
         handleChanged({ text: undone?.ok ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });

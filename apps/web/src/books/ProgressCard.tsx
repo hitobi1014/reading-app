@@ -1,4 +1,5 @@
 import { Pencil } from 'lucide-react';
+import { CountUp } from '@/components/CountUp';
 import { type BookDetail, POSITION_UNITS, processLimit, processPercent } from './book';
 import { ProgressBar } from './ProgressBar';
 
@@ -16,10 +17,13 @@ export const ProgressCard = ({ book, onOpen }: Props) => {
   const content = (
     <>
       <span className="flex items-baseline justify-between gap-3">
-        <strong className="text-3xl tabular-nums">{percent === null ? `${book.position}${unit}` : `${percent}%`}</strong>
+        <strong className="text-3xl tabular-nums">
+          <CountUp value={percent ?? book.position} />
+          {percent === null ? unit : '%'}
+        </strong>
         {percent !== null && book.progressUnit !== 'PERCENT' && (
           <span className="text-muted-foreground tabular-nums">
-            {book.position} / {limit}
+            <CountUp value={book.position} /> / {limit}
             {unit}
           </span>
         )}

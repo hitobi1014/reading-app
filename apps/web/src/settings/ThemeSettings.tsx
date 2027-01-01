@@ -114,7 +114,7 @@ export const ThemeSettings = ({ theme, onChange }: Props) => {
             />
             <span>
               누를 때 진동
-              <span className="block text-sm text-muted-foreground">할 일이나 습관을 체크하면 짧게 울려요.</span>
+              <span className="block text-sm text-muted-foreground">체크하거나 기록하면 짧게 울려요.</span>
             </span>
           </label>
         )}

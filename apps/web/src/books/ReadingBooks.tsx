@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { CountUp } from '@/components/CountUp';
 import { CARD_LINK_CLASS, LIST_CLASS } from '@/components/list';
 import { CardContent } from '@/components/ui/card';
 import { LoadState } from '@/tasks/LoadState';
@@ -15,9 +16,9 @@ import {
   processSortReading,
 } from './book';
 import { BookCover } from './BookCover';
+import { type Finish, FinishReview } from './FinishReview';
 import { LogSheet } from './LogSheet';
 import { ProgressBar } from './ProgressBar';
-import { ReviewSheet } from './ReviewSheet';
 
 type Props = {
   /** 0이 아니면 책을 불러오자마자 기록할 수 있게 한다. 다시 요청할 때마다 늘어난다 */
@@ -35,7 +36,7 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
   const [isFailed, setIsFailed] = useState(false);
   const [logging, setLogging] = useState<BookListItem | null>(null);
   /** 방금 완독해 후기를 쓰는 책과, 후기 없이 닫을 때 보여 줄 알림 */
-  const [reviewing, setReviewing] = useState<{ book: BookListItem; notice: NoticeContent } | null>(null);
+  const [reviewing, setReviewing] = useState<{ book: BookListItem; notice: NoticeContent; finish: Finish } | null>(null);
 
   const processLoad = async () => {
     const response = await processBookRequest('GET');
@@ -69,7 +70,7 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
               const percent = processPercent(book);
               const unit = POSITION_UNITS[book.progressUnit];
               return (
-                <li key={book.id} className="flex">
+                <li key={book.id} data-book={book.id} className="flex">
                   <button
                     type="button"
                     aria-label={`${book.title} 진행도 입력`}
@@ -82,11 +83,15 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
                       {percent !== null && <ProgressBar book={book} />}
                       <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
                         <span>
-                          {book.position}
+                          <CountUp value={book.position} />
                           {book.progressUnit !== 'PERCENT' && percent !== null && ` / ${processLimit(book)}`}
                           {unit}
                         </span>
-                        {book.progressUnit !== 'PERCENT' && percent !== null && <span>{percent}%</span>}
+                        {book.progressUnit !== 'PERCENT' && percent !== null && (
+                          <span>
+                            <CountUp value={percent} />%
+                          </span>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -119,16 +124,18 @@ export const ReadingBooks = ({ logRequest, onChanged }: Props) => {
             onChanged(notice);
             void processLoad();
           }}
-          onFinished={(notice) => {
-            setReviewing({ book: logging, notice });
+          onFinished={(notice, canReview) => {
+            const cover = list.current?.querySelector(`[data-book="${logging.id}"] > button > :first-child`);
+            setReviewing({ book: logging, notice, finish: { from: cover?.getBoundingClientRect(), canReview } });
             void processLoad();
           }}
         />
       )}
       {reviewing && (
-        <ReviewSheet
+        <FinishReview
           book={reviewing.book}
-          isJustFinished
+          finish={reviewing.finish}
+          hasShelf={false}
           onClose={() => {
             setReviewing(null);
             onChanged(reviewing.notice);

@@ -271,8 +271,8 @@
     }
   }
 
-  /* 이번 주 목표를 채우면 칸 위로 빛이 한 번 지나간다 */
-  .week-cells {
+  /* 이번 주 목표나 중간 목표를 채우면 칸이나 막대 위로 빛이 한 번 지나간다 */
+  .shine {
     @apply relative overflow-hidden;
 
     &::after {
@@ -434,7 +434,7 @@
     transition: scale 0.26s var(--ease-out) 0.12s;
   }
 
-  .week-cells[data-full='true']::after {
+  .shine[data-full='true']::after {
     transition: translate 0.6s ease-in-out 0.42s;
   }
 

@@ -51,6 +51,7 @@ export const StudyPage = () => {
     if (!response?.ok) return setNotice({ text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     handleChanged({
       text,
+      hasRaccoon: status === 'DONE',
       onUndo: async () => {
         const undone = await processStudyRequest('PATCH', `/${id}`, { status: before, startOn, doneOn });
         handleChanged({ text: undone?.ok ? '되돌렸어요.' : '되돌리지 못했어요. 연결을 확인해 주세요.' });

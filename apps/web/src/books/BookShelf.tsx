@@ -73,7 +73,7 @@ export const BookShelf = ({ books, onChanged }: Props) => {
                         to={`/library/${book.id}`}
                         onClick={() => scrollTo(0, 0)}
                         aria-label={book.round > 1 ? `${book.title} ${book.round}회차` : book.title}
-                        className="block h-full rounded-[2px] outline-ring focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2"
+                        className="block h-full rounded-[2px] outline-ring transition-[translate] duration-150 motion-safe:hover:-translate-y-1.5 focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2"
                       >
                         <BookSpine {...book} />
                       </Link>
