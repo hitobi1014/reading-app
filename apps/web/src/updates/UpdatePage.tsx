@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LazyDescriptionField } from '@/tasks/LazyDescriptionField';
 import { processReadUpdate, UPDATE_KINDS, UPDATES } from './updates';
 
@@ -26,10 +27,10 @@ export const UpdatePage = () => {
   return (
     <div className="mx-auto grid max-w-2xl gap-4 px-5 py-6">
       <div>
-        <Link to="/updates" className="flex min-h-12 items-center gap-1 justify-self-start pr-3 text-muted-foreground">
+        <PageLink to="/updates" isBack className="flex min-h-12 items-center gap-1 justify-self-start pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
           업데이트 소식
-        </Link>
+        </PageLink>
         {update && (
           <>
             <p className="flex gap-2">

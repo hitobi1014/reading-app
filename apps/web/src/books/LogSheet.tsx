@@ -9,6 +9,7 @@ import { DatePicker } from '@/tasks/DatePicker';
 import type { NoticeContent } from '@/tasks/Notice';
 import { processToday } from '@/tasks/task';
 import { PENDING_TEXT, processCancel, processSend } from '@/offline';
+import { processVibrate } from '@/vibration';
 import {
   type Book,
   BOOK_STATUSES,
@@ -29,8 +30,8 @@ type Props = {
   onClose: () => void;
   /** 저장한 뒤에 부른다. 새로 불러오고 결과를 알려야 한다 */
   onChanged: (notice: NoticeContent) => void;
-  /** 완독으로 저장한 뒤에 onChanged 대신 부른다. 후기 창을 열어야 한다 */
-  onFinished: (notice: NoticeContent) => void;
+  /** 완독으로 저장한 뒤에 onChanged 대신 부른다. 책장에 꽂고 후기 창을 열어야 한다 */
+  onFinished: (notice: NoticeContent, canReview: boolean) => void;
 };
 
 const ACTIONS = [
@@ -91,12 +92,14 @@ export const LogSheet = ({ book, log, onClose, onChanged, onFinished }: Props) =
     if (response?.ok) {
       const isPending = response.status === 202;
       const id: string | undefined = isPending || (value !== null && !log) ? (await response.json()).id : undefined;
-      onClose();
-      // 후기는 인터넷이 있어야 저장할 수 있다
-      return (status === 'FINISHED' && !isPending ? onFinished : onChanged)({
+      const content = {
         text: isPending ? `${notice} ${PENDING_TEXT}` : notice,
         onUndo: log ? undefined : () => handleUndo(value === null ? undefined : id, isPending ? id : undefined),
-      });
+      };
+      processVibrate('check');
+      onClose();
+      // 후기는 인터넷이 있어야 저장할 수 있다
+      return status === 'FINISHED' ? onFinished(content, !isPending) : onChanged(content);
     }
     setMessage(
       response?.status === 404 || response?.status === 409

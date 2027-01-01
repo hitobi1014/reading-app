@@ -1,5 +1,5 @@
 import { CornerDownRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { processQuotaText } from '@/studies/study';
 import {
   type Goal,
@@ -42,9 +42,8 @@ export const GoalRow = ({ goal, children = [], under }: Props) => {
   };
 
   return (
-    <Link
+    <PageLink
       to={`/goals/${goal.id}`}
-      onClick={() => scrollTo(0, 0)}
       className={`flex gap-2.5 p-4 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3 ${under === 'INDENTED' ? 'pl-5' : ''}`}
     >
       {under === 'INDENTED' && <CornerDownRight aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />}
@@ -66,6 +65,6 @@ export const GoalRow = ({ goal, children = [], under }: Props) => {
           {percent !== null && <strong className="text-foreground">{percent}%</strong>}
         </span>
       </span>
-    </Link>
+    </PageLink>
   );
 };

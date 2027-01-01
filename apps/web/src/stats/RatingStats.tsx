@@ -1,6 +1,7 @@
 import type { Book } from '@/books/book';
 import { Moons } from '@/books/Moons';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useGrow } from './useGrow';
 
 type Props = { books: Pick<Book, 'rating'>[] };
 
@@ -12,6 +13,7 @@ export const RatingStats = ({ books }: Props) => {
     label: score === 5 ? '5점' : `${score}점대`,
     count: ratings.filter((rating) => Math.floor(rating) === score).length,
   }));
+  const list = useGrow<HTMLUListElement>();
   const max = Math.max(...rows.map(({ count }) => count));
 
   return (
@@ -33,12 +35,12 @@ export const RatingStats = ({ books }: Props) => {
                 <Moons rating={Math.round(average * 2) / 2} />
               </span>
             </p>
-            <ul className="grid gap-2.5 tabular-nums">
+            <ul ref={list} className="grid gap-2.5 tabular-nums">
               {rows.map(({ label, count }) => (
                 <li key={label} className="flex items-center gap-3">
                   <span className="w-12 shrink-0">{label}</span>
                   <span aria-hidden="true" className="h-3 flex-1">
-                    <span className="block h-full rounded-sm bg-primary" style={{ width: `${(count / max) * 100}%` }} />
+                    <span data-bar="x" className="block h-full origin-left rounded-sm bg-primary" style={{ width: `${(count / max) * 100}%` }} />
                   </span>
                   <span className="w-11 shrink-0 text-right">{count}권</span>
                 </li>

@@ -15,6 +15,7 @@ import {
   WEEKDAYS,
 } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import { FocusDialog } from './FocusDialog';
 import { FocusList } from './FocusList';
 import { MAX_FOCUS_COUNT, processMonday, processMonthDay, processSummary, processThisWeek } from './plan';
@@ -22,6 +23,7 @@ import { PlaceTasksDialog } from './PlaceTasksDialog';
 import { PlanHeader } from './PlanHeader';
 import { ReviewDialog } from './ReviewDialog';
 import { usePlan } from './usePlan';
+import { useSlide } from './useSlide';
 
 export const WeekPage = () => {
   const [params, setParams] = useSearchParams();
@@ -30,6 +32,7 @@ export const WeekPage = () => {
   // 주소를 직접 고쳐 월요일이 아닌 날을 넣어도 그 주를 보여 준다
   const startOn = processMonday(processTypedDate(params.get('week') ?? '') ?? today);
   const { plan, setPlan, isFailed, lastRequest, processLoad } = usePlan('week', startOn);
+  const content = useSlide(startOn, !!plan);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
@@ -42,6 +45,7 @@ export const WeekPage = () => {
   const handleMove = (week: string) => setParams(week === thisWeek ? {} : { week }, { replace: true });
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     const request = ++lastRequest.current;
     const doneAt = isDone ? new Date().toISOString() : null;
     setPlan(
@@ -73,7 +77,7 @@ export const WeekPage = () => {
       <LoadState name="플랜을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
       {plan && startOn <= thisWeek && <p className="text-xl font-semibold">{processSummary(plan)}</p>}
       {plan && (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div ref={content} className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="grid min-w-0 gap-4">
             <Card>
               <CardHeader>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Pencil } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { processPlainText } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
@@ -45,10 +46,10 @@ export const CareerDetailPage = () => {
   return (
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-1">
-        <Link to={back.to} className="flex min-h-12 items-center gap-1 justify-self-start pr-3 text-muted-foreground">
+        <PageLink to={back.to} isBack className="flex min-h-12 items-center gap-1 justify-self-start pr-3 text-muted-foreground">
           <ChevronLeft aria-hidden="true" />
           {back.label}
-        </Link>
+        </PageLink>
         {career && (
           <>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -95,15 +96,14 @@ export const CareerDetailPage = () => {
                     <li key={work.id} className="grid gap-3 px-4 py-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <Link
+                          <PageLink
                             to={`/goals/${work.id}`}
                             state={{ back: { to: `/career/${career.id}`, label: career.company } }}
-                            onClick={() => scrollTo(0, 0)}
                             className="-my-2 inline-flex min-h-12 items-center text-lg font-semibold underline-offset-4 outline-ring wrap-anywhere hover:underline focus-visible:outline-3"
                           >
                             {work.title}
                             <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                          </Link>
+                          </PageLink>
                           <p className="text-sm text-muted-foreground">
                             {processWorkPeriod(work)} ({processMonthsText(work.months)})
                           </p>

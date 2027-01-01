@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { CareerLink } from '@/careers/CareerLink';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { OPTION_CLASS } from '@/components/option';
 import { PageGuide } from '@/guide/PageGuide';
@@ -93,14 +94,13 @@ export const GoalsPage = () => {
           ))}
           {rest.length > 0 && (
             <li>
-              <Link
+              <PageLink
                 to={`/goals/${children[0].parent!.id}`}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 items-center justify-between gap-3 pr-4 pl-12.5 text-sm text-muted-foreground outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
               >
                 {rest.map(({ label, count }) => `${label} ${count}개`).join(', ')}
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
-              </Link>
+              </PageLink>
             </li>
           )}
         </ul>

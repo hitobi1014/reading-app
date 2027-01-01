@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import type { Focus } from './plan';
 
@@ -29,10 +29,9 @@ export const FocusList = ({ focuses, back }: Props) => (
       const done = habits.reduce((sum, { count, target }) => sum + Math.min(count, target), doneCount);
       return (
         <li key={id}>
-          <Link
+          <PageLink
             to={`/${type === 'GOAL' ? 'goals' : 'habits'}/${id}`}
             state={{ back }}
-            onClick={() => scrollTo(0, 0)}
             className="flex min-h-14 items-center gap-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
           >
             <span className="grid min-w-0 flex-1 gap-1">
@@ -45,7 +44,7 @@ export const FocusList = ({ focuses, back }: Props) => (
               )}
             </span>
             <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          </Link>
+          </PageLink>
         </li>
       );
     })}

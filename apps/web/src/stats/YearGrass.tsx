@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
 import { POSITION_UNITS } from '@/books/book';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,10 +62,9 @@ export const YearGrass = ({ days }: { days: ReadingDay[] }) => {
           <ul className={LIST_CLASS}>
             {picked.logs.map(({ id, startValue, endValue, book }) => (
               <li key={id}>
-                <Link
+                <PageLink
                   to={`/library/${book.id}`}
                   state={{ back: { to: '/library/stats', label: '통계' } }}
-                  onClick={() => scrollTo(0, 0)}
                   className="flex min-h-12 items-center gap-3 px-4 outline-ring hover:bg-accent/50 focus-visible:outline-3"
                 >
                   <span className="min-w-0 flex-1 truncate">{book.title}</span>
@@ -73,7 +72,7 @@ export const YearGrass = ({ days }: { days: ReadingDay[] }) => {
                     {startValue}~{endValue}
                     {POSITION_UNITS[book.progressUnit]}
                   </span>
-                </Link>
+                </PageLink>
               </li>
             ))}
           </ul>

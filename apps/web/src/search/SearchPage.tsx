@@ -2,12 +2,14 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { BookCover } from '@/books/BookCover';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { Study } from '@/studies/study';
 import { StudyCover } from '@/studies/StudyCover';
+import { processVibrate } from '@/vibration';
 import { LoadState } from '@/tasks/LoadState';
 import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { processSendDone, type Task } from '@/tasks/task';
@@ -61,6 +63,7 @@ export const SearchPage = () => {
   }, [text]);
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     const doneAt = isDone ? (task.doneAt ?? new Date().toISOString()) : null;
     setResults(
       (current) =>
@@ -77,19 +80,18 @@ export const SearchPage = () => {
   };
 
   const back = { to: `/search?q=${encodeURIComponent(query)}`, label: '검색' };
-  const processLinks = (items: { id: string; to: string; content: ReactNode }[]) => (
+  const processLinks = (items: { id: string; to: string; content: ReactNode; preview?: object }[]) => (
     <ul className={`${LIST_CLASS} -mb-4`}>
-      {items.map(({ id, to, content }) => (
+      {items.map(({ id, to, content, preview }) => (
         <li key={id}>
-          <Link
+          <PageLink
             to={to}
-            state={{ back }}
-            onClick={() => scrollTo(0, 0)}
+            state={{ back, preview }}
             className="flex min-h-14 items-center gap-3 px-4 py-2 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
           >
             {content}
             <ChevronRight aria-hidden="true" className="ml-auto shrink-0 text-muted-foreground" />
-          </Link>
+          </PageLink>
         </li>
       ))}
     </ul>
@@ -105,6 +107,7 @@ export const SearchPage = () => {
               <TaskList
                 tasks={results.tasks}
                 hasDate
+                isStill
                 onCheck={handleCheck}
                 onSaved={(saved) => {
                   setNotice({ text: saved });
@@ -131,6 +134,7 @@ export const SearchPage = () => {
             (results.studies ?? []).map((study) => ({
               id: study.id,
               to: `/studies/${study.id}`,
+              preview: study,
               content: (
                 <>
                   <StudyCover study={study} />
@@ -169,6 +173,7 @@ export const SearchPage = () => {
             results.books.map(({ id, title, author, coverUrl }) => ({
               id,
               to: `/library/${id}`,
+              preview: { title, coverUrl },
               content: (
                 <>
                   <BookCover title={title} coverUrl={coverUrl} className="w-10" />

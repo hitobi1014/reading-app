@@ -1,7 +1,8 @@
+import { Bar } from '@/components/Bar';
+import { CountUp } from '@/components/CountUp';
 import { PACES } from '@/goals/goal';
 import { processDateText } from '@/tasks/task';
 import { processDoneText, processQuotaText, type Study, STUDY_STATUSES } from './study';
-import { StudyBar } from './StudyBar';
 
 type Props = { study: Study };
 
@@ -24,13 +25,15 @@ export const StudySummary = ({ study }: Props) => {
       <strong className="line-clamp-2 font-semibold wrap-anywhere">{title}</strong>
       {percent !== null && status !== 'PLANNED' && status !== 'DONE' && (
         <>
-          <StudyBar percent={percent} />
+          <Bar percent={percent} />
           <span className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums">
             <span>
-              {doneCount} / {total}
+              <CountUp value={doneCount} /> / {total}
               {unit}
             </span>
-            <span>{percent}%</span>
+            <span>
+              <CountUp value={percent} />%
+            </span>
           </span>
         </>
       )}

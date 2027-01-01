@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import type { NoticeContent } from '@/tasks/Notice';
+import { processVibrate } from '@/vibration';
 import { type Book, processBookRequest } from './book';
 import { Moons } from './Moons';
 
@@ -80,7 +81,10 @@ export const ReviewSheet = ({ book, isJustFinished, onClose, onSaved }: Props) =
                       name="rating"
                       className="sr-only"
                       checked={rating === value}
-                      onChange={() => setRating(value)}
+                      onChange={() => {
+                        setRating(value);
+                        processVibrate('add');
+                      }}
                     />
                     <span className="sr-only">{value}점</span>
                   </label>

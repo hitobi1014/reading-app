@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,10 +13,12 @@ import { Notice, type NoticeContent } from '@/tasks/Notice';
 import { QuickAddTask } from '@/tasks/QuickAddTask';
 import { processDateText, processSavedText, processSendDone, processTaskRequest, processToday, processTypedDate, type Task } from '@/tasks/task';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import { MonthPicker } from './MonthPicker';
 import { processDayDues } from './plan';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
+import { useSlide } from './useSlide';
 
 // 달력 라이브러리가 커서 이 화면을 열 때만 불러온다
 const CalendarGrid = lazy(() =>
@@ -44,6 +47,7 @@ export const CalendarPage = () => {
   const thisMonth = `${today.slice(0, 7)}-01`;
   const startOn = processTypedDate(`${params.get('month') ?? ''}-01`) ?? thisMonth;
   const { plan, setPlan, isFailed, lastRequest, processLoad } = usePlan('calendar', startOn);
+  const content = useSlide(startOn, !!plan);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const [isTasksShown, setIsTasksShown] = useFold('isCalendarTasksShown', true);
   const [isRecordsShown, setIsRecordsShown] = useFold('isCalendarRecordsShown', true);
@@ -79,6 +83,7 @@ export const CalendarPage = () => {
   };
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) processVibrate('check');
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
     const doneAt = isDone ? new Date().toISOString() : null;
     await processSaveTask(task, { doneAt }, () => processSendDone(task, doneAt));
@@ -134,7 +139,7 @@ export const CalendarPage = () => {
       </PlanHeader>
       <LoadState name="일정을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
       {plan && (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,1fr)_21.25rem]">
+        <div ref={content} className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,1fr)_21.25rem]">
           <div className="min-w-0 rounded-lg border bg-card max-lg:-mx-3">
             <Suspense fallback={<p className="p-4 text-muted-foreground">달력을 불러오는 중이에요</p>}>
               <CalendarGrid
@@ -161,30 +166,28 @@ export const CalendarPage = () => {
                 <ul className={LIST_CLASS}>
                   {dues.map(({ key, id, title, text }) => (
                     <li key={key}>
-                      <Link
+                      <PageLink
                         to={`/goals/${id}`}
                         state={{ back }}
-                        onClick={() => scrollTo(0, 0)}
                         className="grid min-h-14 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
                       >
                         <span className="wrap-anywhere">{title}</span>
                         <span className="text-sm wrap-anywhere text-muted-foreground">{text}</span>
-                      </Link>
+                      </PageLink>
                     </li>
                   ))}
                 </ul>
               )}
-              {tasks.length > 0 && <TaskList tasks={tasks} onCheck={handleCheck} onSaved={handleSaved} />}
+              {tasks.length > 0 && <TaskList key={selected} tasks={tasks} onCheck={handleCheck} onSaved={handleSaved} />}
               {records.length > 0 && (
                 <div className="-mb-4 grid gap-2">
                   <h3 className="text-base font-bold">이날의 기록</h3>
                   <ul className={LIST_CLASS}>
                     {records.map(({ id, type, targetId, title, detail }) => (
                       <li key={id}>
-                        <Link
+                        <PageLink
                           to={`${RECORDS[type].path}/${targetId}`}
                           state={{ back }}
-                          onClick={() => scrollTo(0, 0)}
                           className="flex min-h-13 items-center gap-2 px-4 py-2 outline-ring hover:bg-accent/50 focus-visible:outline-3 focus-visible:-outline-offset-3"
                         >
                           <span className="w-11 shrink-0 text-sm font-semibold text-p2">{RECORDS[type].label}</span>
@@ -193,7 +196,7 @@ export const CalendarPage = () => {
                             <span className="block text-sm wrap-anywhere text-muted-foreground empty:hidden">{detail}</span>
                           </span>
                           <ChevronRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
-                        </Link>
+                        </PageLink>
                       </li>
                     ))}
                   </ul>

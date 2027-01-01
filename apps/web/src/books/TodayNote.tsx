@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { processPlainText } from '@/components/markdown';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,10 +34,9 @@ export const TodayNote = () => {
         <LoadState name="메모를" isLoaded={!!note} isFailed={isFailed} onRetry={processLoad} />
         {note && (
           <div className={LIST_CLASS}>
-            <Link
+            <PageLink
               to={`/library/${note.book.id}`}
               state={{ back: { to: '/', label: '홈' } }}
-              onClick={() => scrollTo(0, 0)}
               className="grid grid-cols-1 gap-2 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
             >
               <span
@@ -54,7 +53,7 @@ export const TodayNote = () => {
                   </span>
                 )}
               </span>
-            </Link>
+            </PageLink>
           </div>
         )}
       </CardContent>

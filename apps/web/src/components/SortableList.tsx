@@ -3,7 +3,7 @@ import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
-import { Link } from 'react-router';
+import { PageLink } from './PageLink';
 import { LIST_CLASS } from './list';
 import { processSortAccessibility, processVertical, useSortSensors } from './sortable';
 
@@ -24,18 +24,20 @@ const SortableRow = ({ item, order, canMove, to, back, children }: RowProps) => 
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex bg-card ${isDragging ? 'relative z-10 shadow-md' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: [transition, 'scale 150ms', 'box-shadow 150ms'].filter(Boolean).join(', '),
+      }}
+      className={`flex bg-card ${isDragging ? 'relative z-10 shadow-md motion-safe:scale-102' : ''}`}
     >
-      <Link
+      <PageLink
         to={to}
-        state={back && { back }}
-        onClick={() => scrollTo(0, 0)}
+        state={{ back, preview: item }}
         className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-2 outline-ring hover:bg-accent/50 focus-visible:outline-3"
       >
         <span className="w-11 shrink-0 pl-2 text-center font-semibold text-muted-foreground tabular-nums">{order}</span>
         {children}
-      </Link>
+      </PageLink>
       {canMove && (
         <button
           type="button"

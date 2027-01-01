@@ -10,6 +10,7 @@ export const BookCover = ({ title, coverUrl, className = '' }: Props) => {
   if (coverUrl && coverUrl !== failedUrl) {
     return (
       <img
+        data-cover
         src={coverUrl}
         alt=""
         loading="lazy"
@@ -19,7 +20,7 @@ export const BookCover = ({ title, coverUrl, className = '' }: Props) => {
     );
   }
   return (
-    <span aria-hidden="true" className={`${shape} grid content-start border-l-4 border-l-primary bg-secondary p-1.5`}>
+    <span data-cover aria-hidden="true" className={`${shape} grid content-start border-l-4 border-l-primary bg-secondary p-1.5`}>
       <span className="line-clamp-4 text-xs font-semibold wrap-anywhere text-secondary-foreground">{title}</span>
     </span>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { processValueText } from '@/goals/goal';
 import type { BodyPoint } from './body';
+import { Fold } from '@/components/Fold';
 import { BodyChart } from './BodyChart';
 import { BodyCompare } from './BodyCompare';
 
@@ -52,13 +53,13 @@ export const BodyMetricRow = ({ label, unit, points, target, firstName }: Props)
           </svg>
         )}
         <BodyCompare points={points} unit={unit} firstName={firstName} />
-        <ChevronDown aria-hidden="true" className={`size-5 shrink-0 text-muted-foreground ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown aria-hidden="true" className={`size-5 shrink-0 text-muted-foreground transition-[rotate] ${isOpen ? 'rotate-180' : ''}`} />
       </button>
-      {isOpen && (
+      <Fold isOpen={isOpen}>
         <div className="px-4 pb-4">
           <BodyChart label={label} unit={unit} points={points} target={target} />
         </div>
-      )}
+      </Fold>
     </li>
   );
 };

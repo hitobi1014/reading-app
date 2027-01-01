@@ -22,6 +22,12 @@ export const Grass = ({ days, weekCount, pickedDate, onPick }: Props) => {
     return [20, 40, 80].filter((min) => count >= min).length + 1;
   };
 
+  /** 오늘 칸만 움직인다. 통계를 열면 색이 들어오고, 홈에서는 기록해서 바뀔 때만 물든다 */
+  const processTodayClass = (date: string) => {
+    if (date !== today) return '';
+    return onPick && pages.has(date) ? 'fill-in' : 'transition-colors duration-320';
+  };
+
   return (
     <div aria-hidden="true" className="flex">
       {Array.from({ length: weekCount }, (_, week) => {
@@ -41,7 +47,7 @@ export const Grass = ({ days, weekCount, pickedDate, onPick }: Props) => {
                   className={`block aspect-square p-px ${onPick ? 'cursor-pointer' : ''}`}
                 >
                   <span
-                    className={`block size-full rounded-[2px] ${LEVEL_CLASSES[processLevel(date)]} ${date === pickedDate ? 'outline-2 outline-foreground' : ''}`}
+                    className={`block size-full rounded-[2px] ${LEVEL_CLASSES[processLevel(date)]} ${date === pickedDate ? 'outline-2 outline-foreground' : ''} ${processTodayClass(date)}`}
                   />
                 </span>
               ),

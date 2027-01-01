@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { FieldError, processFocusMissing } from '@/components/FieldError';
-import { FoldButton } from '@/components/FoldButton';
+import { FoldSection } from '@/components/FoldSection';
 import { MarkdownField } from '@/components/MarkdownField';
 import { processIsSaveKey, SAVE_KEYS, SaveShortcut } from '@/components/SaveShortcut';
 import { SelectBox } from '@/components/SelectBox';
@@ -152,11 +152,8 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
               />
             </label>
           )}
-          <FoldButton isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)}>
-            상황, 해결, 결과 (선택)
-          </FoldButton>
-          {isOpen &&
-            TEXTS.map(({ key, label, placeholder }) => (
+          <FoldSection isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)} label="상황, 해결, 결과 (선택)">
+            {TEXTS.map(({ key, label, placeholder }) => (
               <div key={key} className="grid min-w-0 gap-1">
                 <span className="text-sm text-muted-foreground">{label}</span>
                 <MarkdownField
@@ -173,6 +170,7 @@ export const CareerLogDialog = ({ careers, careerId: defaultCareerId, log, onClo
                 )}
               </div>
             ))}
+          </FoldSection>
           <label className="flex min-h-12 cursor-pointer items-center gap-3">
             <input
               type="checkbox"

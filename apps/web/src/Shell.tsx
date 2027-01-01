@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router';
+import { processCrossFade } from '@/components/motion';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Me } from './App';
 import { QuickFeedback } from './feedback/QuickFeedback';
@@ -87,7 +88,8 @@ export const Shell = ({ me, children }: Props) => {
                 aria-label="메뉴 접기"
                 aria-pressed={isFolded}
                 aria-keyshortcuts="]"
-                onClick={handleFold}
+                // 키보드로 접을 때는 기다리지 않게 바로 바꾼다
+                onClick={({ detail }) => (detail ? processCrossFade(handleFold) : handleFold())}
                 className="grid size-12 place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-3"
               >
                 <FoldIcon aria-hidden="true" className="size-5" />
@@ -139,7 +141,7 @@ export const Shell = ({ me, children }: Props) => {
         </Tooltip>
       </nav>
       {/* 맨 아래 줄까지 내리면 잠깐 뜨는 알림에 가리지 않을 만큼 비워 둔다 */}
-      <main className="min-w-0 flex-1 pb-32 md:pb-16">{children}</main>
+      <main className="min-w-0 flex-1 overflow-x-clip pb-32 md:pb-16">{children}</main>
       <QuickFeedback menu={feedbackMenu} isOpen={isFeedbackOpen} onOpenChange={setIsFeedbackOpen} />
     </div>
   );

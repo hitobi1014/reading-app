@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { FoldButton } from '@/components/FoldButton';
+import { FoldSection } from '@/components/FoldSection';
 import { CareerReview } from '@/careers/CareerReview';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -68,26 +68,22 @@ export const ReviewDialog = ({ plan, onClose, onSaved }: Props) => {
           </ul>
         )}
         {doneTasks.length > 0 && (
-          <div className="grid gap-2">
-            <FoldButton isOpen={isDoneOpen} onToggle={() => setIsDoneOpen(!isDoneOpen)}>
-              끝낸 할 일 {doneTasks.length}개
-            </FoldButton>
-            {isDoneOpen &&
-              [...new Set(doneTasks.map(({ doneAt }) => processDoneDay(doneAt)))].map((day) => (
-                <section key={day}>
-                  <h3 className="text-sm text-muted-foreground">{processDateText(day)}</h3>
-                  <ul className="list-disc pl-5">
-                    {doneTasks
-                      .filter(({ doneAt }) => processDoneDay(doneAt) === day)
-                      .map(({ id, title }) => (
-                        <li key={id} className="wrap-anywhere">
-                          {title}
-                        </li>
-                      ))}
-                  </ul>
-                </section>
-              ))}
-          </div>
+          <FoldSection isOpen={isDoneOpen} onToggle={() => setIsDoneOpen(!isDoneOpen)} label={`끝낸 할 일 ${doneTasks.length}개`}>
+            {[...new Set(doneTasks.map(({ doneAt }) => processDoneDay(doneAt)))].map((day) => (
+              <section key={day}>
+                <h3 className="text-sm text-muted-foreground">{processDateText(day)}</h3>
+                <ul className="list-disc pl-5">
+                  {doneTasks
+                    .filter(({ doneAt }) => processDoneDay(doneAt) === day)
+                    .map(({ id, title }) => (
+                      <li key={id} className="wrap-anywhere">
+                        {title}
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ))}
+          </FoldSection>
         )}
         <CareerReview startOn={plan.startOn} />
         <form onSubmit={handleSubmit} className="grid min-w-0 gap-4">

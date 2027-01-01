@@ -12,6 +12,7 @@ import { MAX_FOCUS_COUNT, type MonthPlan } from './plan';
 import { PlanGoalCard } from './PlanGoalCard';
 import { PlanHeader } from './PlanHeader';
 import { usePlan } from './usePlan';
+import { useSlide } from './useSlide';
 
 /** 가장 많이 나아간 프로젝트로 한 문장을 만든다 */
 const processMonthSummary = ({ startOn, progresses, weeks }: MonthPlan) => {
@@ -31,6 +32,7 @@ export const MonthPage = () => {
   const thisMonth = `${today.slice(0, 7)}-01`;
   const startOn = processTypedDate(`${params.get('month') ?? ''}-01`) ?? thisMonth;
   const { plan, isFailed, processLoad } = usePlan('month', startOn);
+  const content = useSlide(startOn, !!plan);
   const maxCount = Math.max(1, ...(plan?.weeks ?? []).map(({ count }) => count));
 
   const handleMove = (step: number) => {
@@ -62,7 +64,7 @@ export const MonthPage = () => {
       <LoadState name="플랜을" isLoaded={!!plan} isFailed={isFailed} onRetry={processLoad} />
       {plan && startOn <= thisMonth && <p className="text-xl font-semibold wrap-anywhere">{processMonthSummary(plan)}</p>}
       {plan && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div ref={content} className="grid items-start gap-4 lg:grid-cols-2">
           <div className="grid min-w-0 gap-4">
             <PlanGoalCard
               title="이달의 목표"

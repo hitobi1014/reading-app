@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { Bar } from '@/components/Bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddTaskButton } from '@/tasks/AddTaskButton';
@@ -69,11 +70,7 @@ export const Milestones = ({ goal, onCheck, onSaved }: Props) => {
                 <Pencil aria-hidden="true" className="text-muted-foreground" />
               </Button>
             </div>
-            {count > 0 && (
-              <div aria-hidden="true" className="h-2 rounded-sm bg-muted">
-                <div className="h-full rounded-sm bg-primary" style={{ width: `${(doneCount / count) * 100}%` }} />
-              </div>
-            )}
+            {count > 0 && <Bar hasShine percent={(doneCount / count) * 100} />}
             {tasks.length > 0 && <TaskList tasks={tasks} hasDate isGoalHidden onCheck={onCheck} onSaved={onSaved} />}
             <div className="-mb-2 -ml-4">
               <AddTaskButton

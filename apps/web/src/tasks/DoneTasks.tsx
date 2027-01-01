@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Fold } from '@/components/Fold';
 import { FoldButton } from '@/components/FoldButton';
 import { Button } from '@/components/ui/button';
 import { useFold } from '@/components/useFold';
@@ -47,14 +48,14 @@ export const DoneTasks = ({ tasks, tag, onCheck, onSaved }: Props) => {
   }
 
   return (
-    <section className="grid gap-3">
+    <section className="grid">
       <h2 className="grid">
         <FoldButton isOpen={isShown} onToggle={() => setIsShown(!isShown)}>
           <span className="text-xl font-bold text-foreground">완료한 할 일{!!done?.count && ` ${done.count}개`}</span>
         </FoldButton>
       </h2>
-      {isShown && (
-        <>
+      <Fold isOpen={isShown}>
+        <div className="grid min-w-0 gap-3 pt-3">
           <LoadState name="완료한 할 일을" isLoaded={!!done} isFailed={isFailed} onRetry={processLoad} />
           {done?.count === 0 && (
             <p className="text-muted-foreground">{tag ? '이 태그로 끝낸 할 일이 아직 없어요.' : '끝낸 할 일이 여기에 모여요.'}</p>
@@ -70,8 +71,8 @@ export const DoneTasks = ({ tasks, tag, onCheck, onSaved }: Props) => {
               이전에 끝낸 할 일 더 보기
             </Button>
           )}
-        </>
-      )}
+        </div>
+      </Fold>
     </section>
   );
 };

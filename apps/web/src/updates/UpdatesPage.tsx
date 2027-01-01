@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { NewDot } from './NewDot';
 import { UPDATE_KINDS, UPDATES, useUnreadUpdates } from './updates';
@@ -18,9 +19,8 @@ export const UpdatesPage = () => {
       <ul className={LIST_CLASS}>
         {UPDATES.map(({ id, version, kind, title }) => (
           <li key={id}>
-            <Link
+            <PageLink
               to={`/updates/${id}`}
-              onClick={() => scrollTo(0, 0)}
               className="flex min-h-14 items-center gap-3 px-4 py-3 outline-ring hover:bg-accent/50 focus-visible:outline-3"
             >
               <span className="grid min-w-0 flex-1 gap-0.5">
@@ -32,7 +32,7 @@ export const UpdatesPage = () => {
               </span>
               {unread.some((update) => update.id === id) && <NewDot />}
               <ChevronRight aria-hidden="true" className="text-muted-foreground" />
-            </Link>
+            </PageLink>
           </li>
         ))}
       </ul>

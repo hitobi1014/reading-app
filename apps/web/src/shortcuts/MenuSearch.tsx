@@ -39,6 +39,7 @@ export const MenuSearch = ({ isAdmin, onMove, onShowShortcuts, onClose }: Props)
       <DialogContent
         aria-describedby={undefined}
         showCloseButton={false}
+        hasMotion={false}
         className="gap-0 overflow-hidden p-0"
         // 메뉴를 골랐으면 옮겨 간 화면의 입력 칸에서 초점을 빼앗지 않는다
         onCloseAutoFocus={(event) => isPicked.current && event.preventDefault()}

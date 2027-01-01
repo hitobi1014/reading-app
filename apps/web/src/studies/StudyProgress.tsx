@@ -1,10 +1,12 @@
 import { Pencil } from 'lucide-react';
+import { Bar } from '@/components/Bar';
+import { CountUp } from '@/components/CountUp';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PACES, processLongDate } from '@/goals/goal';
 import { processToday } from '@/tasks/task';
+import { StudyCells } from './StudyCells';
 import { processDoneText, processQuotaText, type StudyDetail } from './study';
-import { StudyBar } from './StudyBar';
 
 type Props = {
   study: StudyDetail;
@@ -18,8 +20,6 @@ const MAX_CELLS = 40;
 
 export const StudyProgress = ({ study, onLog, onEdit, onStatus }: Props) => {
   const { status, percent, total, unit, doneCount, dayCount, lastLogOn, startOn, dueOn, doneOn, logs, quota, pace } = study;
-  const processIsDone = (number: number) =>
-    logs.some(({ startValue, endValue }) => startValue !== null && endValue !== null && startValue <= number && number <= endValue);
   const isFull = total !== null && doneCount >= total;
   // 다 했으면 목표일이 지났어도 끝내기만 권한다
   const isOverdue = pace === 'OVERDUE' && !isFull;
@@ -34,30 +34,25 @@ export const StudyProgress = ({ study, onLog, onEdit, onStatus }: Props) => {
     <Card aria-label="진행률" className="gap-4 px-4">
       <div className="flex items-baseline justify-between gap-3">
         <strong className="text-4xl leading-none tabular-nums">
-          {percent !== null ? `${percent}%` : dayCount ? `${dayCount}일 공부했어요` : '이제 시작이에요'}
+          {percent !== null && (
+            <>
+              <CountUp value={percent} />%
+            </>
+          )}
+          {percent === null && (dayCount ? `${dayCount}일 공부했어요` : '이제 시작이에요')}
         </strong>
         {pace && <span className={`shrink-0 font-semibold ${PACES[pace].color}`}>{PACES[pace].label}</span>}
       </div>
       {total !== null && percent !== null && (
         <>
           {total <= MAX_CELLS ? (
-            <ol className="grid grid-cols-[repeat(auto-fill,minmax(2rem,1fr))] gap-1">
-              {Array.from({ length: total }, (_, index) => index + 1).map((number) => (
-                <li
-                  key={number}
-                  className={`grid h-7 place-items-center rounded-sm text-sm font-semibold tabular-nums ${processIsDone(number) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}
-                >
-                  {number}
-                  {processIsDone(number) && <span className="sr-only"> 끝냄</span>}
-                </li>
-              ))}
-            </ol>
+            <StudyCells total={total} logs={logs} />
           ) : (
-            <StudyBar percent={percent} />
+            <Bar percent={percent} />
           )}
           <p className="text-muted-foreground">
             {total}
-            {unit} 중 {doneCount}
+            {unit} 중 <CountUp value={doneCount} />
             {unit} 끝냈어요.
           </p>
         </>

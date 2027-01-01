@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useHeld } from '@/components/useHeld';
+import { processVibrate } from '@/vibration';
 import type { NoticeContent } from './Notice';
 import { processPendingTasks, processSendDone, processTaskRequest, type Task } from './task';
 
@@ -6,6 +8,7 @@ export const useTasks = () => {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [isFailed, setIsFailed] = useState(false);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
+  const { heldIds, handleHold } = useHeld();
   // 여러 개를 빠르게 체크할 때, 먼저 보낸 요청의 옛 목록이 화면을 되돌리지 않게 마지막 요청만 반영한다
   const lastRequest = useRef(0);
 
@@ -33,6 +36,10 @@ export const useTasks = () => {
     // 완료를 취소했다가 되돌리면 처음 끝낸 때를 그대로 쓴다
     const doneAt = isDone ? (task.doneAt ?? new Date().toISOString()) : null;
     setTasks((current) => current && current.map((item) => (item.id === task.id ? { ...item, doneAt } : item)));
+    if (isDone) {
+      handleHold(task.id);
+      processVibrate('check');
+    }
     setNotice(isDone ? { text: `‘${task.title}’ 끝냈어요.`, onUndo: () => handleCheck(task, false) } : null);
 
     const response = await processSendDone(task, doneAt);
@@ -54,5 +61,5 @@ export const useTasks = () => {
     if (request === lastRequest.current) await processLoad();
   };
 
-  return { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder };
+  return { tasks, heldIds, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder };
 };

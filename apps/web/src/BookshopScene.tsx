@@ -35,11 +35,13 @@ const STACK = [
 
 type Props = {
   bookCount?: number;
+  /** 오늘 할 것을 모두 끝내 등불이 밝은지 */
+  isBright?: boolean;
   /** 오른쪽에 서 있는 단추 */
   children: ReactNode;
 };
 
-export const BookshopScene = ({ bookCount = 0, children }: Props) => (
+export const BookshopScene = ({ bookCount = 0, isBright = false, children }: Props) => (
   <div className="relative h-36 overflow-hidden bg-wall">
     <svg width="100%" height="176" aria-hidden="true" className="absolute inset-x-0 bottom-0">
       <defs>
@@ -54,7 +56,7 @@ export const BookshopScene = ({ bookCount = 0, children }: Props) => (
       <rect width="100%" height="116" fill="url(#books)" />
       <rect width="100%" height="176" className="fill-veil" />
       <svg x="30%" className="overflow-visible">
-        <path d="M-22 52L-92 146H92L22 52Z" className="fill-beam" />
+        <path data-bright={isBright} d="M-22 52L-92 146H92L22 52Z" className="beam" />
         <path d="M0 0V26" strokeWidth="3" className="stroke-foreground" />
         <path d="M-28 53Q-26 24 0 24Q26 24 28 53Z" className="fill-lamp" />
         <ellipse cy="53" rx="28" ry="4" fill="#FFF0C9" />
@@ -63,19 +65,23 @@ export const BookshopScene = ({ bookCount = 0, children }: Props) => (
       <rect y="146" width="100%" height="6" fill="#B57B50" />
       {/* 폰에서는 말풍선 아래에 들어가게 작은 책을 세 권씩 쌓는다 */}
       <g className="md:hidden">
-        {STACK.slice(0, bookCount).map(({ color, width, left }, index) => (
+        {STACK.map(({ color, width, left }, index) => (
           <g key={color} transform={`translate(${24 + left / 3 + Math.floor(index / 3) * 62} ${138 - (index % 3) * 8})`}>
-            <rect width={width / 2.2} height="8" rx="1.5" fill={color} />
-            <rect y="6" width={width / 2.2} height="2" rx="1" opacity=".15" />
+            <g data-shown={index < bookCount} className="book">
+              <rect width={width / 2.2} height="8" rx="1.5" fill={color} />
+              <rect y="6" width={width / 2.2} height="2" rx="1" opacity=".15" />
+            </g>
           </g>
         ))}
       </g>
       <svg x="30%" className="hidden overflow-visible md:block">
-        {STACK.slice(0, bookCount).map(({ color, width, left }, index) => (
+        {STACK.map(({ color, width, left }, index) => (
           <g key={color} transform={`translate(${left - 63} ${131 - index * 15})`}>
-            <rect width={width} height="15" rx="2" fill={color} />
-            <rect width="7" height="15" rx="2" fill="#fff" opacity=".25" />
-            <rect y="12" width={width} height="3" rx="1" opacity=".15" />
+            <g data-shown={index < bookCount} className="book">
+              <rect width={width} height="15" rx="2" fill={color} />
+              <rect width="7" height="15" rx="2" fill="#fff" opacity=".25" />
+              <rect y="12" width={width} height="3" rx="1" opacity=".15" />
+            </g>
           </g>
         ))}
       </svg>

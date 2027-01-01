@@ -10,18 +10,20 @@ import { TaskList } from './TaskList';
 import { useTasks } from './useTasks';
 
 export const TasksPage = () => {
-  const { tasks, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
+  const { tasks, heldIds, isFailed, notice, setNotice, processLoad, handleCheck, handleReorder } = useTasks();
   const [params, setParams] = useSearchParams();
   const tag = params.get('tag');
   const today = processToday();
+  // 방금 체크한 것은 표시가 그려지는 동안 남은 일로 둔다
+  const open = tasks?.filter(({ id, doneAt }) => !doneAt || heldIds.includes(id));
   // 태그를 고르면 오늘 할 일과 지난 할 일까지 모두 보여 준다. 날짜가 빠른 것부터, 날짜가 없는 것은 맨 뒤다
   const tagged =
-    tasks
-      ?.filter(({ tags, doneAt }) => tag && tags.includes(tag) && !doneAt)
+    open
+      ?.filter(({ tags }) => tag && tags.includes(tag))
       .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')) ?? [];
-  const stored = tasks?.filter(({ date, doneAt }) => !date && !doneAt) ?? [];
+  const stored = open?.filter(({ date }) => !date) ?? [];
   const upcoming =
-    tasks?.filter(({ date, doneAt }) => date && date > today && !doneAt).sort((a, b) => a.date!.localeCompare(b.date!)) ?? [];
+    open?.filter(({ date }) => date && date > today).sort((a, b) => a.date!.localeCompare(b.date!)) ?? [];
 
   const handleSaved = (text: string) => {
     setNotice({ text });
@@ -51,29 +53,20 @@ export const TasksPage = () => {
           {tag ? (
             <section className="grid gap-3">
               <h2 className="text-xl">남은 할 일</h2>
-              {tagged.length ? (
-                <TaskList tasks={tagged} hasDate onCheck={handleCheck} onSaved={handleSaved} />
-              ) : (
-                <p className="text-muted-foreground">이 태그를 붙인 할 일이 남아 있지 않아요.</p>
-              )}
+              <TaskList key={tag} tasks={tagged} isDoneDayHidden hasDate onCheck={handleCheck} onSaved={handleSaved} />
+              {!tagged.length && <p className="text-muted-foreground">이 태그를 붙인 할 일이 남아 있지 않아요.</p>}
             </section>
           ) : (
             <>
               <section className="grid gap-3">
                 <h2 className="text-xl">보관함</h2>
-                {stored.length ? (
-                  <TaskList tasks={stored} onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
-                ) : (
-                  <p className="text-muted-foreground">날짜를 정하지 않은 할 일이 여기에 모여요.</p>
-                )}
+                <TaskList tasks={stored} isDoneDayHidden onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                {!stored.length && <p className="text-muted-foreground">날짜를 정하지 않은 할 일이 여기에 모여요.</p>}
               </section>
               <section className="grid gap-3">
                 <h2 className="text-xl">다가오는 할 일</h2>
-                {upcoming.length ? (
-                  <TaskList tasks={upcoming} hasDate onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
-                ) : (
-                  <p className="text-muted-foreground">내일부터 할 일이 아직 없어요.</p>
-                )}
+                <TaskList tasks={upcoming} isDoneDayHidden hasDate onCheck={handleCheck} onReorder={handleReorder} onSaved={handleSaved} />
+                {!upcoming.length && <p className="text-muted-foreground">내일부터 할 일이 아직 없어요.</p>}
               </section>
             </>
           )}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { HOLD_MS } from './components/useHeld';
+import { processVibrate } from './vibration';
 import { BookshopScene } from './BookshopScene';
 import { type Habit, processIsDue, processLog, processWeekCount } from './habits/habit';
 import { Raccoon } from './Raccoon';
@@ -78,14 +80,19 @@ export const TodayCompanion = ({ tasks, habits, level, startLine }: Props) => {
     if (before === null || doneCount === null || doneCount === before) return;
     setIndex(0);
     if (doneCount < before) return setPraise(null);
-    setPraise(
-      leftCount
-        ? `하나 끝냈네요, 잘했어요! 이제 할 일과 습관이 ${leftCount}개 남았어요.`
-        : '해냈어요! 오늘 할 일을 모두 끝냈어요.',
-    );
-    setHopCount((count) => count + 1);
-    setIsCheering(true);
-    setIsPeeking(scene.current!.getBoundingClientRect().bottom < 0);
+    // 체크한 줄이 접히고 책이 떨어질 때 함께 기뻐한다
+    const timer = setTimeout(() => {
+      setPraise(
+        leftCount
+          ? `하나 끝냈네요, 잘했어요! 이제 할 일과 습관이 ${leftCount}개 남았어요.`
+          : '해냈어요! 오늘 할 일을 모두 끝냈어요.',
+      );
+      setHopCount((count) => count + 1);
+      setIsCheering(true);
+      setIsPeeking(scene.current!.getBoundingClientRect().bottom < 0);
+      if (!leftCount) processVibrate('goal');
+    }, HOLD_MS);
+    return () => clearTimeout(timer);
   }, [doneCount]);
 
   useEffect(() => {
@@ -104,7 +111,8 @@ export const TodayCompanion = ({ tasks, habits, level, startLine }: Props) => {
 
   return (
     <div ref={scene} className="relative">
-      <BookshopScene bookCount={doneCount ?? 0}>
+      {/* 불러온 뒤에 새로 그려, 이미 쌓인 책이 떨어지거나 등불이 다시 켜지지 않게 한다 */}
+      <BookshopScene key={String(doneCount === null)} bookCount={doneCount ?? 0} isBright={!!doneCount && !leftCount}>
         <button
           type="button"
           aria-label="단추의 다음 말 듣기"

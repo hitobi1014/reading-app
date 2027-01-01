@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
+import { PageLink } from '@/components/PageLink';
 import { OPTION_CLASS } from '@/components/option';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,6 +21,7 @@ import { processToday, processTypedDate } from '@/tasks/task';
 import { PlanHeader } from './PlanHeader';
 import { processDefaultFrom, processEndOn, processPosition, processTimeline, RANGES } from './timeline';
 import { TimelineBar } from './TimelineBar';
+import { useSlide } from './useSlide';
 
 const processMonthText = (date: string) => `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월`;
 
@@ -36,6 +38,7 @@ export const TimelinePage = () => {
   const defaultFrom = processDefaultFrom(range);
   const from = processTypedDate(`${params.get('from') ?? ''}-01`) ?? defaultFrom;
   const to = processAddMonths(from, range.months);
+  const content = useSlide(from, !!goals);
   const today = processPosition(processToday(), from, to);
   const items = processTimeline(goals ?? [], from, to);
 
@@ -78,10 +81,9 @@ export const TimelinePage = () => {
     const percent = processGoalPercent(goal);
     const isPercentShown = percent !== null && goal.status !== 'DONE' && !processIsWaiting(goal);
     return (
-      <Link
+      <PageLink
         to={`/goals/${goal.id}`}
         state={{ back: { to: `/plan/timeline?${params}`, label: '플랜' } }}
-        onClick={() => scrollTo(0, 0)}
         className={`group grid gap-1.5 pb-2 outline-ring focus-visible:outline-3 lg:min-h-13 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-center lg:gap-6 lg:py-2 ${under === 'CHILD' ? 'pt-2' : 'pt-3'}`}
       >
         {/* 글자가 달과 오늘의 세로선에 겹치지 않게 글자 뒤만 가린다 */}
@@ -105,7 +107,7 @@ export const TimelinePage = () => {
           </span>
         </span>
         <TimelineBar goal={goal} from={from} to={to} />
-      </Link>
+      </PageLink>
     );
   };
 
@@ -153,7 +155,7 @@ export const TimelinePage = () => {
                     중간 목표
                   </span>
                 </p>
-                <div className="isolate lg:col-span-2">
+                <div ref={content} className="isolate lg:col-span-2">
                   <div aria-hidden="true" className="lg:pl-86">
                     <div className="relative h-15.5 whitespace-nowrap">
                       {years.map(({ date, year, position }) => (

@@ -71,7 +71,7 @@ export const GenreCard = ({ books, genre, onPick }: Props) => {
             className={`${ROW_CLASS} flex justify-between border-t text-muted-foreground lg:hidden`}
           >
             {isOpen ? '많이 읽은 장르만 보기' : `장르 ${hiddenCount}개 더 보기`}
-            <ChevronDown aria-hidden="true" className={`size-5 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown aria-hidden="true" className={`size-5 transition-[rotate] ${isOpen ? 'rotate-180' : ''}`} />
           </button>
         )}
         {genre && (

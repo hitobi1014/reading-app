@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { type Book, processGenreCounts } from '@/books/book';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { GenreBooksSheet } from './GenreBooksSheet';
+import { useGrow } from './useGrow';
 
 type Props = { books: Pick<Book, 'genre'>[] };
 
@@ -12,6 +13,7 @@ export const GenreStats = ({ books }: Props) => {
   // 책을 보고 돌아왔을 때 보던 목록이 다시 열리게 주소에 남긴다
   const [params, setParams] = useSearchParams();
   const picked = counts.find(({ value }) => value === params.get('genre'));
+  const list = useGrow<HTMLUListElement>();
   const max = Math.max(...counts.map(({ count }) => count));
 
   return (
@@ -21,7 +23,7 @@ export const GenreStats = ({ books }: Props) => {
         <span className="text-sm text-muted-foreground tabular-nums">완독한 책 {books.length}권</span>
       </CardHeader>
       <CardContent>
-        <ul className="-mx-4 -mb-2 tabular-nums">
+        <ul ref={list} className="-mx-4 -mb-2 tabular-nums">
           {counts.map(({ value, label, count }) => (
             <li key={value}>
               <button
@@ -40,7 +42,8 @@ export const GenreStats = ({ books }: Props) => {
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`h-3 rounded-sm ${value === 'NONE' ? 'bg-muted-foreground' : 'bg-primary'}`}
+                    data-bar="x"
+                    className={`h-3 origin-left rounded-sm ${value === 'NONE' ? 'bg-muted-foreground' : 'bg-primary'}`}
                     style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>

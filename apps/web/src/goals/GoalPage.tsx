@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Target } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { BodyLogs } from '@/body/BodyLogs';
+import { CountUp } from '@/components/CountUp';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useHeld } from '@/components/useHeld';
 import { AddHabitButton } from '@/habits/AddHabitButton';
 import { processIsEnded } from '@/habits/habit';
 import { HabitList } from '@/habits/HabitList';
@@ -17,6 +20,7 @@ import { processPendingTasks, processSendDone, processToday, type Task } from '@
 import { GoalStudies } from '@/studies/GoalStudies';
 import { processQuotaText } from '@/studies/study';
 import { TaskList } from '@/tasks/TaskList';
+import { processVibrate } from '@/vibration';
 import {
   type GoalDetail,
   processGoalLabel,
@@ -49,6 +53,7 @@ export const GoalPage = () => {
   const [asking, setAsking] = useState<'COMPLETE' | 'MEASURE' | null>(null);
   const [notice, setNotice] = useState<NoticeContent | null>(null);
   const { habits, isFailed: isHabitFailed, processLoad: processLoadHabits, handleLog } = useHabits(setNotice);
+  const { heldIds, handleHold } = useHeld();
   // 여러 개를 빠르게 체크할 때 마지막 요청의 결과만 반영한다
   const lastRequest = useRef(0);
 
@@ -70,6 +75,10 @@ export const GoalPage = () => {
   }, [id]);
 
   const handleCheck = async (task: Task, isDone: boolean) => {
+    if (isDone) {
+      handleHold(task.id);
+      processVibrate('check');
+    }
     const request = ++lastRequest.current;
     const doneAt = isDone ? new Date().toISOString() : null;
     setGoal(
@@ -82,14 +91,14 @@ export const GoalPage = () => {
     if (request === lastRequest.current) await processLoad();
   };
 
-  const processPatch = async (body: object, text: string) => {
+  const processPatch = async (body: object, text: string, hasRaccoon = false) => {
     setAsking(null);
     const response = await processGoalRequest('PATCH', `/${id}`, body);
-    setNotice({ text: response?.ok ? text : '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
+    setNotice(response?.ok ? { text, hasRaccoon } : { text: '저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.' });
     if (response?.ok) await processLoad();
   };
 
-  const handleComplete = () => processPatch({ status: 'DONE' }, '프로젝트를 완료했어요.');
+  const handleComplete = () => processPatch({ status: 'DONE' }, '프로젝트를 완료했어요.', true);
 
   const handleSaved = (text: string) => {
     setNotice({ text });
@@ -109,10 +118,11 @@ export const GoalPage = () => {
   const goalHabits = habits?.filter((habit) => habit.goal?.id === id && !processIsEnded(habit)) ?? [];
   const label = goal && processGoalLabel(goal);
   const open = goal?.tasks.filter(({ doneAt }) => !doneAt) ?? [];
-  const done = goal?.tasks.filter(({ doneAt }) => doneAt) ?? [];
   // 중간 목표에 묶은 할 일은 그 아래에 보여 주므로 따로 모은 목록에서는 뺀다
-  const looseOpen = open.filter(({ milestone }) => !milestone);
-  const looseDone = done.filter(({ milestone }) => !milestone);
+  const loose = goal?.tasks.filter(({ milestone }) => !milestone) ?? [];
+  // 방금 체크한 것은 표시가 그려지는 동안 남은 일로 둔다
+  const looseOpen = loose.filter(({ id, doneAt }) => !doneAt || heldIds.includes(id));
+  const looseDone = loose.filter((task) => !looseOpen.includes(task));
   // 날짜가 빠른 중간 목표의 할 일부터 권한다
   const next = goal?.milestones.flatMap(({ id }) => open.filter(({ milestone }) => milestone?.id === id))[0] ?? open[0];
   const isBehind = !!goal?.pace && ['STOPPED', 'LATE', 'VERY_LATE'].includes(goal.pace);
@@ -138,10 +148,10 @@ export const GoalPage = () => {
     <div className="mx-auto grid max-w-6xl gap-4 px-5 py-6 lg:px-8">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Link to={back.to} className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
+          <PageLink to={back.to} isBack className="flex min-h-12 items-center gap-1 pr-3 text-muted-foreground">
             <ChevronLeft aria-hidden="true" />
             {back.label}
-          </Link>
+          </PageLink>
           {goal && !isMissing && (
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
@@ -154,27 +164,25 @@ export const GoalPage = () => {
         {goal && !isMissing && (
           <div className="grid gap-1">
             {goal.parent && (
-              <Link
+              <PageLink
                 to={`/goals/${goal.parent.id}`}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 items-center gap-1.5 justify-self-start font-semibold text-primary"
               >
                 <Target aria-hidden="true" className="size-5 shrink-0" />
                 <span className="sr-only">상위 프로젝트</span>
                 <span className="min-w-0 wrap-anywhere underline underline-offset-4">{goal.parent.title}</span>
-              </Link>
+              </PageLink>
             )}
             <h1 className="text-3xl wrap-anywhere">{goal.title}</h1>
             {goal.career && (
-              <Link
+              <PageLink
                 to={`/career/${goal.career.id}`}
                 state={{ back: { to: `/goals/${goal.id}`, label: '프로젝트' } }}
-                onClick={() => scrollTo(0, 0)}
                 className="flex min-h-12 max-w-full items-center gap-2 justify-self-start"
               >
                 <span className="shrink-0 rounded-sm bg-accent px-2 py-0.5 text-sm font-semibold text-primary">경력</span>
                 <span className="min-w-0 underline underline-offset-4 wrap-anywhere">{goal.career.company}</span>
-              </Link>
+              </PageLink>
             )}
             <p className="text-muted-foreground">
               {processLongDate(goal.startOn)}부터 {processLongDate(goal.dueOn)}까지
@@ -194,7 +202,9 @@ export const GoalPage = () => {
               {goal.percent === null ? (
                 <strong className="text-lg">{processEmptyText()}</strong>
               ) : (
-                <strong className="text-5xl leading-none tabular-nums">{goal.percent}%</strong>
+                <strong className="text-5xl leading-none tabular-nums">
+                  <CountUp value={goal.percent} />%
+                </strong>
               )}
               <span className="-mr-3.5 flex shrink-0 items-center">
                 {label && <span className={`font-semibold ${label.color}`}>{label.label}</span>}
@@ -267,9 +277,8 @@ export const GoalPage = () => {
                   <AddTaskButton defaultDate={null} defaultGoal={goal} onSaved={handleSaved} />
                 </CardHeader>
                 <CardContent>
-                  {looseOpen.length > 0 ? (
-                    <TaskList tasks={looseOpen} hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
-                  ) : (
+                  <TaskList tasks={looseOpen} isDoneDayHidden hasDate isGoalHidden onCheck={handleCheck} onSaved={handleSaved} />
+                  {!looseOpen.length && (
                     <p className="text-muted-foreground">
                       {goal.tasks.length ? '남은 할 일이 없어요.' : '이 프로젝트에 필요한 일을 하나씩 추가해 보세요.'}
                     </p>

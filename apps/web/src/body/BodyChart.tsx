@@ -68,7 +68,7 @@ export const BodyChart = ({ label, unit, points, target = null, className = 'h-2
         </span>
       ))}
       <div
-        className={`relative col-start-2 row-start-1 my-7 rounded-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-8 has-focus-visible:outline-ring ${className}`}
+        className={`draw-in relative col-start-2 row-start-1 my-7 rounded-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-8 has-focus-visible:outline-ring ${className}`}
       >
         {recent && (
           <div aria-hidden="true" className="absolute -top-7 right-0 -bottom-2 bg-accent" style={{ left: `${recentLeft}%` }} />
@@ -76,7 +76,7 @@ export const BodyChart = ({ label, unit, points, target = null, className = 'h-2
         {(picked || recent) && (
           <span
             aria-hidden="true"
-            className="absolute -top-6 font-semibold whitespace-nowrap text-foreground"
+            className="absolute -top-6 font-semibold whitespace-nowrap text-foreground motion-safe:transition-[left,transform]"
             // 양 끝에서도 그래프 밖으로 나가지 않는다
             style={{ left: `${captionLeft}%`, transform: `translateX(-${captionLeft}%)` }}
           >
@@ -97,12 +97,13 @@ export const BodyChart = ({ label, unit, points, target = null, className = 'h-2
           )}
           {picked && (
             <line
-              x1={processLeft(picked.date)}
-              x2={processLeft(picked.date)}
+              x1="0"
+              x2="0"
               y1="0"
               y2="100"
               vectorEffect="non-scaling-stroke"
-              className="stroke-muted-foreground"
+              className="stroke-muted-foreground motion-safe:transition-transform"
+              style={{ transform: `translateX(${processLeft(picked.date)}px)` }}
             />
           )}
           {[
@@ -131,11 +132,12 @@ export const BodyChart = ({ label, unit, points, target = null, className = 'h-2
           </span>
         )}
         {/* 그림은 칸에 맞춰 늘어나므로, 점은 찌그러지지 않게 따로 얹는다 */}
-        {(points.length > MAX_DOT_COUNT ? [shown] : points).map(({ date, value }) => (
+        {(points.length > MAX_DOT_COUNT ? [shown] : points).map(({ date, value }, index) => (
           <span
-            key={date}
+            // 고른 점 하나만 그릴 때는 새로 고른 자리로 옮겨 간다
+            key={index}
             aria-hidden="true"
-            className={`absolute -translate-1/2 rounded-full ring-2 ring-card ${date >= recentPoints[0].date ? 'bg-primary' : 'bg-muted-foreground'} ${date === shown.date ? 'size-2.5' : 'size-1.5'}`}
+            className={`absolute -translate-1/2 rounded-full motion-safe:transition-[left,top,width,height] ring-2 ring-card ${date >= recentPoints[0].date ? 'bg-primary' : 'bg-muted-foreground'} ${date === shown.date ? 'size-2.5' : 'size-1.5'}`}
             style={{ left: `${processLeft(date)}%`, top: `${processTop(value)}%` }}
           />
         ))}

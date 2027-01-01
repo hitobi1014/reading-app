@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { processSortReading } from '@/books/book';
 import { BookCover } from '@/books/BookCover';
 import { LibraryHeader } from '@/books/LibraryHeader';
 import { useBooks } from '@/books/useBooks';
+import { PageLink } from '@/components/PageLink';
 import { LIST_CLASS } from '@/components/list';
 import { Button } from '@/components/ui/button';
 import { LoadState } from '@/tasks/LoadState';
@@ -59,9 +60,8 @@ export const CollectionsPage = () => {
             const picked = processSortReading(books.filter((book) => bookIds.includes(book.id)));
             return (
               <li key={id}>
-                <Link
+                <PageLink
                   to={`/library/collections/${id}`}
-                  onClick={() => scrollTo(0, 0)}
                   className="grid h-full content-start gap-3 rounded-lg border bg-card p-4 hover:bg-accent/50"
                 >
                   <span className="flex items-center justify-between gap-3">
@@ -80,7 +80,7 @@ export const CollectionsPage = () => {
                   ) : (
                     <span className="text-muted-foreground">아직 넣은 책이 없어요.</span>
                   )}
-                </Link>
+                </PageLink>
               </li>
             );
           })}
