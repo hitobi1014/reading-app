@@ -36,7 +36,7 @@ type Update = {
   id: string;
   /** 배포한 날. 같은 날 두 번째부터는 2026.12.28.2처럼 뒤에 번호를 붙인다 */
   version: string;
-  /** NEW만 화면에 띄워 알리고, 나머지는 목록에만 남긴다 */
+  /** NEW와 IMPROVEMENT는 업데이트한 뒤 화면에 띄워 알리고, FIX는 목록에만 남긴다. 메뉴의 점은 NEW에만 붙는다 */
   kind: keyof typeof UPDATE_KINDS;
   title: string;
   /** 마크다운. 앱 안의 화면은 [체성분](/body)처럼 주소만 적어 연결한다 */
@@ -224,7 +224,7 @@ export const UPDATES: Update[] = [
 
 const READ_KEY = 'readUpdates';
 
-const processReadIds = (): string[] => JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
+export const processReadIds = (): string[] => JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
 
 const processWriteIds = (ids: string[]) => {
   localStorage.setItem(READ_KEY, JSON.stringify(ids));
