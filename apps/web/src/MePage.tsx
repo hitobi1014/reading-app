@@ -1,28 +1,32 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { PageGuide } from '@/guide/PageGuide';
 import {
   Award,
   ChevronRight,
   type LucideIcon,
   MessageSquareText,
+  Pencil,
   Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { LIST_CLASS } from '@/components/list';
+import { Button } from '@/components/ui/button';
 import type { Me } from './App';
 import { BookshopScene } from './BookshopScene';
 import { LevelCard } from './level/LevelCard';
 import { QuestCard } from './level/QuestCard';
 import { useLevel } from './level/useLevel';
 import { Raccoon } from './Raccoon';
+import { NicknameSheet } from './settings/NicknameSheet';
 import { NewDot } from './updates/NewDot';
 import { useUnreadUpdates } from './updates/updates';
 import { LoadState } from './tasks/LoadState';
 
-type Props = { me: Me };
+type Props = { me: Me; onNicknameChange: (nickname: string) => void };
 
-export const MePage = ({ me }: Props) => {
+export const MePage = ({ me, onNicknameChange }: Props) => {
+  const [isNaming, setIsNaming] = useState(false);
   const hasUnread = useUnreadUpdates().length > 0;
   const { level, isFailed, processLoad } = useLevel();
 
@@ -39,9 +43,21 @@ export const MePage = ({ me }: Props) => {
       </BookshopScene>
       <div className="mx-auto grid max-w-2xl gap-4 px-5 py-6">
         <div className="flex items-center gap-1">
-          <h1 className="text-3xl">{me.nickname} 님</h1>
+          <h1 className="min-w-0 text-3xl wrap-anywhere">{me.nickname} 님</h1>
+          {/* 누르는 자리는 48px로 두고 음수 여백으로 제목 줄의 높이를 지킨다 */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="닉네임 변경"
+            onClick={() => setIsNaming(true)}
+            className="-my-3 size-12 text-muted-foreground"
+          >
+            <Pencil aria-hidden="true" className="size-5" />
+          </Button>
           <PageGuide page="프로필" />
         </div>
+        {isNaming && <NicknameSheet nickname={me.nickname} onClose={() => setIsNaming(false)} onSaved={onNicknameChange} />}
         <LoadState name="레벨을" isLoaded={!!level} isFailed={isFailed} onRetry={processLoad} />
         {level && (
           <>

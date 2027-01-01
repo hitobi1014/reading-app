@@ -66,6 +66,25 @@ test('고른 색과 밝기, 주로 읽는 책 종류는 내 계정에만 저장�
   assert.deepEqual([untouched.themeColor, untouched.defaultFormat], ['GREEN', 'PAPER']);
 });
 
+test('닉네임은 앞뒤 공백을 지우고 내 것만 바뀐다', async () => {
+  const mine = await processUser();
+  const other = await processUser();
+
+  const response = await processUpdate({ nickname: '  책 읽는 너구리 ', userId: other.id }, mine.cookie);
+  assert.equal(response.status, 200);
+  assert.equal(((await response.json()) as { nickname: string }).nickname, '책 읽는 너구리');
+  assert.equal((await processUpdate({ nickname: '가'.repeat(20) }, mine.cookie)).status, 200);
+
+  for (const nickname of ['', '   ', '가'.repeat(21), null, 1]) {
+    assert.equal((await processUpdate({ nickname }, mine.cookie)).status, 400);
+  }
+  // 다른 설정만 바꿀 때는 닉네임이 그대로다
+  assert.equal((await processUpdate({ themeMode: 'DARK' }, mine.cookie)).status, 200);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: mine.id } })).nickname, '가'.repeat(20));
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: other.id } })).nickname, '지은');
+  assert.equal((await processUpdate({ nickname: '아무개' })).status, 401);
+});
+
 test('목록에 없는 값은 거절하고, 역할은 바꿀 수 없다', async () => {
   const { id, cookie } = await processUser();
 

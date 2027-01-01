@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Pencil, Trash2 } from 'lucide-react';
 import type { Me } from '@/App';
 import { CodeDeleteDialog } from '@/components/CodeDeleteDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { processClearPending, processRequest } from '@/offline';
+import { NicknameSheet } from './NicknameSheet';
 import { processPushOff } from './push';
 
-type Props = { me: Me; onLogout: (message: string) => void };
+type Props = { me: Me; onNicknameChange: (nickname: string) => void; onLogout: (message: string) => void };
 
-export const AccountSettings = ({ me, onLogout }: Props) => {
+export const AccountSettings = ({ me, onNicknameChange, onLogout }: Props) => {
+  const [isNaming, setIsNaming] = useState(false);
   const [message, setMessage] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
@@ -54,7 +56,17 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
       <CardContent>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">닉네임</p>
             <p className="font-semibold wrap-anywhere">{me.nickname}</p>
+          </div>
+          <Button type="button" variant="outline" aria-label="닉네임 변경" onClick={() => setIsNaming(true)}>
+            <Pencil aria-hidden="true" />
+            변경
+          </Button>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t pt-4">
+          <div className="min-w-0">
+            <p className="font-semibold">로그인</p>
             <p className="text-sm text-muted-foreground">Google 계정으로 로그인했어요.</p>
           </div>
           <Button type="button" variant="outline" onClick={handleLogout}>
@@ -101,6 +113,7 @@ export const AccountSettings = ({ me, onLogout }: Props) => {
         <p role="alert" className="text-destructive empty:hidden">
           {message}
         </p>
+        {isNaming && <NicknameSheet nickname={me.nickname} onClose={() => setIsNaming(false)} onSaved={onNicknameChange} />}
       </CardContent>
     </Card>
   );

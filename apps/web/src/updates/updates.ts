@@ -14,6 +14,7 @@ import goalDaily from './posts/goal-daily.md?raw';
 import initialSearch from './posts/initial-search.md?raw';
 import library from './posts/library.md?raw';
 import motion from './posts/motion.md?raw';
+import nickname from './posts/nickname.md?raw';
 import requiredFields from './posts/required-fields.md?raw';
 import shelfTurn from './posts/shelf-turn.md?raw';
 import shortcuts from './posts/shortcuts.md?raw';
@@ -45,10 +46,17 @@ type Update = {
 export const UPDATES: Update[] = [
   {
     id: 'shelf-turn',
-    version: '2027.01.01.3',
+    version: '2027.01.01.4',
     kind: 'IMPROVEMENT',
     title: '책장의 책이 표지로 돌면서 펼쳐져요',
     content: shelfTurn,
+  },
+  {
+    id: 'nickname',
+    version: '2027.01.01.3',
+    kind: 'IMPROVEMENT',
+    title: '닉네임을 마음대로 바꿀 수 있어요',
+    content: nickname,
   },
   {
     id: 'motion',
